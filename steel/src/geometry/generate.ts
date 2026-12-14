@@ -225,6 +225,7 @@ export function generateBase(project: Project): DerivedModel {
     const rtSpl = roofTrussRafterSplices(project, out);
     const eff = effectiveSplices(Object.keys(rtSpl).length ? { ...project, splices: { ...rtSpl, ...project.splices } } : project, out, supports);
     projEff = { ...project, splices: eff.splices };
+    issues.push(...eff.issues);
     const cr = buildConnections(projEff, out, byId, supports.filter((sp) => getProfileSafe(byId.get(sp.purlinId)!.profile)), topo);
     const hidden = new Set(project.deleted);
     out.push(...cr.members.filter((m) => !hidden.has(m.id)));
@@ -246,6 +247,7 @@ export function generateBase(project: Project): DerivedModel {
     out.push(...bb.members.filter((m) => !hidden.has(m.id)));
     // חלוקה אוטומטית גם לשורות הקשירה הארוכות
     const effT = effectiveSplices(projEff, bb.members, []);
+    issues.push(...effT.issues);
     if (effT.auto.size) projEff = { ...projEff, splices: effT.splices };
     connections.push(...bb.connections);
     issues.push(...bb.issues);

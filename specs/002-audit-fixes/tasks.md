@@ -147,10 +147,10 @@
 
 **Independent Test**: אלמנט ותמיכות סינתטיים שמכריחים תפר באזור אסור.
 
-- [ ] T045 [US7] ב-`steel/tests/autosplice.test.ts`: **לפני התיקון** לרשום את מיקומי התפרים החוקיים של 1.117.0 (ASP-Z5), ואז בדיקות אדומות ASP-Z1…ASP-Z6 (`plan.md` § T117)
-- [ ] T046 [US7] ב-`steel/src/geometry/autoSplice.ts`: סוג לכל אזור ב-`zoneList`; תחום חוקי `[s+500, min(s+stock+T, tMax−500)]` בלי האזורים; הנקודה החוקית הקרובה לנומינלית; `effectiveSplices` מחזיר `issues`; תפרים ידניים וקורה נושאת לא משתנים
-- [ ] T047 [US7] קוד `SPLICE_ZONE` (`data-model.md` `ValidationIssue`) ותווית ב-`steel/src/model/issues.ts`, הוספה ב-`steel/src/geometry/generate.ts`; שני הנוסחים מ-`contracts/ui-messages.md` (T117); לחיצה בוחרת את האלמנט
-- [ ] T048 [US7] `npm run test:mod -- purlins frame`; אם אורכי חלקים השתנו בבדיקה קיימת — לאמת שזה תפר שהיה פסול ולדווח; commit
+- [X] T045 [US7] ב-`steel/tests/autosplice.test.ts`: **לפני התיקון** לרשום את מיקומי התפרים החוקיים של 1.117.0 (ASP-Z5), ואז בדיקות אדומות ASP-Z1…ASP-Z6 (`plan.md` § T117)
+- [X] T046 [US7] ב-`steel/src/geometry/autoSplice.ts`: סוג לכל אזור ב-`zoneList`; תחום חוקי `[s+500, min(s+stock+T, tMax−500)]` בלי האזורים; הנקודה החוקית הקרובה לנומינלית; `effectiveSplices` מחזיר `issues`; תפרים ידניים וקורה נושאת לא משתנים
+- [X] T047 [US7] קוד `SPLICE_ZONE` (`data-model.md` `ValidationIssue`) ותווית ב-`steel/src/model/issues.ts`, הוספה ב-`steel/src/geometry/generate.ts`; שני הנוסחים מ-`contracts/ui-messages.md` (T117); לחיצה בוחרת את האלמנט
+- [X] T048 [US7] `npm run test:mod -- purlins frame`; אם אורכי חלקים השתנו בבדיקה קיימת — לאמת שזה תפר שהיה פסול ולדווח; commit
 
 ---
 
