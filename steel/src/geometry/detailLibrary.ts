@@ -4,6 +4,7 @@
  * בייבוא: בדיקת מבנה וסוגי פעולות; מזהה שכבר קיים בפרויקט מקבל מזהה חדש (לא דורס פרט קיים).
  */
 import type { CustomDetail } from '../model/types';
+import { isStrutWeldCopy } from '../model/migrate';
 
 export const LIB_FORMAT = 'kayan-connection-library';
 const OPS = new Set(['cut', 'shift', 'plate', 'endplate', 'holes', 'bolts', 'slot', 'vent', 'rod', 'weld']);
@@ -35,7 +36,8 @@ export function importLibrary(text: string, existing: CustomDetail[]): { added: 
     const c = structuredClone(d);
     if (have.has(c.id)) c.id = `cd-${Date.now().toString(36)}-${i}`;
     have.add(c.id);
-    added.push(c);
+    // "ריתוך ישיר" לתמוכה הוסר (ריתוך שטח) — אינו מיובא
+    if (!isStrutWeldCopy(c)) added.push(c);
   });
   return { added };
 }

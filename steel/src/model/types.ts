@@ -3,7 +3,7 @@ import type { Plane, Vec3 } from '../core/vec';
 import type { CustomSection } from './section';
 
 /** גרסת סכמת קובץ הפרויקט. כל שינוי שובר מחייב מיגרציה ב-model/migrate.ts */
-export const SCHEMA_VERSION = 8;
+export const SCHEMA_VERSION = 9;
 
 export type RoofType = 'gable' | 'mono';
 /** לאן מתייחסים גובהי העמודים/הרכס: פני עליון של קורת הגג (TOS) או ציר הקורה. */
@@ -152,18 +152,18 @@ export interface BracingParams {
 }
 
 /** שורת תמוכות בין הקורות: מיקום = מרחק אופקי מציר from לכיוון ציר toward; מפתחים חסר = כל המפתחים */
-export type RafterStrutDetail = 'endplate' | 'fin' | 'weld';
+export type RafterStrutDetail = 'endplate' | 'fin';
 export interface RafterStrutRow { id: string; from: string; toward: string; dist: Mm; bays?: number[]; profile?: string; detail?: RafterStrutDetail }
 export interface RafterStrutParams {
   rows: RafterStrutRow[];
   profile: string;
   /** פלטת קצה מרותכת לתמוכה (מסגריה), מוברגת לווב הקורה (שטח); בשני צדי הווב — אותם ברגים */
   plateT: Mm; bolt: BoltSpec;
-  /** endplate (ברירת מחדל): פלטת קצה מוברגת לווב · fin: פח מרותך לווב + לשונית בחריץ ה-RHS, מוברגים בחפיפה · weld: ריתוך ישיר לווב בשטח */
+  /** endplate (ברירת מחדל): פלטת קצה מוברגת לווב · fin: פח מרותך לווב + לשונית בחריץ ה-RHS, מוברגים בחפיפה */
   detail?: RafterStrutDetail;
   /** ברגים בכל קצה (2 / 4) */
   bolts?: number;
-  /** מנוע פרטי החיבור לווב (שלב D): 'recipe' = מתכונים מובנים (`strutFinRecipe`/`strutEndRecipe`/`strutWeldRecipe`) מחליפים את הקוד הישן בכל שלושת הפרטים (fin, endplate, weld); חסר/'legacy' = הקוד הישן */
+  /** מנוע פרטי החיבור לווב (שלב D): 'recipe' = מתכונים מובנים (`strutFinRecipe`/`strutEndRecipe`) מחליפים את הקוד הישן בשני הפרטים (fin, endplate); חסר/'legacy' = הקוד הישן */
   engine?: 'legacy' | 'recipe';
 }
 

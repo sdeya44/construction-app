@@ -1,4 +1,5 @@
 import type { Project } from '../model/types';
+import { isStrutWeldCopy } from '../model/migrate';
 
 /**
  * "סטנדרט מסגריה": ערכי פלטות וחיבורים של המשתמש (עובי, ברגים, מרחקי שפה, מרווחים) — נשמרים במכשיר ומוחלים
@@ -49,7 +50,7 @@ export function applyStandard(p: Project, st: ShopStandard | null = loadStandard
   n.building.purlins.left.cleat = { ...n.building.purlins.left.cleat, ...st.cleat };
   n.building.purlins.right.cleat = { ...n.building.purlins.right.cleat, ...st.cleat };
   if (st.knee && n.building.kneeBraces) n.building.kneeBraces = { ...n.building.kneeBraces, ...st.knee };
-  if (st.details?.length) { const have = new Set((n.customDetails ?? []).map((x) => x.id)); n.customDetails = [...(n.customDetails ?? []), ...structuredClone(st.details).filter((x) => !have.has(x.id))]; }
+  if (st.details?.length) { const have = new Set((n.customDetails ?? []).map((x) => x.id)); n.customDetails = [...(n.customDetails ?? []), ...structuredClone(st.details).filter((x) => !have.has(x.id) && !isStrutWeldCopy(x))]; }
   if (st.portal && n.building.bracing.walls.portal) n.building.bracing.walls.portal = { ...n.building.bracing.walls.portal, ...st.portal };
   return n;
 }

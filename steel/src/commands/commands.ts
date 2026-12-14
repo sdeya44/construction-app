@@ -1,4 +1,5 @@
 import { add, rotateAxis, sub, v3, type Vec3 } from '../core/vec';
+import { nextRev } from '../model/revision';
 import { degToRad } from '../core/units';
 import { generate, placementBasis } from '../geometry/generate';
 import type { CustomDetail, TransferDef, ValidationIssue, ApprovalStatus, BuildingParams, KneeBraceParams, CleatParams, DrawingRecord, FrameDef, ManualMember, Member, MemberOverride, PlateConnParams, Project, PurlinSideParams, PurlinSystem, StockLot, TrussSpec } from '../model/types';
@@ -551,8 +552,6 @@ export function approveRevision(note: string): Command {
     },
   };
 }
-
-const nextRev = (r: string) => (/^[A-Y]$/.test(r) ? String.fromCharCode(r.charCodeAt(0) + 1) : `${r}1`);
 
 export function openNewRevision(note: string): Command {
   return {

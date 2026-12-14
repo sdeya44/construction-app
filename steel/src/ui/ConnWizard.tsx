@@ -6,6 +6,7 @@ import { detailParamValues } from '../geometry/detail';
 import { uid } from '../core/ids';
 import { applyDetail, candidates, customParamDefs, detailInfo, readCurrent, situationOf, type ConnFamily, type ConnPreset, type ParamDef, type Params } from '../model/connRegistry';
 import type { Project } from '../model/types';
+import { convertStrutPresets } from '../model/migrate';
 import { Dialog } from './Dialogs';
 import { PIC } from './DetailPicker';
 import { pickFile } from '../persist/files';
@@ -184,7 +185,7 @@ export function ConnLibrary() {
     const f = await pickFile('.json'); if (!f) return;
     try {
       const j = JSON.parse(await f.text());
-      const add: ConnPreset[] = (j.presets ?? []).filter((x: ConnPreset) => x && detailInfo(p, x.detail));
+      const add: ConnPreset[] = convertStrutPresets((j.presets ?? []).filter(Boolean) as ConnPreset[], p.customDetails ?? []).filter((x) => detailInfo(p, x.detail));
       setLib([...lib, ...add.map((x) => ({ ...x, id: uid('CP') }))], `ייבוא ${add.length} הגדרות חיבור`);
     } catch { store.toast('error', 'קובץ לא תקין'); }
   };

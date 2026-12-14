@@ -69,7 +69,7 @@ export const MODULES = {
   struts: {
     title: 'תמוכות בין הקורות',
     src: ['src/geometry/rafterStruts.ts'],
-    tests: ['tests/rafterstruts.test.ts', 'tests/strutfin-compare.test.ts', 'tests/slot.test.ts', { file: 'tests/cad-oracle.test.ts', t: 'CAD-05' }, { file: 'tests/cad-oracle.test.ts', t: 'CAD-06' }],
+    tests: ['tests/rafterstruts.test.ts', 'tests/strutmigrate.test.ts', 'tests/strutfin-compare.test.ts', 'tests/slot.test.ts', { file: 'tests/cad-oracle.test.ts', t: 'CAD-05' }, { file: 'tests/cad-oracle.test.ts', t: 'CAD-06' }],
     e2e: ['e2e/rafter-struts.spec.ts'],
   },
   cladding: {
@@ -98,8 +98,8 @@ export const MODULES = {
   },
   core: {
     title: 'ליבה: פקודות, היסטוריה, שמירה, יחידות, הודעות',
-    src: ['src/core/', 'src/commands/', 'src/store.ts', 'src/persist/', 'src/model/migrate.ts', 'src/model/issues.ts'],
-    tests: ['tests/units.test.ts', 'tests/history-tx.test.ts', 'tests/issues.test.ts', 'tests/orphan.test.ts'],
+    src: ['src/core/', 'src/commands/', 'src/store.ts', 'src/persist/', 'src/model/migrate.ts', 'src/model/revision.ts', 'src/model/issues.ts'],
+    tests: ['tests/units.test.ts', 'tests/strutmigrate.test.ts', 'tests/history-tx.test.ts', 'tests/issues.test.ts', 'tests/orphan.test.ts'],
     e2e: ['e2e/restore.spec.ts'],
   },
   view: {

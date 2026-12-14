@@ -58,15 +58,15 @@
 
 **Independent Test**: פתיחת קובץ v8 עם `weld` — נטען, מומר, באנר; שמירה ופתיחה חוזרת — בלי באנר.
 
-- [ ] T010 [US1] בדיקה אדומה בקובץ חדש `steel/tests/strutmigrate.test.ts` (MIG-01…MIG-05 לפי `plan.md` § T111; נתונים סינתטיים מ-`newProject`); מיפוי ל-`struts` ול-`core` ב-`steel/tests/modules.mjs`
-- [ ] T011 [US1] ב-`steel/src/model/types.ts`: `SCHEMA_VERSION = 9` ו-`RafterStrutDetail = 'endplate' | 'fin'` (`data-model.md` `building.bracing.rafterStruts.detail`, `rows[].detail`); קובץ חדש `steel/src/model/revision.ts` עם `nextRev` שעובר מ-`steel/src/commands/commands.ts`; עדכון `steel/docs/code-map.md` ו-`core.src` ב-`steel/tests/modules.mjs`
-- [ ] T012 [US1] `MIGRATIONS[8]` ב-`steel/src/model/migrate.ts`, שלבים 1–5 ב-`plan.md` § "תוכנית המיגרציה": `data-model.md` `rows[].detail`, `connLibrary[].detail`, `detailAssign` / `detailParams`, `connectionOverrides["C.RS<n>.*"].status`, `revision`; רשומת אישור ו-`snapshot` נשארים כלשונם; הודעה ב-`WeakMap` (`data-model.md` `LoadNotice`)
-- [ ] T013 [US1] להסיר את ענף `weld`: `steel/src/geometry/rafterStruts.ts`, `steel/src/geometry/convRecipes.ts` (`strutWeldRecipe`), `steel/src/model/connRegistry.ts` (`strut.weld`), האריח וההסבר ב-`steel/src/ui/StructurePanel.tsx`; לאמת ב-grep ש-`steel/src/ui/ConnectionEditor.tsx` ועורך השורה אינם מחזיקים רשימה נפרדת
-- [ ] T014 [US1] המרה בייבוא ובתקן שמור: `steel/src/persist/shopStandard.ts`, `steel/src/geometry/detailLibrary.ts`, `steel/src/ui/ConnWizard.tsx`
-- [ ] T015 [US1] הודעות טעינה: `notices` ב-`steel/src/store.ts` (`data-model.md` `store.notices`, `LoadNotice`), ספירת החיבורים מהמודל הגזור, `dirty` לשמירת ההמרה, ובאנר ב-`steel/src/ui/App.tsx` בנוסח `contracts/ui-messages.md` (T111)
-- [ ] T016 [US1] לעדכן בדיקות שההתנהגות שלהן הוסרה, בלי להחליש אחרות: `steel/tests/rafterstruts.test.ts` (RS-5, מקטע `weld`), `steel/tests/strutfin-compare.test.ts` (`WELD_CFGS`, STRUT-04), `steel/tests/cad-oracle.test.ts` (CAD-06), ציפיות `schemaVersion` ב-`steel/tests/purlins.test.ts` וב-`steel/tests/trussnode.test.ts`; לתעד כל שינוי לדוח הסיום
-- [ ] T017 [US1] ב-`steel/e2e/rafter-struts.spec.ts`: אין אריח "ריתוך ישיר"; טעינת קובץ ישן מציגה באנר
-- [ ] T018 [US1] לעדכן את `steel/docs/user-guide.md` במקומות שמתארים "ריתוך ישיר" (FR-026); `npm run test:mod -- struts connections core`, `npx playwright test e2e/rafter-struts.spec.ts`; commit
+- [X] T010 [US1] בדיקה אדומה בקובץ חדש `steel/tests/strutmigrate.test.ts` (MIG-01…MIG-05 לפי `plan.md` § T111; נתונים סינתטיים מ-`newProject`); מיפוי ל-`struts` ול-`core` ב-`steel/tests/modules.mjs`
+- [X] T011 [US1] ב-`steel/src/model/types.ts`: `SCHEMA_VERSION = 9` ו-`RafterStrutDetail = 'endplate' | 'fin'` (`data-model.md` `building.bracing.rafterStruts.detail`, `rows[].detail`); קובץ חדש `steel/src/model/revision.ts` עם `nextRev` שעובר מ-`steel/src/commands/commands.ts`; עדכון `steel/docs/code-map.md` ו-`core.src` ב-`steel/tests/modules.mjs`
+- [X] T012 [US1] `MIGRATIONS[8]` ב-`steel/src/model/migrate.ts`, שלבים 1–5 ב-`plan.md` § "תוכנית המיגרציה": `data-model.md` `rows[].detail`, `connLibrary[].detail`, `detailAssign` / `detailParams`, `connectionOverrides["C.RS<n>.*"].status`, `revision`; רשומת אישור ו-`snapshot` נשארים כלשונם; הודעה ב-`WeakMap` (`data-model.md` `LoadNotice`)
+- [X] T013 [US1] להסיר את ענף `weld`: `steel/src/geometry/rafterStruts.ts`, `steel/src/geometry/convRecipes.ts` (`strutWeldRecipe`), `steel/src/model/connRegistry.ts` (`strut.weld`), האריח וההסבר ב-`steel/src/ui/StructurePanel.tsx`; לאמת ב-grep ש-`steel/src/ui/ConnectionEditor.tsx` ועורך השורה אינם מחזיקים רשימה נפרדת
+- [X] T014 [US1] המרה בייבוא ובתקן שמור: `steel/src/persist/shopStandard.ts`, `steel/src/geometry/detailLibrary.ts`, `steel/src/ui/ConnWizard.tsx`
+- [X] T015 [US1] הודעות טעינה: `notices` ב-`steel/src/store.ts` (`data-model.md` `store.notices`, `LoadNotice`), ספירת החיבורים מהמודל הגזור, `dirty` לשמירת ההמרה, ובאנר ב-`steel/src/ui/App.tsx` בנוסח `contracts/ui-messages.md` (T111)
+- [X] T016 [US1] לעדכן בדיקות שההתנהגות שלהן הוסרה, בלי להחליש אחרות: `steel/tests/rafterstruts.test.ts` (RS-5, מקטע `weld`), `steel/tests/strutfin-compare.test.ts` (`WELD_CFGS`, STRUT-04), `steel/tests/cad-oracle.test.ts` (CAD-06), ציפיות `schemaVersion` ב-`steel/tests/purlins.test.ts` וב-`steel/tests/trussnode.test.ts`; לתעד כל שינוי לדוח הסיום
+- [X] T017 [US1] ב-`steel/e2e/rafter-struts.spec.ts`: אין אריח "ריתוך ישיר"; טעינת קובץ ישן מציגה באנר
+- [X] T018 [US1] לעדכן את `steel/docs/user-guide.md` במקומות שמתארים "ריתוך ישיר" (FR-026); `npm run test:mod -- struts connections core`, `npx playwright test e2e/rafter-struts.spec.ts`; commit
 
 ---
 

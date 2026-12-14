@@ -362,6 +362,10 @@ export function App() {
         <button className="tb-btn" onClick={() => store.redo()} disabled={!s.canRedo} title={s.redoLabel ? `חזרה: ${s.redoLabel}` : 'חזרה'} data-testid="btn-redo"><Icon name="redo" /></button>
         <span className={`save-state ${s.saveState} desk-only`}>{s.saveState === 'saved' ? '✓ ' : ''}<span data-testid="save-state">{saveText}</span> · מהדורה {s.project.revision.current}</span>
       </header>
+      {!!s.notices?.length && <div className="banners"><div className="banner" data-testid="load-notice" role="status">
+        <div>{s.notices.map((t) => <div key={t}>{t}</div>)}</div>
+        <button className="btn small" data-testid="load-notice-close" onClick={() => store.set({ notices: [] })}>סגירה</button>
+      </div></div>}
 
       {mode === 'drawings' && <main className="mode-area"><Suspense fallback={null}><DrawingsView /></Suspense></main>}
       {mode === 'production' && <main className="mode-area"><Suspense fallback={null}><ProductionView /></Suspense></main>}

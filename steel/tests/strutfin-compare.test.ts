@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { defaultBuilding, newProject } from '../src/model/defaults';
 import { generate } from '../src/geometry/generate';
 import { defaultRafterStruts } from '../src/geometry/rafterStruts';
-import { strutEndRecipe, strutFinRecipe, strutWeldRecipe } from '../src/geometry/convRecipes';
+import { strutEndRecipe, strutFinRecipe } from '../src/geometry/convRecipes';
 import { assignDetail, setDetailParam } from '../src/commands/commands';
 import { applyDetail, candidates, familyOf, readCurrent, situationOf } from '../src/model/connRegistry';
 import { computeFabrication } from '../src/fab/marks';
@@ -22,7 +22,7 @@ const mid = (m: Member) => ({ x: (m.start.x + m.end.x) / 2, y: (m.start.y + m.en
 const L = (m: Member) => dist(m.start, m.end);
 const dot = (a: V, b: V) => a.x * b.x + a.y * b.y + a.z * b.z;
 
-interface Cfg { detail?: 'fin' | 'endplate' | 'weld'; name: string; profile: string; d: number; bolts: number; plateT: number; rows: { id: string; from: string; toward: string; dist: number; bays?: number[]; profile?: string }[] }
+interface Cfg { detail?: 'fin' | 'endplate'; name: string; profile: string; d: number; bolts: number; plateT: number; rows: { id: string; from: string; toward: string; dist: number; bays?: number[]; profile?: string }[] }
 const CFGS: Cfg[] = [
   { name: 'RHS80 · M16 · 2 ברגים · פח 10', profile: 'RHS80x80x4', d: 16, bolts: 2, plateT: 10, rows: [{ id: 'r1', from: 'L', toward: 'R', dist: 4000 }] },
   { name: 'RHS100 · M20 · 4 ברגים · פח 12 · שתי שורות', profile: 'RHS100x100x5', d: 20, bolts: 4, plateT: 12, rows: [{ id: 'r1', from: 'L', toward: 'R', dist: 3000 }, { id: 'r2', from: 'R', toward: 'L', dist: 5000, bays: [1, 2] }] },
@@ -37,11 +37,6 @@ const END_CFGS: Cfg[] = [
   { detail: 'endplate', name: 'פלטת קצה · RHS100x50 · M12 · 2 ברגים · פח 8 · מפתחות בודדים', profile: 'RHS100x50x4', d: 12, bolts: 2, plateT: 8, rows: [{ id: 'r1', from: 'L', toward: 'R', dist: 6000, bays: [0, 2, 3] }] },
 ];
 
-const WELD_CFGS: Cfg[] = [
-  { detail: 'weld', name: 'ריתוך ישיר · RHS80', profile: 'RHS80x80x4', d: 16, bolts: 2, plateT: 10, rows: [{ id: 'r1', from: 'L', toward: 'R', dist: 4000 }] },
-  { detail: 'weld', name: 'ריתוך ישיר · RHS100x50 · שתי שורות', profile: 'RHS100x50x5', d: 16, bolts: 2, plateT: 10, rows: [{ id: 'r1', from: 'L', toward: 'R', dist: 3000, bays: [0, 1] }, { id: 'r2', from: 'R', toward: 'L', dist: 5000, bays: [1, 2, 3] }] },
-];
-
 function oldProject(c: Cfg): Project {
   const b = defaultBuilding();
   b.bracing.rafterStruts = { ...defaultRafterStruts(), detail: c.detail ?? 'fin', profile: c.profile, plateT: c.plateT, bolts: c.bolts, bolt: { d: c.d, grade: '8.8', standard: 'ISO 4017', clearance: 2 }, rows: c.rows };
@@ -49,7 +44,7 @@ function oldProject(c: Cfg): Project {
 }
 const strutIds = (d: DerivedModel) => d.members.filter((m) => /^RS\d+\.\d+$/.test(m.id)).map((m) => m.id);
 function assigned(p: Project, d: DerivedModel, c: Cfg): Project {
-  if (c.detail === 'endplate' || c.detail === 'weld') { const n = structuredClone(p); n.building.bracing.rafterStruts!.engine = 'recipe'; return n; }
+  if (c.detail === 'endplate') { const n = structuredClone(p); n.building.bracing.rafterStruts!.engine = 'recipe'; return n; }
   const det = strutFinRecipe();
   const keys = strutIds(d).flatMap((id) => [`${id}|start`, `${id}|end`]);
   let n = assignDetail(keys, det).run(p);
@@ -61,7 +56,7 @@ const oldConns = (d: DerivedModel) => d.connections.filter((c) => isOldC(c.id));
 const newConns = (d: DerivedModel) => d.connections.filter((c) => c.custom && /^RS\d+\.\d+\|/.test(c.custom.site));
 
 describe('STRUT-01 תמוכה בין קורות: הקוד הישן מול המתכון (fin + endplate)', () => {
-  for (const cfg of [...CFGS, ...END_CFGS, ...WELD_CFGS]) it(cfg.name, () => {
+  for (const cfg of [...CFGS, ...END_CFGS]) it(cfg.name, () => {
     const p0 = oldProject(cfg), d0 = generate(p0);
     expect(strutIds(d0).length).toBeGreaterThan(1);
     const p1 = assigned(p0, d0, cfg), d1 = generate(p1);
@@ -115,14 +110,14 @@ describe('STRUT-01 תמוכה בין קורות: הקוד הישן מול המת
 
 /** STRUT-02: גיליונות השרטוט — אותם כללים כמו CONV-02 (אותן ישויות וטקסטים עד רעש עיגול; גיליון הפרט המותאם הוא חריג מאושר) */
 describe('STRUT-02 תמוכות: גיליונות השרטוט', () => {
-  for (const cfg of [CFGS[0]!, CFGS[1]!, END_CFGS[0]!, END_CFGS[2]!, WELD_CFGS[0]!]) it(cfg.name, () => {
+  for (const cfg of [CFGS[0]!, CFGS[1]!, END_CFGS[0]!, END_CFGS[2]!]) it(cfg.name, () => {
     const p0 = oldProject(cfg), d0 = generate(p0), p1 = assigned(p0, d0, cfg), d1 = generate(p1);
     const run = (p: Project, d: DerivedModel) => { const f = computeFabrication(p, d), bom = computeBom(d, f); return new Map(drawingCatalog(p, d, f).map((df) => [df.id, buildSheet(df, p, d, f, bom)])); };
     const a = run(p0, d0), b = run(p1, d1);
     const gone = [...a.keys()].filter((k) => !b.has(k)), added = [...b.keys()].filter((k) => !a.has(k));
     // חריג מאושר (כמו (ב) באלכסון): נוסף גיליון פרט מותאם אחד; מספור העמודים (n/N) זז בהתאם
     expect(gone).toEqual([]);
-    expect(added).toEqual([`D-CONN-cd-${cfg.detail === 'endplate' ? strutEndRecipe().id : cfg.detail === 'weld' ? strutWeldRecipe().id : strutFinRecipe().id}`]);
+    expect(added).toEqual([`D-CONN-cd-${cfg.detail === 'endplate' ? strutEndRecipe().id : strutFinRecipe().id}`]);
     const bad: string[] = [];
     // (א)+(ד) מורחב לגיליונות מכלול: סטיית מיקום ≤ 0.1 מ"מ בראשי ברגים משנה אילו קצוות משושה נראים (OUTLINE/THIN), ובחירת החלק שמקבל בועה
     // בחפיפה (לשונית בתוך ה-RHS) תלויה בסדר — לכן MARK/OUTLINE/THIN בטולרנס; כל השאר (חתכים, צירים, מידות, טקסטים) — מדויק.
@@ -188,11 +183,11 @@ describe('STRUT-03 דגל finEngine ואשף', () => {
   });
 });
 
-/** STRUT-04: פלטת קצה (אתר זוגי) וריתוך ישיר — דגלים, אשף, ושיוך מפורש לצד אחד בלבד */
-describe('STRUT-04 endplate / weld: דגלים, אשף ואתר זוגי', () => {
+/** STRUT-04: פלטת קצה (אתר זוגי) — דגלים, אשף, ושיוך מפורש לצד אחד בלבד (פרט הריתוך הוסר — ביקורת T111) */
+describe('STRUT-04 endplate: דגלים, אשף ואתר זוגי', () => {
   const flag = (c: Cfg, _k?: string) => { const p = oldProject(c); p.building.bracing.rafterStruts!.engine = 'recipe'; return p; };
-  it('ללא דגל / legacy = קוד ישן; engine=recipe חל על שלושת הפרטים', () => {
-    for (const cfg of [CFGS[0]!, END_CFGS[0]!, WELD_CFGS[0]!]) {
+  it('ללא דגל / legacy = קוד ישן; engine=recipe חל על שני הפרטים', () => {
+    for (const cfg of [CFGS[0]!, END_CFGS[0]!]) {
       const p = oldProject(cfg);
       expect(generate(p).connections.some((c) => c.custom)).toBe(false);
       p.building.bracing.rafterStruts!.engine = 'legacy';
@@ -201,8 +196,8 @@ describe('STRUT-04 endplate / weld: דגלים, אשף ואתר זוגי', () =>
       expect(newConns(generate(p)).length).toBeGreaterThan(2);
     }
   });
-  it('אשף מחיבור custom (פלטת קצה / ריתוך) וחזרה לפרט הרגיל', () => {
-    for (const [cfg, k] of [[END_CFGS[0]!, 'endEngine'], [WELD_CFGS[0]!, 'weldEngine']] as const) {
+  it('אשף מחיבור custom (פלטת קצה) וחזרה לפרט הרגיל', () => {
+    for (const [cfg, k] of [[END_CFGS[0]!, 'endEngine']] as const) {
       const p0 = flag(cfg, k), d0 = generate(p0), cs = newConns(d0);
       expect(cs.length).toBe(strutIds(d0).length * 2);
       const sit = situationOf(p0, d0, cs[0]!.id)!;

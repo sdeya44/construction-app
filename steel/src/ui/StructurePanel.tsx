@@ -560,20 +560,16 @@ export function RafterStrutConnFields() {
     <DetailTiles label="פרט חיבור לווב הקורה" testId="rs-detail" value={det} onChange={(k) => save({ detail: k })} options={[
       { key: 'endplate', title: 'פלטת קצה מוברגת', desc: STRUT_DETAIL_HE.endplate + ' — פלטה מרותכת לתמוכה (מסגריה), ברגים מחוץ לחתך; משני צדי קורה — אותם ברגים דרך הווב', pic: PIC.endplate },
       { key: 'fin', title: 'פח + לשונית', desc: STRUT_DETAIL_HE.fin + ' — פח מרותך לווב (מסגריה), לשונית בחריץ ה-RHS, מוברגים בחפיפה בשטח', pic: PIC.fin },
-      { key: 'weld', title: 'ריתוך ישיר', desc: STRUT_DETAIL_HE.weld + ' — ריתוך היקפי, ללא פחים וברגים', pic: PIC.weld },
     ]} />
     {['RHS', 'SHS'].includes(tryProfile(rs.profile)?.family ?? '') && <label className="field" style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }} title="פרט החיבור נבנה ממתכון (סטודיו) במקום מהקוד הישן. השוואה אוטומטית מול הקוד הישן ירוקה; כבוי = הקוד הישן (ברירת מחדל, גיבוי). חל על התמוכות בקורות I בלבד.">
       <input type="checkbox" data-testid="rs-recipe" checked={rs.engine === 'recipe'} onChange={(e) => save({ engine: e.target.checked ? 'recipe' : 'legacy' })} />
       <span>בנה ממתכון (מנוע חדש) — כבוי: הקוד הישן</span></label>}
-    {det !== 'weld' && <>
-      <div className="field"><label>{det === 'fin' ? 'עובי פח ולשונית' : 'עובי פלטת קצה'}</label><NumField testId="rs-t" value={rs.plateT} suffix='מ"מ' onCommit={(v) => save({ plateT: Math.max(6, v) })} /></div>
-      <div className="field"><label>ברגים בכל קצה</label>
-        <select className="inp" data-testid="rs-nbolts" value={rs.bolts === 4 ? 4 : 2} onChange={(e) => save({ bolts: Number(e.target.value) })}>
-          <option value={2}>2</option><option value={4}>4</option>
-        </select></div>
-      <div className="field"><label>קוטר בורג</label><BoltSelect testId="rs-bolt" d={rs.bolt.d} onChange={(x) => save({ bolt: { ...rs.bolt, d: x } })} /></div>
-    </>}
-    {det === 'weld' && <div className="hint">ה-RHS נחתך לפני הווב ומרותך בשטח בריתוך היקפי — ללא פחים וברגים.</div>}
+    <div className="field"><label>{det === 'fin' ? 'עובי פח ולשונית' : 'עובי פלטת קצה'}</label><NumField testId="rs-t" value={rs.plateT} suffix='מ"מ' onCommit={(v) => save({ plateT: Math.max(6, v) })} /></div>
+    <div className="field"><label>ברגים בכל קצה</label>
+      <select className="inp" data-testid="rs-nbolts" value={rs.bolts === 4 ? 4 : 2} onChange={(e) => save({ bolts: Number(e.target.value) })}>
+        <option value={2}>2</option><option value={4}>4</option>
+      </select></div>
+    <div className="field"><label>קוטר בורג</label><BoltSelect testId="rs-bolt" d={rs.bolt.d} onChange={(x) => save({ bolt: { ...rs.bolt, d: x } })} /></div>
     {(() => { const c = store.state.derived.connections.find((x) => /^C\.RS\d+\./.test(x.id)); return c ? <button className="btn small" data-testid="rs-wizard" onClick={() => store.set({ connWizard: c.id })}>אשף חיבורים ✎</button> : null; })()}
   </>;
 }

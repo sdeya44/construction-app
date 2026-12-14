@@ -35,9 +35,12 @@ test('RS-01: תמוכות בין הקורות — שורה מציר א לכיו�
   await page.getByTestId('rs-detail-fin').first().click();
   const tongues = () => page.evaluate(() => (window as any).__ksp.store.state.derived.members.filter((m: any) => /^C\.RS1\..*\.T$/.test(m.id)).length);
   expect(await tongues()).toBeGreaterThan(0);
-  await page.getByTestId('rs-detail-0').selectOption('weld');
+  // ביקורת T111: "ריתוך ישיר" (ריתוך שטח) אינו מוצע — לא בלוח ולא בשורה; ובשורה אפשר לחרוג לפלטת קצה
+  await expect(page.getByTestId('rs-detail-weld')).toHaveCount(0);
+  await expect(page.getByTestId('rs-detail-0').locator('option[value="weld"]')).toHaveCount(0);
+  await page.getByTestId('rs-detail-0').selectOption('endplate');
   expect(await tongues()).toBe(0);
-  expect(await page.evaluate(() => (window as any).__ksp.store.state.derived.connections.filter((c: any) => c.id.startsWith('C.RS1.')).every((c: any) => c.bolts.length === 0))).toBe(true);
+  expect(await page.evaluate(() => (window as any).__ksp.store.state.derived.connections.filter((c: any) => c.id.startsWith('C.RS1.')).every((c: any) => c.bolts.length > 0))).toBe(true);
   await page.getByTestId('rs-detail-0').selectOption('');
   const cid = await page.evaluate(() => (window as any).__ksp.store.state.derived.connections.find((c: any) => c.id.startsWith('C.RS1.')).id);
   await page.evaluate((i) => (window as any).__ksp.store.set({ activeConn: i }), cid);
@@ -62,5 +65,32 @@ test('RS-02: תיבת "בנה ממתכון" — פרט החיבור לווב נ�
   expect(await custom()).toBeGreaterThan(2);
   await page.getByTestId('rs-recipe').uncheck();
   expect(await custom()).toBe(0);
+  expect(errors).toEqual([]);
+});
+
+test('RS-03: קובץ ישן עם "ריתוך ישיר" ומהדורה מאושרת — נטען, מומר, באנר; שמירה ופתיחה חוזרת בלי באנר', async ({ page }) => {
+  const errors = await boot(page);
+  const old = await page.evaluate(() => {
+    const p = structuredClone((window as any).__ksp.store.state.project);
+    p.id = 'old-weld'; p.schemaVersion = 8; p.meta.name = 'קובץ ישן';
+    p.building.bracing.rafterStruts = { rows: [{ id: 'r1', from: 'L', toward: 'R', dist: 4000 }], detail: 'weld', profile: 'RHS100x100x5', plateT: 10, bolt: { d: 16, grade: '8.8', standard: 'ISO 4017', clearance: 2 } };
+    p.revision = { current: 'A', locked: true, log: [{ rev: 'A', date: '2026-01-01T00:00:00.000Z', note: 'אושר', status: 'approved' }] };
+    return { text: JSON.stringify({ format: 'kayan-steel-pro', schemaVersion: 8, project: p }), frames: p.building.frames.length };
+  });
+  const open = async (text: string) => {
+    await page.getByTestId('btn-open').click();
+    const chooser = page.waitForEvent('filechooser');
+    await page.getByTestId('open-import').click();
+    await (await chooser).setFiles({ name: 'old.json', mimeType: 'application/json', buffer: Buffer.from(text, 'utf8') });
+  };
+  await open(old.text);
+  await expect(page.getByTestId('load-notice')).toContainText(`הומרו ${old.frames} חיבורי תמוכה`);
+  await expect(page.getByTestId('load-notice')).toContainText('מהדורה B');
+  await shot(page, 'RS_03_converted');
+  const saved = await page.evaluate(async () => { const s = (window as any).__ksp.store; await s.saveNow(); return JSON.stringify({ format: 'kayan-steel-pro', schemaVersion: s.state.project.schemaVersion, project: s.state.project }); });
+  await page.getByTestId('load-notice-close').click();
+  await open(saved);
+  await page.waitForTimeout(500);
+  await expect(page.getByTestId('load-notice')).toHaveCount(0);
   expect(errors).toEqual([]);
 });

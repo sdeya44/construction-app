@@ -241,7 +241,7 @@ describe('מיגרציה v1 → v2', () => {
     const p: any = geo();
     delete p.building.purlins; delete p.splices; p.schemaVersion = 1;
     const m = migrate(JSON.parse(JSON.stringify(p)));
-    expect(m.schemaVersion).toBe(8);
+    expect(m.schemaVersion).toBe(9);
     expect(m.marks.parts).toEqual({});
     expect(m.settings.kerf).toBe(3);
     expect(m.building.bracing.roof.enabled).toBe(true);
