@@ -173,10 +173,10 @@
 
 **Independent Test**: ידית מדומה שנכשלת.
 
-- [ ] T053 [US9] בדיקות אדומות: `steel/tests/filelink.test.ts` (`'ok' | 'failed' | 'none'`) ו-`steel/e2e/file-link.spec.ts` (`plan.md` § T120); מיפוי שניהם ל-`core` ב-`steel/tests/modules.mjs`
-- [ ] T054 [US9] ב-`steel/src/persist/fileLink.ts`: `writeLinked` מחזיר את שלושת הערכים; `linkToFile` מחזיר שם ותוצאה
-- [ ] T055 [US9] `linkError` ב-`steel/src/store.ts` (`data-model.md` `store.linkError`; תוצאה של כתיבה ישנה אינה דורסת חדשה) ובאנר ב-`steel/src/ui/App.tsx` (`contracts/ui-messages.md` T120); `needsBackup` לא משתנה
-- [ ] T056 [US9] `npm run test:mod -- core ui` ו-`npx playwright test e2e/file-link.spec.ts`; commit
+- [X] T053 [US9] בדיקות אדומות: `steel/tests/filelink.test.ts` (`'ok' | 'failed' | 'none'`) ו-`steel/e2e/file-link.spec.ts` (`plan.md` § T120); מיפוי שניהם ל-`core` ב-`steel/tests/modules.mjs`
+- [X] T054 [US9] ב-`steel/src/persist/fileLink.ts`: `writeLinked` מחזיר את שלושת הערכים; `linkToFile` מחזיר שם ותוצאה
+- [X] T055 [US9] `linkError` ב-`steel/src/store.ts` (`data-model.md` `store.linkError`; תוצאה של כתיבה ישנה אינה דורסת חדשה) ובאנר ב-`steel/src/ui/App.tsx` (`contracts/ui-messages.md` T120); `needsBackup` לא משתנה
+- [X] T056 [US9] `npm run test:mod -- core ui` ו-`npx playwright test e2e/file-link.spec.ts`; commit
 
 ---
 

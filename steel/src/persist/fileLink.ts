@@ -8,6 +8,7 @@ import { downloadText, safeFileName } from './files';
 
 type Handle = { createWritable: () => Promise<{ write: (d: string) => Promise<void>; close: () => Promise<void> }>; name: string; queryPermission?: (o: object) => Promise<string>; requestPermission?: (o: object) => Promise<string> };
 const handles = new Map<string, Handle>();
+export type LinkResult = 'ok' | 'failed' | 'none';
 export const fsSupported = () => typeof window !== 'undefined' && 'showSaveFilePicker' in window;
 export const linkedName = (projectId: string) => handles.get(projectId)?.name ?? null;
 
@@ -16,29 +17,28 @@ export function lastBackup(projectId: string): number { try { return Number(loca
 function markBackup(projectId: string) { try { localStorage.setItem(BK(projectId), String(Date.now())); } catch { /* */ } }
 
 /** בחירת קובץ יעד ושמירה ראשונה; לאחר מכן כל שמירה אוטומטית נכתבת גם לקובץ */
-export async function linkToFile(p: Project): Promise<string | null> {
+export async function linkToFile(p: Project): Promise<{ name: string; result: LinkResult } | null> {
   if (!fsSupported()) { backupDownload(p); return null; }
   const h = await (window as unknown as { showSaveFilePicker: (o: object) => Promise<Handle> }).showSaveFilePicker({
     suggestedName: `${safeFileName(p.meta.name)}.ksp.json`,
     types: [{ description: 'פרויקט KAYAN STEEL', accept: { 'application/json': ['.json'] } }],
   });
   handles.set(p.id, h);
-  await writeLinked(p);
-  return h.name;
+  return { name: h.name, result: await writeLinked(p) };
 }
 
-/** כתיבה לקובץ המקושר (אם יש); מחזיר true אם נכתב */
-export async function writeLinked(p: Project): Promise<boolean> {
+/** כתיבה לקובץ המקושר: ok נכתב · failed נכשלה (כולל הרשאה) · none אין קישור */
+export async function writeLinked(p: Project): Promise<LinkResult> {
   const h = handles.get(p.id);
-  if (!h) return false;
+  if (!h) return 'none';
   try {
-    if (h.queryPermission && (await h.queryPermission({ mode: 'readwrite' })) !== 'granted') return false;
+    if (h.queryPermission && (await h.queryPermission({ mode: 'readwrite' })) !== 'granted') return 'failed';
     const w = await h.createWritable();
     await w.write(toFileJson(p));
     await w.close();
     markBackup(p.id);
-    return true;
-  } catch { return false; }
+    return 'ok';
+  } catch { return 'failed'; }
 }
 
 export function backupDownload(p: Project) {

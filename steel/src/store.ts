@@ -6,7 +6,7 @@ import { newProject } from './model/defaults';
 import { loadNotices, strutConvertedCount, type LoadNotice } from './model/migrate';
 import type { DerivedModel, MemberKind, Project } from './model/types';
 import { saveProject } from './persist/idb';
-import { writeLinked } from './persist/fileLink';
+import { linkedName, writeLinked, type LinkResult } from './persist/fileLink';
 
 export type ViewName = 'iso' | 'front' | 'back' | 'left' | 'right' | 'top';
 export type Tool = 'select' | 'measure';
@@ -35,6 +35,8 @@ export interface AppState {
   tool: Tool;
   view: ViewState;
   toasts: Toast[];
+  /** T120: הכתיבה לקובץ המקושר נכשלה — באנר עד להצלחה / גיבוי / פרויקט אחר */
+  linkError?: { name: string } | null;
   saveState: 'saved' | 'dirty' | 'saving' | 'error';
   canUndo: boolean; canRedo: boolean;
   undoLabel?: string; redoLabel?: string;
@@ -167,7 +169,7 @@ class Store {
     const found = loadNotices(p);
     const save = dirty || found.length > 0; // המרה בטעינה נשמרת, כדי שלא תחזור
     this.history.reset(p);
-    this.set({ selection: [], hidden: [], isolated: null, measure: {}, notices: [] });
+    this.set({ selection: [], hidden: [], isolated: null, measure: {}, notices: [], ...(p.id !== this.state.project.id ? { linkError: null } : {}) });
     this.syncHistory(p, save);
     if (found.length) this.set({ notices: found.flatMap((n) => noticeText(n, this.state.derived.connections)) });
     if (!save) this.set({ saveState: 'saved' });
@@ -200,6 +202,16 @@ class Store {
     setTimeout(() => this.set({ toasts: this.state.toasts.filter((x) => x.id !== t.id) }), kind === 'error' ? 7000 : 3500);
   }
 
+  private linkSeq = 0;
+  private linkDone = 0;
+  nextLinkSeq() { return ++this.linkSeq; }
+  /** תוצאה של כתיבה ישנה שהסתיימה אחרי חדשה — לא דורסת */
+  linkResult(projectId: string, name: string | null, r: LinkResult, seq = this.nextLinkSeq()) {
+    if (seq < this.linkDone || r === 'none' || projectId !== this.state.project.id) return;
+    this.linkDone = seq;
+    this.set({ linkError: r === 'failed' && name ? { name } : null });
+  }
+
   private scheduleSave() {
     window.clearTimeout(this.saveTimer);
     this.saveTimer = window.setTimeout(() => void this.saveNow('שמירה אוטומטית'), 800);
@@ -210,7 +222,8 @@ class Store {
     const snap = this.state.project;
     try {
       await saveProject(snap, reason);
-      void writeLinked(snap);
+      const seq = this.nextLinkSeq();
+      void writeLinked(snap).then((r) => this.linkResult(snap.id, linkedName(snap.id), r, seq));
       // שינוי שנעשה בזמן השמירה — עדיין לא נשמר: נשארים "לא שמור" והשמירה המתוזמנת תשמור אותו
       if (this.state.project !== snap) { this.set({ saveState: 'dirty' }); this.scheduleSave(); return true; }
       this.set({ saveState: 'saved' });
