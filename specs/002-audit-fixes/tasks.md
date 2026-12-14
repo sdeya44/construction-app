@@ -104,12 +104,12 @@
 **Independent Test**: `textheight.test.ts` על כל גיליונות הקטלוג.
 
 - [X] T028 [US10] בדיקה בקובץ חדש `steel/tests/textheight.test.ts`: TXT-01…TXT-03 (`plan.md` § T114), כולל מבנה עם חלקים מחורצים; **למדוד ולרשום בקובץ את מספר החפיפות הקיים לפני כל שינוי**; מיפוי ל-`drawing` ב-`steel/tests/modules.mjs`; commit של הבדיקה והבסיס
-- [ ] T029 [US10] `MIN_TEXT_H = 2.5` ב-`steel/src/drawing/sheet.ts` ופריסת הכותרת וטבלת המהדורות (`TB_H`, `TB_COMPACT_H`, כולל A4); commit
-- [ ] T030 [US10] גבהים, ריווח ופריסה ב-`steel/src/drawing/part.ts`; commit
-- [ ] T031 [US10] אותו דבר ב-`steel/src/drawing/assembly.ts`; commit
-- [ ] T032 [US10] אותו דבר ב-`steel/src/drawing/truss.ts` ו-`steel/src/drawing/unit.ts` (פיתוח החיתוך דורש פריסה מחדש — research.md R7); commit
-- [ ] T033 [US10] אותו דבר ב-`steel/src/drawing/views.ts` (grep קודם, טווחים בלבד); לפי הצורך קנה מידה / A3 / פיצול גיליון; אין הגדלה בשלב הפלט ואין העלאת תקרות ב-`steel/tests/layout.test.ts`
-- [ ] T034 [US10] `npm run test:mod -- drawing` ו-`npm run test:mod -- drawing --e2e`; commit
+- [X] T029 [US10] `MIN_TEXT_H = 2.5` ב-`steel/src/drawing/sheet.ts` ופריסת הכותרת וטבלת המהדורות (`TB_H`, `TB_COMPACT_H`, כולל A4); commit
+- [X] T030 [US10] גבהים, ריווח ופריסה ב-`steel/src/drawing/part.ts`; commit
+- [X] T031 [US10] אותו דבר ב-`steel/src/drawing/assembly.ts`; commit
+- [X] T032 [US10] אותו דבר ב-`steel/src/drawing/truss.ts` ו-`steel/src/drawing/unit.ts` (פיתוח החיתוך דורש פריסה מחדש — research.md R7); commit
+- [X] T033 [US10] אותו דבר ב-`steel/src/drawing/views.ts` (grep קודם, טווחים בלבד); לפי הצורך קנה מידה / A3 / פיצול גיליון; אין הגדלה בשלב הפלט ואין העלאת תקרות ב-`steel/tests/layout.test.ts`
+- [X] T034 [US10] `npm run test:mod -- drawing` ו-`npm run test:mod -- drawing --e2e`; commit
 
 ---
 
@@ -119,11 +119,11 @@
 
 **Independent Test**: שרטוט חלק ורשימות לפרופיל מחורץ.
 
-- [ ] T035 [US6] בדיקה אדומה ב-`steel/tests/slot.test.ts`: SLOT-06…SLOT-10 (`plan.md` § T118). SLOT-10 מאמת מול המוצק אילו פאות נחתכות (research.md R6)
-- [ ] T036 [US6] קובץ חדש `steel/src/fab/slots.ts`: `slotSpecs` ו-`slotText` (`data-model.md` `SlotSpec` — כל השדות; `radius = width/2`, `length = עומק + רדיוס`); `steel/docs/code-map.md`
-- [ ] T037 [US6] ב-`steel/src/drawing/part.ts`: טבלת חריצים, סימון "קצה A/B" ו"צלע ייחוס", ציור קצה עגול; טקסט ≥ `MIN_TEXT_H`; מוצק, `SlotCut`, חתימה ו-`fab/dstv.ts` לא משתנים
-- [ ] T038 [P] [US6] עמודה אחרונה "חריצים" בטבלאות "חלקים" ו"חיתוך" ב-`steel/src/fab/export.ts` (ולפי הצורך `steel/src/fab/bom.ts`), עם אותן מחרוזות (`contracts/export-outputs.md`)
-- [ ] T039 [US6] `npm run test:mod -- drawing fab knee struts` (כולל `textheight.test.ts` ירוק); commit
+- [X] T035 [US6] בדיקה אדומה ב-`steel/tests/slot.test.ts`: SLOT-06…SLOT-10 (`plan.md` § T118). SLOT-10 מאמת מול המוצק אילו פאות נחתכות (research.md R6)
+- [X] T036 [US6] קובץ חדש `steel/src/fab/slots.ts`: `slotSpecs` ו-`slotText` (`data-model.md` `SlotSpec` — כל השדות; `radius = width/2`, `length = עומק + רדיוס`); `steel/docs/code-map.md`
+- [X] T037 [US6] ב-`steel/src/drawing/part.ts`: טבלת חריצים, סימון "קצה A/B" ו"צלע ייחוס", ציור קצה עגול; טקסט ≥ `MIN_TEXT_H`; מוצק, `SlotCut`, חתימה ו-`fab/dstv.ts` לא משתנים
+- [X] T038 [P] [US6] עמודה אחרונה "חריצים" בטבלאות "חלקים" ו"חיתוך" ב-`steel/src/fab/export.ts` (ולפי הצורך `steel/src/fab/bom.ts`), עם אותן מחרוזות (`contracts/export-outputs.md`)
+- [X] T039 [US6] `npm run test:mod -- drawing fab knee struts` (כולל `textheight.test.ts` ירוק); commit
 
 ---
 
