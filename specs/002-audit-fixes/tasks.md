@@ -103,7 +103,7 @@
 
 **Independent Test**: `textheight.test.ts` על כל גיליונות הקטלוג.
 
-- [ ] T028 [US10] בדיקה בקובץ חדש `steel/tests/textheight.test.ts`: TXT-01…TXT-03 (`plan.md` § T114), כולל מבנה עם חלקים מחורצים; **למדוד ולרשום בקובץ את מספר החפיפות הקיים לפני כל שינוי**; מיפוי ל-`drawing` ב-`steel/tests/modules.mjs`; commit של הבדיקה והבסיס
+- [X] T028 [US10] בדיקה בקובץ חדש `steel/tests/textheight.test.ts`: TXT-01…TXT-03 (`plan.md` § T114), כולל מבנה עם חלקים מחורצים; **למדוד ולרשום בקובץ את מספר החפיפות הקיים לפני כל שינוי**; מיפוי ל-`drawing` ב-`steel/tests/modules.mjs`; commit של הבדיקה והבסיס
 - [ ] T029 [US10] `MIN_TEXT_H = 2.5` ב-`steel/src/drawing/sheet.ts` ופריסת הכותרת וטבלת המהדורות (`TB_H`, `TB_COMPACT_H`, כולל A4); commit
 - [ ] T030 [US10] גבהים, ריווח ופריסה ב-`steel/src/drawing/part.ts`; commit
 - [ ] T031 [US10] אותו דבר ב-`steel/src/drawing/assembly.ts`; commit
