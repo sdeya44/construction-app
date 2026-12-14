@@ -54,3 +54,22 @@ describe('תוכנית לא מלבנית', () => {
     }, 120000);
   }
 });
+
+/** PTA (T121): טרפז — אזהרה כשהזווית בתוכנית בין הציר המשופע לכיוון המקורי גדולה מ-15° (שני הכיוונים) */
+describe('טרפז — זווית מעל 15°', () => {
+  const run = (deg: number) => {
+    const b = defaultBuilding();
+    const L = Math.max(...b.frames.map((f) => f.y)) - Math.min(...b.frames.map((f) => f.y));
+    b.plan = { shape: 'taper', taperLine: 'last', taperEnd: Math.round(Math.tan((deg * Math.PI) / 180) * L) };
+    return generate(newProject('pta', b)).issues.filter((i) => i.code === 'PLAN_TAPER_ANGLE');
+  };
+  for (const deg of [10, 15, -10, -15, 0]) it(`PTA-01: ${deg}° — אין אזהרה`, () => expect(run(deg)).toEqual([]), 60000);
+  for (const deg of [20, -20]) it(`PTA-02: ${deg}° — אזהרה עם הזווית`, () => {
+    const w = run(deg);
+    expect(w).toHaveLength(1);
+    expect(w[0]!.severity).toBe('warning');
+    expect(w[0]!.message).toContain('20.0°');
+    expect(w[0]!.message).toContain('תושבות');
+  }, 60000);
+  it('PTA-03: מלבן — אין אזהרה', () => expect(generate(newProject('r', defaultBuilding())).issues.some((i) => i.code === 'PLAN_TAPER_ANGLE')).toBe(false), 60000);
+});

@@ -186,9 +186,9 @@
 
 **Independent Test**: 10°, 15°, 20°.
 
-- [ ] T057 [US11] בדיקה אדומה ב-`steel/tests/plan.test.ts`: 10° / 15° / 20° החוצה ופנימה, ומבנה בלי הסטה
-- [ ] T058 [US11] `PLAN_TAPER_ANGLE` (`data-model.md` `ValidationIssue`) ב-`steel/src/geometry/plan.ts` (`planMap`, ענף `taper`) עם סבולת עיגול, ותווית ב-`steel/src/model/issues.ts`; `PLAN_TAPER` לא משתנה
-- [ ] T059 [US11] `npm run test:mod -- frame`; commit
+- [X] T057 [US11] בדיקה אדומה ב-`steel/tests/plan.test.ts`: 10° / 15° / 20° החוצה ופנימה, ומבנה בלי הסטה
+- [X] T058 [US11] `PLAN_TAPER_ANGLE` (`data-model.md` `ValidationIssue`) ב-`steel/src/geometry/plan.ts` (`planMap`, ענף `taper`) עם סבולת עיגול, ותווית ב-`steel/src/model/issues.ts`; `PLAN_TAPER` לא משתנה
+- [X] T059 [US11] `npm run test:mod -- frame`; commit
 
 ---
 
