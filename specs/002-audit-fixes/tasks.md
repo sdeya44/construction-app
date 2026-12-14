@@ -198,11 +198,11 @@
 
 **Independent Test**: הקלדה וטעינה של ערכים חריגים.
 
-- [ ] T060 [US4] בדיקות אדומות: `steel/tests/stocklength.test.ts` (STOCK-01…STOCK-04; **לא להריץ `generate` עם ערך זעיר לפני התיקון**) ו-`steel/e2e/stock-length.spec.ts`; מיפוי שניהם ל-`core` ב-`steel/tests/modules.mjs`
-- [ ] T061 [US4] `MIN_STOCK = 500` ו-`isValidStock` ב-`steel/src/model/validate.ts`; אכיפה ב-`setSettings` ב-`steel/src/commands/commands.ts` (`data-model.md` `settings.stockLength`, `settings.stockLengths`)
-- [ ] T062 [US4] ניקוי בטעינה ב-`steel/src/model/migrate.ts` לפני `assertProject`, לכל גרסה, עם `LoadNotice` `STOCK_LENGTH` (`data-model.md` `LoadNotice.code`); הבאנר הקיים מ-T015 ב-`steel/src/ui/App.tsx`
-- [ ] T063 [US4] `onInvalid` ב-`LenField` (`steel/src/ui/fields.tsx`), שימוש בשדה ב-`steel/src/ui/StructurePanel.tsx`, והחזרת הטקסט בשדה "אורכי מלאי" ב-`steel/src/ui/ProductionView.tsx` (`contracts/ui-messages.md` T122)
-- [ ] T064 [US4] `npm run test:mod -- core purlins` ו-`npx playwright test e2e/stock-length.spec.ts`; commit
+- [X] T060 [US4] בדיקות אדומות: `steel/tests/stocklength.test.ts` (STOCK-01…STOCK-04; **לא להריץ `generate` עם ערך זעיר לפני התיקון**) ו-`steel/e2e/stock-length.spec.ts`; מיפוי שניהם ל-`core` ב-`steel/tests/modules.mjs`
+- [X] T061 [US4] `MIN_STOCK = 500` ו-`isValidStock` ב-`steel/src/model/validate.ts`; אכיפה ב-`setSettings` ב-`steel/src/commands/commands.ts` (`data-model.md` `settings.stockLength`, `settings.stockLengths`)
+- [X] T062 [US4] ניקוי בטעינה ב-`steel/src/model/migrate.ts` לפני `assertProject`, לכל גרסה, עם `LoadNotice` `STOCK_LENGTH` (`data-model.md` `LoadNotice.code`); הבאנר הקיים מ-T015 ב-`steel/src/ui/App.tsx`
+- [X] T063 [US4] `onInvalid` ב-`LenField` (`steel/src/ui/fields.tsx`), שימוש בשדה ב-`steel/src/ui/StructurePanel.tsx`, והחזרת הטקסט בשדה "אורכי מלאי" ב-`steel/src/ui/ProductionView.tsx` (`contracts/ui-messages.md` T122)
+- [X] T064 [US4] `npm run test:mod -- core purlins` ו-`npx playwright test e2e/stock-length.spec.ts`; commit
 
 ---
 
