@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { History } from './commands/history';
-import { CommandError, type Command } from './commands/commands';
+import { CommandError, deleteMembers, type Command } from './commands/commands';
 import { generate } from './geometry/generate';
 import { newProject } from './model/defaults';
 import { loadNotices, strutConvertedCount, type LoadNotice } from './model/migrate';
@@ -135,6 +135,21 @@ class Store {
       this.toast('error', msg);
       return false;
     }
+  }
+  /** T119: מחיקה — הודעת שחזור רק אם המודל באמת השתנה (נעילה / פקודה ריקה — בלי הודעה) */
+  execDelete(cmd: Command, what: string, kind: Toast['kind'] = 'info', extra = ''): boolean {
+    const before = this.history.current;
+    const ok = this.exec(cmd);
+    if (ok && this.history.current !== before) this.toast(kind, `${what} — לשחזור: Ctrl+Z${extra}`);
+    return ok;
+  }
+  /** מחיקת אלמנטים (מקש, לוח פקודות, תפריט הקשר, סרגל) */
+  deleteElements(ids: string[]): boolean {
+    const by = this.state.derived.byId;
+    if (!ids.length) return false;
+    const cols = ids.filter((x) => by.get(x)?.kind === 'column').length, rafs = ids.filter((x) => by.get(x)?.kind === 'rafter').length;
+    const main = cols || rafs ? ` (כולל ${[cols ? `${cols} עמודים` : '', rafs ? `${rafs} קורות גג` : ''].filter(Boolean).join(' ו-')})` : '';
+    return this.execDelete(deleteMembers(ids), ids.length === 1 ? `נמחק אלמנט אחד${main}` : `נמחקו ${ids.length} אלמנטים${main}`, main ? 'error' : 'info', ', או "שחזור" בסרגל הכלים');
   }
   // 1.57: טרנזקציה של אשף (ראו History)
   txBegin() { this.history.txBegin(); this.set({ txSteps: 0 }); }

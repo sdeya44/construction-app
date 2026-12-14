@@ -160,10 +160,10 @@
 
 **Independent Test**: מוחקים בכל דרך.
 
-- [ ] T049 [US12] בדיקה אדומה בקובץ חדש `steel/e2e/delete-toast.spec.ts`: טבלת דרכי המחיקה מ-`plan.md` § T119, וגם "בלי בחירה" ו"מהדורה נעולה" בלי הודעת "נמחק"; מיפוי ל-`ui` ב-`steel/tests/modules.mjs`
-- [ ] T050 [US12] `store.execDelete(cmd, label)` ב-`steel/src/store.ts` — הודעה רק אם המודל השתנה (`contracts/ui-messages.md` T119)
-- [ ] T051 [US12] להעביר דרך `execDelete` את כל הנקודות ב-`steel/src/ui/`: `App.tsx` (מקש, לוח פקודות, תפריט הקשר, סרגל), `StructurePanel.tsx`, `CladdingPanel.tsx`, `WingPanel.tsx`, `SectionEditor.tsx`, `FrameSection.tsx`, `SpliceEditor.tsx`, `RoofPanel.tsx`, `ConnWizard.tsx`, `DetailLibrary.tsx`, `TracePanel.tsx`, `TransferPanel.tsx`; להוסיף `data-testid` היכן שחסר (שורות ב-`plan.md` — לאמת ב-grep)
-- [ ] T052 [US12] `npm run test:mod -- ui` ו-`npx playwright test e2e/delete-toast.spec.ts`; commit
+- [X] T049 [US12] בדיקה אדומה בקובץ חדש `steel/e2e/delete-toast.spec.ts`: טבלת דרכי המחיקה מ-`plan.md` § T119, וגם "בלי בחירה" ו"מהדורה נעולה" בלי הודעת "נמחק"; מיפוי ל-`ui` ב-`steel/tests/modules.mjs`
+- [X] T050 [US12] `store.execDelete(cmd, label)` ב-`steel/src/store.ts` — הודעה רק אם המודל השתנה (`contracts/ui-messages.md` T119)
+- [X] T051 [US12] להעביר דרך `execDelete` את כל הנקודות ב-`steel/src/ui/`: `App.tsx` (מקש, לוח פקודות, תפריט הקשר, סרגל), `StructurePanel.tsx`, `CladdingPanel.tsx`, `WingPanel.tsx`, `SectionEditor.tsx`, `FrameSection.tsx`, `SpliceEditor.tsx`, `RoofPanel.tsx`, `ConnWizard.tsx`, `DetailLibrary.tsx`, `TracePanel.tsx`, `TransferPanel.tsx`; להוסיף `data-testid` היכן שחסר (שורות ב-`plan.md` — לאמת ב-grep)
+- [X] T052 [US12] `npm run test:mod -- ui` ו-`npx playwright test e2e/delete-toast.spec.ts`; commit
 
 ---
 

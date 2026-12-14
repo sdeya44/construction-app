@@ -171,7 +171,8 @@ export function ConnLibrary() {
   const lib = p.connLibrary ?? [];
   const close = () => store.set({ connLibraryOpen: false });
   const FAM: Record<ConnFamily, string> = { knee: 'אלכסוני עמוד-קורה', strut: 'תמוכות בין הקורות', base: 'בסיסים', eave: 'עמוד-קורה', ridge: 'רכס', side: 'קורה לצד עמוד', roofx: 'קושרות גג', wallx: 'קושרות קיר', portal: 'אגד B', cleat: 'תושבות פטה', psplice: 'חיבורי המשך פטות', bsplice: 'חיבורי המשך קורות/עמודים', tbsup: 'קורה נושאת ↔ עמוד', tbseat: 'קורת גג על קורה נושאת', lock: 'מסבך נעילה' };
-  const setLib = (l: ConnPreset[], label: string, extra?: (pp: Project) => Project) => store.exec({ label, run: (pp) => { const n = { ...pp, connLibrary: l }; return extra ? extra(n) : n; } });
+  const libCmd = (l: ConnPreset[], label: string, extra?: (pp: Project) => Project) => ({ label, run: (pp: Project) => { const n = { ...pp, connLibrary: l }; return extra ? extra(n) : n; } });
+  const setLib = (l: ConnPreset[], label: string) => store.exec(libCmd(l, label));
   const makeDefault = (x: ConnPreset) => {
     const firstConn = d.connections.find((c) => (x.family === 'knee' ? c.id.startsWith('C.KB.') : x.family === 'strut' ? /^C\.RS\d+\./.test(c.id) : c.type === 'base'));
     const sit = firstConn ? situationOf(p, d, firstConn.id) : null;
@@ -209,7 +210,7 @@ export function ConnLibrary() {
               <div className="row" style={{ gap: 4 }}>
                 {!isDef && <button className="btn small" data-testid={`lib-def-${x.id}`} onClick={() => makeDefault(x)}>קבע כברירת מחדל</button>}
                 <button className="btn small" onClick={() => setLib([...lib, { ...x, id: uid('CP'), name: `${x.name} (עותק)` }], 'שכפול הגדרה')}>שכפל</button>
-                <button className="btn small" data-testid={`lib-del-${x.id}`} onClick={() => setLib(lib.filter((q) => q.id !== x.id), 'מחיקת הגדרה', (pp) => ({ ...pp, connDefaults: Object.fromEntries(Object.entries(pp.connDefaults ?? {}).filter(([, v]) => v !== x.id)) }))}>מחק</button>
+                <button className="btn small" data-testid={`lib-del-${x.id}`} onClick={() => store.execDelete(libCmd(lib.filter((q) => q.id !== x.id), 'מחיקת הגדרה', (pp) => ({ ...pp, connDefaults: Object.fromEntries(Object.entries(pp.connDefaults ?? {}).filter(([, v]) => v !== x.id)) })), 'ההגדרה השמורה נמחקה')}>מחק</button>
               </div>
             </div>); })}
         </div>;

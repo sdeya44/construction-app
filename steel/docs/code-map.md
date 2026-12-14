@@ -55,6 +55,7 @@
 | אזור | קבצים | בדיקות דפדפן |
 |---|---|---|
 | מסגרת האפליקציה, ניתוב חלון רכיב, גרסה (`desk-only`) | `App.tsx` | ux158 |
+| מחיקה עם הודעת שחזור (כל נקודות המחיקה) | `store.ts` (`execDelete`, `deleteElements`) | delete-toast DT-* |
 | סרגל שלבים ושלבים | `StepsRail.tsx`, `steps.ts` (`sr-*`) | ux158 ST-02 |
 | עץ/ניווט, רשימות | `SideNav.tsx` (`ListsPanel`, `lists-*`), `navIndex.ts`, `navStatus.ts`, `TreePanel.tsx` | ux154 |
 | חלון רכיב (מעטפת אשף) | `ComponentWindow.tsx`, `wizard/Wizard.tsx` (`wz-ok/cancel/undo`) | ux157, ux158 |

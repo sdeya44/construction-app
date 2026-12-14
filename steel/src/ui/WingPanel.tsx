@@ -51,7 +51,7 @@ export function WingPanel({ part }: { part?: 'loc' | 'geo' | 'conn' } = {}) {
         <div className="field prof"><label>חתך קורות</label><ProfilePicker value={w.rafterProfile ?? b.rafterProfile} families={['IPE', 'HEA', 'HEB', 'RHS']} onCommit={(v) => set({ rafterProfile: v })} /></div></>}
         {errs.map((e, i) => <div key={i} className="issue error"><span className="ic">✕</span>{e.message}</div>)}
         <div className="hint">אלמנטי הכנף מסומנים W. (למשל W.F2.RAF.L); שינוי חתך לאלמנט בודד עובד כרגיל. חתכי מסגרת לכנף — בשרטוטי המכלולים; תוכנית הגג מציגה את הכנף.</div>
-        {on('loc') && <button className="btn small" onClick={() => store.exec(setBuilding({ wing: undefined }))} data-testid="wing-remove">הסרת הכנף</button>}
+        {on('loc') && <button className="btn small" onClick={() => store.execDelete(setBuilding({ wing: undefined }), 'הכנף נמחקה')} data-testid="wing-remove">הסרת הכנף</button>}
       </>}
     </div>
   );
