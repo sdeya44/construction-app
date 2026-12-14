@@ -685,6 +685,7 @@ export function applyCustomDetails(project: Project, members: Member[], connecti
     // הסרת חלקי חיבור קיימים בקצה הזה
     const ownConn = site.cross?.conn ?? own[key] ?? site.mid?.conn;
     const kill = partsToReplace(members, connections, m, site.E, site.O, ownConn, index);
+    const spliceRef = connections.find((c) => c.id === ownConn)?.spliceRef; // תושבת תפר — נשמר גם כשמתכון מחליף את החיבור (T116)
     if (ownConn) { const i = connections.findIndex((c) => c.id === ownConn); if (i >= 0) connections.splice(i, 1); }
     const touched = new Set<Connection>();
     for (const c of connections) {
@@ -722,7 +723,7 @@ export function applyCustomDetails(project: Project, members: Member[], connecti
     }
     members.push(...r.members);
     for (const x of r.members) index.set(x.id, x);
-    connections.push(r.conn);
+    connections.push(spliceRef ? { ...r.conn, spliceRef } : r.conn);
     issues.push(...r.issues);
   }
   return issues;

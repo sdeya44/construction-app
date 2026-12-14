@@ -133,11 +133,11 @@
 
 **Independent Test**: מבנה עם תפרי פטה, תפרי קורה ותפר בלי חיבור.
 
-- [ ] T040 [US8] בדיקה אדומה ב-`steel/tests/splice.test.ts`: SPL-S1…SPL-S5 (`plan.md` § T116)
-- [ ] T041 [US8] ב-`steel/src/model/types.ts`: `data-model.md` `SpliceInfo.status` (+`welded`) ו-`Connection.spliceRef`, ומילון `SPLICE_STATUS_HE`; מילוי `spliceRef` ב-`steel/src/geometry/connections.ts` ושמירתו כשמתכון מחליף חיבור (`steel/src/geometry/detail.ts`)
-- [ ] T042 [US8] ב-`steel/src/geometry/parts.ts` (`buildParts`): חיפוש `C.PS.` / `C.RS.` / `C.WS.` / `spliceRef`; חישוב `gap` לא משתנה
-- [ ] T043 [US8] תוכנית הגג ב-`steel/src/drawing/views.ts`: כל תפרי האגד העליון, סמל לפי סטטוס, מקרא מהסטטוסים הקיימים בלבד (`contracts/ui-messages.md`); תווית ב-`steel/src/ui/PropertiesPanel.tsx` מהמילון
-- [ ] T044 [US8] `npm run test:mod -- purlins drawing` ו-`npm run test:mod -- purlins --e2e`; commit
+- [X] T040 [US8] בדיקה אדומה ב-`steel/tests/splice.test.ts`: SPL-S1…SPL-S5 (`plan.md` § T116)
+- [X] T041 [US8] ב-`steel/src/model/types.ts`: `data-model.md` `SpliceInfo.status` (+`welded`) ו-`Connection.spliceRef`, ומילון `SPLICE_STATUS_HE`; מילוי `spliceRef` ב-`steel/src/geometry/connections.ts` ושמירתו כשמתכון מחליף חיבור (`steel/src/geometry/detail.ts`)
+- [X] T042 [US8] ב-`steel/src/geometry/parts.ts` (`buildParts`): חיפוש `C.PS.` / `C.RS.` / `C.WS.` / `spliceRef`; חישוב `gap` לא משתנה
+- [X] T043 [US8] תוכנית הגג ב-`steel/src/drawing/views.ts`: כל תפרי האגד העליון, סמל לפי סטטוס, מקרא מהסטטוסים הקיימים בלבד (`contracts/ui-messages.md`); תווית ב-`steel/src/ui/PropertiesPanel.tsx` מהמילון
+- [X] T044 [US8] `npm run test:mod -- purlins drawing` ו-`npm run test:mod -- purlins --e2e`; commit
 
 ---
 
