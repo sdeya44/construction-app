@@ -142,7 +142,10 @@ class Store {
   txCancel() { if (this.history.txCancel()) { this.syncHistory(this.history.current, true); this.toast('info', 'השינויים בוטלו'); } this.set({ txSteps: 0 }); }
   /** שחזור בתוך האשף — רק צעדים שבוצעו מאז שנפתח */
   txUndo() { if (this.history.txSteps > 0) this.undo(); }
-  undo() { const l = this.history.undo(); if (l) { this.syncHistory(this.history.current); this.toast('info', `בוטל: ${l}`); } }
+  undo() {
+    if (this.history.undoBlocked) { this.toast('info', 'המהדורה מאושרת; לשינוי יש לפתוח מהדורה חדשה.'); return; }
+    const l = this.history.undo(); if (l) { this.syncHistory(this.history.current); this.toast('info', `בוטל: ${l}`); }
+  }
   redo() { const l = this.history.redo(); if (l) { this.syncHistory(this.history.current); this.toast('info', `בוצע שוב: ${l}`); } }
 
   loadProject(p: Project, dirty = false) {

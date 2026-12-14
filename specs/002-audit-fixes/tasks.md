@@ -76,12 +76,12 @@
 
 **Independent Test**: אישור → 200 × ביטול — נעול והרשומה קיימת; שחזור גרסה שקדמה לאישור — הרשומה קיימת ונפתחת טיוטה חדשה.
 
-- [ ] T019 [US2] בדיקה אדומה ב-`steel/tests/history-tx.test.ts`: TX-02…TX-05 (`plan.md` § T112); TX-06: `keepApprovals` — גרסה שחסרות בה רשומות `approved` מקבלת את כל ה-`log` ונפתחת כטיוטה חדשה; גרסה שיש בה את כולן חוזרת ללא שינוי
-- [ ] T020 [US2] ב-`steel/src/commands/history.ts`: כשפקודה נועלת — `past = []`, `future = []`, `txMark = 0` אם יש טרנזקציה; getter `undoBlocked` (`data-model.md` "היסטוריה (T112)")
-- [ ] T021 [US2] ב-`steel/src/store.ts` (`undo`): כש-`undoBlocked` — ההודעה מ-`contracts/ui-messages.md` (T112)
-- [ ] T022 [US2] שחזור גרסה: `keepApprovals(currentRevision, restored)` ב-`steel/src/model/revision.ts` (`data-model.md` `revision`): אם חסרה רשומת `approved` ⇒ `log` הנוכחי + רשומת `draft` "שוחזרה גרסה שמורה", `current = nextRev`, `locked: false`. מקור ה-`revision` הנוכחי: הפרויקט הפתוח אם המזהה זהה, אחרת הרשומה השמורה ב-`steel/src/persist/idb.ts` בלי `migrate` (ואם אינה קריאה — הגרסה השמורה החדשה ביותר שקריאה). חיבור ב-`steel/src/ui/Dialogs.tsx` (כפתור "שחזור") עם ההודעה "הגרסה שוחזרה. **רשומות האישור נשמרו** — נפתחה מהדורה X בטיוטה."
-- [ ] T023 [US2] ב-`steel/e2e/restore.spec.ts`: אישור → `Ctrl+Z` (הודעה, נעול) → שחזור גרסה מלפני האישור → הרשומה מופיעה בטבלת המהדורות
-- [ ] T024 [US2] `npm run test:mod -- core` ו-`npx playwright test e2e/restore.spec.ts`; commit
+- [X] T019 [US2] בדיקה אדומה ב-`steel/tests/history-tx.test.ts`: TX-02…TX-05 (`plan.md` § T112); TX-06: `keepApprovals` — גרסה שחסרות בה רשומות `approved` מקבלת את כל ה-`log` ונפתחת כטיוטה חדשה; גרסה שיש בה את כולן חוזרת ללא שינוי
+- [X] T020 [US2] ב-`steel/src/commands/history.ts`: כשפקודה נועלת — `past = []`, `future = []`, `txMark = 0` אם יש טרנזקציה; getter `undoBlocked` (`data-model.md` "היסטוריה (T112)")
+- [X] T021 [US2] ב-`steel/src/store.ts` (`undo`): כש-`undoBlocked` — ההודעה מ-`contracts/ui-messages.md` (T112)
+- [X] T022 [US2] שחזור גרסה: `keepApprovals(currentRevision, restored)` ב-`steel/src/model/revision.ts` (`data-model.md` `revision`): אם חסרה רשומת `approved` ⇒ `log` הנוכחי + רשומת `draft` "שוחזרה גרסה שמורה", `current = nextRev`, `locked: false`. מקור ה-`revision` הנוכחי: הפרויקט הפתוח אם המזהה זהה, אחרת הרשומה השמורה ב-`steel/src/persist/idb.ts` בלי `migrate` (ואם אינה קריאה — הגרסה השמורה החדשה ביותר שקריאה). חיבור ב-`steel/src/ui/Dialogs.tsx` (כפתור "שחזור") עם ההודעה "הגרסה שוחזרה. **רשומות האישור נשמרו** — נפתחה מהדורה X בטיוטה."
+- [X] T023 [US2] ב-`steel/e2e/restore.spec.ts`: אישור → `Ctrl+Z` (הודעה, נעול) → שחזור גרסה מלפני האישור → הרשומה מופיעה בטבלת המהדורות
+- [X] T024 [US2] `npm run test:mod -- core` ו-`npx playwright test e2e/restore.spec.ts`; commit
 
 ---
 
