@@ -20,7 +20,7 @@ import { BUILTIN_RECIPES, LOCK_PLATE_RECIPE_ID, RECIPE_CONN_TYPE } from '../geom
 /** סוג החיבור האפקטיבי: חיבור שנבנה ממתכון מובנה נחשב לסוג החיבור שהוחלף (בסיס וכו') */
 const effType = (c: Connection) => (c.custom ? RECIPE_CONN_TYPE[c.custom.detailId] ?? c.type : c.type);
 import type { Connection, DerivedModel, DrawingRecord, DrawingType, Member, Project } from '../model/types';
-import { declutterDims, drawArea, fitScale, frameAndTitle, newSheet, today, View, type P, type Sheet, type SheetSize, type TitleInfo } from './sheet';
+import { MIN_TEXT_H, declutterDims, drawArea, fitScale, frameAndTitle, newSheet, today, View, type P, type Sheet, type SheetSize, type TitleInfo } from './sheet';
 
 export interface DrawingDef { id: string; type: DrawingType; number: string; title: string; ref?: string; /** גיליון משולב: מסגרות זהות / סימוני פלטות */ refs?: string[] }
 
@@ -516,7 +516,7 @@ function buildSheetOn(def: DrawingDef, p: Project, d: DerivedModel, fab: Fabrica
       for (const m of colsF) v.text({ x: m.start.x + (m.start.x < b.width / 2 ? 450 : -450), y: (m.start.z + m.end.z) / 2 }, `${asmOf(m.id)} ${m.profile}`, 2.5, 'center', 'MARK', 90);
       const slopesTxt = (d.section?.planes ?? []).map((q) => `${Math.abs(((q.b.z - q.a.z) / (q.b.x - q.a.x)) * 100).toFixed(1)}%`).join(' / ');
       v.text({ x: (bx.x0 + bx.x1) / 2, y: bx.y1 - 300 }, `שיפוע ${slopesTxt}  ·  מבט לאורך Y, ${def.refs && def.refs.length > 1 ? `מסגרת טיפוסית – צירים ${def.refs.map((id) => b.frames.findIndex((q) => q.id === id) + 1).join(', ')}` : `מסגרת ${fi}`}`, 2.5, 'center', 'TEXT');
-      v.text({ x: (bx.x0 + bx.x1) / 2, y: bx.y1 - 700 }, 'גובה עמוד = עד פני עליון קורת הגג (TOS) בציר העמוד — לא בקצה הקונזולה', 2, 'center', 'TEXT');
+      v.text({ x: (bx.x0 + bx.x1) / 2, y: bx.y1 - 700 }, 'גובה עמוד = עד פני עליון קורת הגג (TOS) בציר העמוד — לא בקצה הקונזולה', MIN_TEXT_H, 'center', 'TEXT');
       // מפלסים
       const xL = (xsF[0] ?? 0) - 1400;
       v.level({ x: xL, y: b.baseElevation }, 0, -1);
@@ -540,8 +540,8 @@ function buildSheetOn(def: DrawingDef, p: Project, d: DerivedModel, fab: Fabrica
         sh.ents.push({ k: 'line', a: ridge ? { x: q.x + R * 0.7, y: q.y - R * 0.7 } : { x: q.x + sx * R * 0.7, y: q.y + R * 0.7 }, b: tg, layer: 'MARK' });
         sh.ents.push({ k: 'circle', c: tg, r: 4, layer: 'MARK' });
         sh.ents.push({ k: 'line', a: { x: tg.x - 4, y: tg.y }, b: { x: tg.x + 4, y: tg.y }, layer: 'MARK' });
-        sh.ents.push({ k: 'text', p: { x: tg.x, y: tg.y + 0.8 }, s: ref.number, h: 2, align: 'center', layer: 'MARK', bold: true });
-        sh.ents.push({ k: 'text', p: { x: tg.x, y: tg.y - 3 }, s: 'פרט', h: 1.6, align: 'center', layer: 'MARK' });
+        sh.ents.push({ k: 'text', p: { x: tg.x, y: tg.y + 0.8 }, s: ref.number, h: MIN_TEXT_H, align: 'center', layer: 'MARK', bold: true });
+        sh.ents.push({ k: 'text', p: { x: tg.x, y: tg.y - 3 }, s: 'פרט', h: MIN_TEXT_H, align: 'center', layer: 'MARK' });
       }
       break;
     }
@@ -590,9 +590,9 @@ function buildSheetOn(def: DrawingDef, p: Project, d: DerivedModel, fab: Fabrica
         const yc = m.start.y, hb = rp.props.b / 2, hh = rp.props.h;
         const zb = m.anchor === 'top' ? zc - hh : zc - hh / 2, zt = zb + hh;
         v.poly([{ x: yc - hb, y: zb }, { x: yc + hb, y: zb }, { x: yc + hb, y: zt }, { x: yc - hb, y: zt }], true, 'CUT');
-        const mk = asmOf(m.id); if (mk) v.text({ x: yc, y: zt + 250 }, mk, 2, 'center', 'MARK', 0, true);
+        const mk = asmOf(m.id); if (mk) v.text({ x: yc, y: zt + 250 }, mk, MIN_TEXT_H, 'center', 'MARK', 0, true);
       }
-      for (const m of ms.filter((x) => x.kind === 'column')) { const mk = asmOf(m.id); if (mk) v.text({ x: m.start.y + 350, y: (m.start.z + m.end.z) / 2 }, mk, 2, 'left', 'MARK', 90, true); }
+      for (const m of ms.filter((x) => x.kind === 'column')) { const mk = asmOf(m.id); if (mk) v.text({ x: m.start.y + 350, y: (m.start.z + m.end.z) / 2 }, mk, MIN_TEXT_H, 'left', 'MARK', 90, true); }
       const ys = b.frames.map((f) => f.y);
       const eave = Math.max(...ms.filter((m) => m.kind === 'column').map((m) => m.end.z), b.baseElevation + 1000);
       v.line({ x: Math.min(...ys) - b.purlinOverhangStart, y: eave }, { x: Math.max(...ys) + b.purlinOverhangEnd, y: eave }, 'THIN');
@@ -639,7 +639,7 @@ function buildSheetOn(def: DrawingDef, p: Project, d: DerivedModel, fab: Fabrica
       v.line({ x: -900, y: tos + pu + 2 }, { x: gx0 + gs.bottom * 0.35, y: tos + pu + 2 - gs.bottom * 0.03 }, 'THIN');
       v.text({ x: -600, y: tos + pu + 40 }, 'פח גג', 2.5, 'center', 'TEXT');
       v.text({ x: -500, y: tos - hR / 2 }, raf?.profile ?? '', 2.5, 'center', 'TEXT');
-      v.text({ x: -300, y: tos + pu + 60 }, b.purlins.left.profile, 2.2, 'center', 'TEXT');
+      v.text({ x: -300, y: tos + pu + 60 }, b.purlins.left.profile, MIN_TEXT_H, 'center', 'TEXT');
       // מזחלה
       const zo = r.zBottom + (r.bottomSlope ?? 0) * gs.bottom; // תחתית משופעת (תושבת בשיפוע הגג)
       const g = [{ x: gx0, y: r.zInnerTop }, { x: gx0, y: r.zBottom }, { x: gx1, y: zo }, { x: gx1, y: zo + gs.outer }, { x: gx1 - gs.lip, y: zo + gs.outer }];
@@ -656,7 +656,7 @@ function buildSheetOn(def: DrawingDef, p: Project, d: DerivedModel, fab: Fabrica
       if (pS) {
         // פלטה בקצה הקורה, יורדת עד מתחת לזוויתן האופקי
         v.poly([{ x: 0, y: tos }, { x: pT, y: tos }, { x: pT, y: r.zBottom - lh - 5 }, { x: 0, y: r.zBottom - lh - 5 }], true, 'CUT');
-        v.text({ x: pT + 30, y: tos - hR - 60 }, `פלטה t=${pT}`, 2.4, 'left', 'TEXT');
+        v.text({ x: pT + 30, y: tos - hR - 60 }, `פלטה t=${pT}`, MIN_TEXT_H, 'left', 'TEXT');
       }
       if (webLap) {
         // זוויתן בחפיפה על צד הווב: מתחיל בתוך הקורה (אורך החפיפה), בולט החוצה מתחת למזחלה
@@ -665,7 +665,7 @@ function buildSheetOn(def: DrawingDef, p: Project, d: DerivedModel, fab: Fabrica
         const zz = (x: number) => r.zBottom + sl * (x - gx0);
         v.poly([{ x: -lap, y: zz(-lap) }, { x: gx1 + 20, y: zz(gx1 + 20) }, { x: gx1 + 20, y: zz(gx1 + 20) - lh }, { x: -lap, y: zz(-lap) - lh }], true, 'OUTLINE');
         v.dim({ x: -lap, y: zz(-lap) - lh }, { x: 0, y: zz(0) - lh }, { x: 1, y: 0 }, -18, `חפיפה ${lap}`);
-        v.text({ x: -lap - 40, y: zz(-lap) - lh / 2 }, 'ריתוך לווב', 2.2, 'right', 'TEXT');
+        v.text({ x: -lap - 40, y: zz(-lap) - lh / 2 }, 'ריתוך לווב', MIN_TEXT_H, 'right', 'TEXT');
       } else v.poly([{ x: pT, y: r.zBottom }, { x: gx1 + 20, y: r.zBottom }, { x: gx1 + 20, y: r.zBottom - 5 }, { x: pT + 5, y: r.zBottom - 5 }, { x: pT + 5, y: r.zBottom - lh }, { x: pT, y: r.zBottom - lh }], true, 'OUTLINE');
       // מידות
       v.dim({ x: gx0, y: r.zBottom }, { x: gx1, y: r.zBottom }, { x: 1, y: 0 }, -10);
@@ -675,7 +675,7 @@ function buildSheetOn(def: DrawingDef, p: Project, d: DerivedModel, fab: Fabrica
       v.level({ x: gx1, y: r.zBottom }, r.zBottom, 1, 12);
       v.level({ x: -900, y: tos }, tos, -1, 12);
       v.text({ x: (gx0 + gx1) / 2, y: r.zBottom + gs.outer + 70 }, `מזחלה — פח מגולוון t=${gs.t} · פריסה ${gutterDev(gs)} מ"מ`, 2.5, 'center', 'TEXT', 0, true);
-      v.text({ x: (gx0 + gx1) / 2, y: r.zBottom - lh - 330 }, webLap ? `${gs.bracket.replace('x', '/')} מרותך בחפיפה ${gs.lap ?? 150} על צד ווב הקורה${(gs.bracketSlope ?? 'horizontal') === 'roof' ? ', בשיפוע הגג' : ', אופקי'} (מסגריה)` : pS ? `פלטה ${pT} מ"מ על קצה הקורה + ${gs.bracket.replace('x', '/')} מרותך לפלטה (מסגריה)` : `2×${gs.bracket.replace('x', '/')} מרותכים לקצה הקורה בכל מסגרת (מסגריה)`, 2.4, 'center', 'TEXT');
+      v.text({ x: (gx0 + gx1) / 2, y: r.zBottom - lh - 330 }, webLap ? `${gs.bracket.replace('x', '/')} מרותך בחפיפה ${gs.lap ?? 150} על צד ווב הקורה${(gs.bracketSlope ?? 'horizontal') === 'roof' ? ', בשיפוע הגג' : ', אופקי'} (מסגריה)` : pS ? `פלטה ${pT} מ"מ על קצה הקורה + ${gs.bracket.replace('x', '/')} מרותך לפלטה (מסגריה)` : `2×${gs.bracket.replace('x', '/')} מרותכים לקצה הקורה בכל מסגרת (מסגריה)`, MIN_TEXT_H, 'center', 'TEXT');
       sh.ents.push({ k: 'text', p: { x: area.x1 - 2, y: area.y1 - 3 }, s: `פרט מזחלה — חתך בקצה הקורה  1:${v.scale}`, h: 3, align: 'right', layer: 'TEXT', bold: true });
       // ---- ירידת מרזב: מבט חזית, לאורך עמוד
       const dp = r.downpipes[0];
@@ -686,7 +686,7 @@ function buildSheetOn(def: DrawingDef, p: Project, d: DerivedModel, fab: Fabrica
         const z0 = b.lineBase?.[''] ?? b.baseElevation;
         w.line({ x: -900, y: z0 }, { x: 900, y: z0 }, 'OUTLINE');
         w.poly([{ x: -110, y: z0 }, { x: -110, y: r.zBottom - 200 }, { x: 110, y: r.zBottom - 200 }, { x: 110, y: z0 }], false, 'HIDDEN');
-        w.text({ x: -170, y: (z0 + r.zBottom) / 2 }, 'עמוד', 2.4, 'right', 'TEXT');
+        w.text({ x: -170, y: (z0 + r.zBottom) / 2 }, 'עמוד', MIN_TEXT_H, 'right', 'TEXT');
         w.poly([{ x: -700, y: r.zBottom }, { x: 700, y: r.zBottom }, { x: 700, y: r.zBottom + gs.outer }, { x: -700, y: r.zBottom + gs.outer }], true, 'OUTLINE');
         const R = gs.pipeD / 2;
         const px = 300;
@@ -700,16 +700,16 @@ function buildSheetOn(def: DrawingDef, p: Project, d: DerivedModel, fab: Fabrica
         w.dim({ x: px, y: z0 }, { x: px, y: r.zBottom }, { x: 0, y: 1 }, -26);
         w.level({ x: 700, y: r.zBottom }, r.zBottom, 1, 10);
         w.level({ x: 900, y: z0 }, z0, 1, 10);
-        w.text({ x: px + R + 1000, y: r.zBottom - 300 }, `שקע Ø${gs.pipeD} בתחתית המזחלה`, 2.4, 'left', 'TEXT');
+        w.text({ x: px + R + 1000, y: r.zBottom - 300 }, `שקע Ø${gs.pipeD} בתחתית המזחלה`, MIN_TEXT_H, 'left', 'TEXT');
         // 1.68: הערות הירידה — במקום פנוי (קודם עלו על מידת הגובה)
         const n1 = `ירידת מרזב Ø${gs.pipeD}`, n2 = `שלות כל ${(gs.clampSpacing / 1000).toFixed(1)} מ' לעמוד`;
         const q1 = w.p(px + R + 1700, (dp.zTop + dp.zBottom) / 2), q2 = w.p(px + R + 1700, (dp.zTop + dp.zBottom) / 2 - 330);
-        placeLabels(sh, [{ p: { x: q1.x + approxMeasure(n1, 2.5, true) / 2, y: q1.y }, s: n1, h: 2.5, bold: true, layer: 'TEXT' }, { p: { x: q2.x + approxMeasure(n2, 2.4) / 2, y: q2.y }, s: n2, h: 2.4, layer: 'TEXT' }], { x0: area.x0, x1: area.x1, y0: area.y0, y1: area.y1 }, approxMeasure, false);
-        w.text({ x: px - 300, y: dp.zBottom - 480 }, 'קשת 90° לניקוז', 2.4, 'center', 'TEXT');
+        placeLabels(sh, [{ p: { x: q1.x + approxMeasure(n1, 2.5, true) / 2, y: q1.y }, s: n1, h: 2.5, bold: true, layer: 'TEXT' }, { p: { x: q2.x + approxMeasure(n2, MIN_TEXT_H) / 2, y: q2.y }, s: n2, h: MIN_TEXT_H, layer: 'TEXT' }], { x0: area.x0, x1: area.x1, y0: area.y0, y1: area.y1 }, approxMeasure, false);
+        w.text({ x: px - 300, y: dp.zBottom - 480 }, 'קשת 90° לניקוז', MIN_TEXT_H, 'center', 'TEXT');
         sh.ents.push({ k: 'text', p: { x: area.x0 + half - 6, y: area.y1 - 3 }, s: `פרט ירידת מרזב — חזית  1:${w.scale}`, h: 3, align: 'right', layer: 'TEXT', bold: true });
       }
       const tk = gutterTakeoff(b, runs);
-      sh.ents.push({ k: 'text', p: { x: area.x1 - 2, y: area.y0 + 4 }, s: `ירידות: ${tk.reduce((a1, x) => a1 + x.downpipes, 0)} · מרווח מרבי ${(b.cladding!.gutter.downpipeSpacing / 1000).toFixed(1)} מ' · מתלי פח בין המסגרות כל ${(gs.hangerSpacing / 1000).toFixed(1)} מ' (פחחות) · ${gs.fall ? `חתך משתנה: עומק +${gs.fall} מ"מ בירידות (תחתית בשיפוע)` : 'שיפוע אורכי במזחלה לפי הפחח'}`, h: 2.4, align: 'right', layer: 'TEXT' });
+      sh.ents.push({ k: 'text', p: { x: area.x1 - 2, y: area.y0 + 4 }, s: `ירידות: ${tk.reduce((a1, x) => a1 + x.downpipes, 0)} · מרווח מרבי ${(b.cladding!.gutter.downpipeSpacing / 1000).toFixed(1)} מ' · מתלי פח בין המסגרות כל ${(gs.hangerSpacing / 1000).toFixed(1)} מ' (פחחות) · ${gs.fall ? `חתך משתנה: עומק +${gs.fall} מ"מ בירידות (תחתית בשיפוע)` : 'שיפוע אורכי במזחלה לפי הפחח'}`, h: MIN_TEXT_H, align: 'right', layer: 'TEXT' });
       break;
     }
     case 'cladding': {
@@ -848,7 +848,7 @@ function buildSheetOn(def: DrawingDef, p: Project, d: DerivedModel, fab: Fabrica
       for (const m of cols) edges(m, pr, v, 'THIN');
       const diaOf = (c: Connection) => c.bolts[0]?.d ?? (Number((d.byId.get(c.parts.find((id) => d.byId.get(id)?.kind === 'anchor') ?? '')?.profile ?? '').replace(/\D/g, '')) || 16);
       for (const c of bases) for (const a of anchorsOf(c)) v.circle(a, Math.max(diaOf(c) / 2 + 1, 0.6 * v.scale));
-      for (const [i, m] of plates.entries()) { const mk = asmOf(m.id) || asmOf(cols[i]?.id ?? ''); if (mk) v.text({ x: m.start.x + 450, y: m.start.y + 450 }, mk, 2, 'left', 'MARK', 0, true); }
+      for (const [i, m] of plates.entries()) { const mk = asmOf(m.id) || asmOf(cols[i]?.id ?? ''); if (mk) v.text({ x: m.start.x + 450, y: m.start.y + 450 }, mk, MIN_TEXT_H, 'left', 'MARK', 0, true); }
       // מידות צירים
       const xs = d.grid.filter((g) => g.dir === 'X').map((g) => g.pos).sort((a1, a2) => a1 - a2);
       const ys = d.grid.filter((g) => g.dir === 'Y').map((g) => g.pos).sort((a1, a2) => a1 - a2);
@@ -978,11 +978,11 @@ function buildSheetOn(def: DrawingDef, p: Project, d: DerivedModel, fab: Fabrica
           addLabel({ x: m.start.x + 2.4 * v.scale, y: m.start.y + 2.4 * v.scale }, a.mark, 2.6, 0, true);
         } else if (m.kind === 'rafter') {
           v.line(pr(m.start), pr(m.end), 'OUTLINE');
-          addLabel({ x: m.start.x + (m.end.x - m.start.x) * 0.3, y: mid.y + 1.8 * v.scale }, a.mark, 2.4, 0, true);
+          addLabel({ x: m.start.x + (m.end.x - m.start.x) * 0.3, y: mid.y + 1.8 * v.scale }, a.mark, MIN_TEXT_H, 0, true);
         } else {
           v.line(pr(m.start), pr(m.end), 'THIN');
           const along = Math.abs(m.end.y - m.start.y) > Math.abs(m.end.x - m.start.x);
-          addLabel({ x: mid.x + (along ? 0.9 * v.scale : 0), y: mid.y + (along ? 0 : 0.9 * v.scale) }, a.mark, 1.8, along ? 90 : 0, false);
+          addLabel({ x: mid.x + (along ? 0.9 * v.scale : 0), y: mid.y + (along ? 0 : 0.9 * v.scale) }, a.mark, MIN_TEXT_H, along ? 90 : 0, false);
         }
       }
       {
@@ -1000,11 +1000,11 @@ function buildSheetOn(def: DrawingDef, p: Project, d: DerivedModel, fab: Fabrica
         const maxRows = Math.floor((y - area.y0 - 6) / rh);
         let used = 0;
         for (const [ri, [mk, ls]] of rows.entries()) {
-          if (used >= maxRows) { sh.ents.push({ k: 'text', p: { x: tx1 - 1, y: y - rh + 1 }, s: `…ועוד ${rows.length - ri} סימונים — ראו טבלת המכלולים`, h: 2, align: 'right', layer: 'TEXT' }); break; }
+          if (used >= maxRows) { sh.ents.push({ k: 'text', p: { x: tx1 - 1, y: y - rh + 1 }, s: `…ועוד ${rows.length - ri} סימונים — ראו טבלת המכלולים`, h: MIN_TEXT_H, align: 'right', layer: 'TEXT' }); break; }
           const uniq = [...new Set(ls)];
           const txt = uniq.length > 4 ? `${uniq.slice(0, 3).join(' | ')} | +${uniq.length - 3}` : uniq.join(' | ');
-          sh.ents.push({ k: 'text', p: { x: tx1 - 1, y: y - rh + 1 }, s: `${mk} ×${ls.length}`, h: 2.3, align: 'right', layer: 'TEXT', bold: true });
-          sh.ents.push({ k: 'text', p: { x: tx1 - 15, y: y - rh + 1 }, s: txt.length > 46 ? `${txt.slice(0, 45)}…` : txt, h: 1.9, align: 'right', layer: 'TEXT' });
+          sh.ents.push({ k: 'text', p: { x: tx1 - 1, y: y - rh + 1 }, s: `${mk} ×${ls.length}`, h: MIN_TEXT_H, align: 'right', layer: 'TEXT', bold: true });
+          sh.ents.push({ k: 'text', p: { x: tx1 - 15, y: y - rh + 1 }, s: txt.length > 46 ? `${txt.slice(0, 45)}…` : txt, h: MIN_TEXT_H, align: 'right', layer: 'TEXT' });
           y -= rh; used++;
           sh.ents.push({ k: 'line', a: { x: tx0, y }, b: { x: tx1, y }, layer: 'THIN' });
         }
@@ -1024,7 +1024,7 @@ function buildSheetOn(def: DrawingDef, p: Project, d: DerivedModel, fab: Fabrica
         vals.forEach((v, i) => { sh.ents.push({ k: 'text', p: { x: x - 1, y: y - rh + 1.2 }, s: v, h, align: 'right', layer: 'TEXT', bold }); x -= cols[i][1]; });
         y -= rh; sh.ents.push({ k: 'line', a: { x: x1 - cols.reduce((t, c) => t + c[1], 0), y }, b: { x: x1, y }, layer: 'THIN' });
       };
-      row(cols.map((c) => c[0]), true, 2.4);
+      row(cols.map((c) => c[0]), true, MIN_TEXT_H);
       const maxRows = Math.floor((y - area.y0 - 8) / rh);
       let rows = 0;
       for (const x of st) {
@@ -1032,12 +1032,12 @@ function buildSheetOn(def: DrawingDef, p: Project, d: DerivedModel, fab: Fabrica
         const chunks: string[] = []; let cur = '';
         for (const w of its.split(' ')) { if ((cur + ' ' + w).length > 62) { chunks.push(cur.trim()); cur = w; } else cur += ' ' + w; }
         if (cur.trim()) chunks.push(cur.trim());
-        if (rows + chunks.length > maxRows) { sh.ents.push({ k: 'text', p: { x: x1 - 1, y: y - rh }, s: `…ועוד ${st.length - x.n + 1} שלבים — ראו גיליון "סדר הקמה" בקובץ ה-Excel`, h: 2.2, align: 'right', layer: 'TEXT' }); break; }
-        chunks.forEach((c, i) => row(i === 0 ? [String(x.n), x.title, c, Math.round(x.maxLift).toLocaleString('en-US'), Math.round(x.weight).toLocaleString('en-US'), Math.round(x.cum).toLocaleString('en-US')] : ['', '', c, '', '', ''], false, 2.2));
+        if (rows + chunks.length > maxRows) { sh.ents.push({ k: 'text', p: { x: x1 - 1, y: y - rh }, s: `…ועוד ${st.length - x.n + 1} שלבים — ראו גיליון "סדר הקמה" בקובץ ה-Excel`, h: MIN_TEXT_H, align: 'right', layer: 'TEXT' }); break; }
+        chunks.forEach((c, i) => row(i === 0 ? [String(x.n), x.title, c, Math.round(x.maxLift).toLocaleString('en-US'), Math.round(x.weight).toLocaleString('en-US'), Math.round(x.cum).toLocaleString('en-US')] : ['', '', c, '', '', ''], false, MIN_TEXT_H));
         rows += chunks.length;
       }
       const heavy = st.length ? Math.max(...st.map((x) => x.maxLift)) : 0;
-      sh.ents.push({ k: 'text', p: { x: x1, y: area.y0 + 3 }, s: `ההרמה הכבדה ביותר: ${Math.round(heavy).toLocaleString('en-US')} ק"ג — לבחירת מנוף יש להוסיף אביזרי הרמה ולבדוק לפי טבלת העומסים של המנוף ברדיוס העבודה.`, h: 2.3, align: 'right', layer: 'TEXT' });
+      sh.ents.push({ k: 'text', p: { x: x1, y: area.y0 + 3 }, s: `ההרמה הכבדה ביותר: ${Math.round(heavy).toLocaleString('en-US')} ק"ג — לבחירת מנוף יש להוסיף אביזרי הרמה ולבדוק לפי טבלת העומסים של המנוף ברדיוס העבודה.`, h: MIN_TEXT_H, align: 'right', layer: 'TEXT' });
       break;
     }
     case 'labels': {
@@ -1056,7 +1056,7 @@ function buildSheetOn(def: DrawingDef, p: Project, d: DerivedModel, fab: Fabrica
         sh.ents.push({ k: 'text', p: { x: x1 - 4, y: y1 - 9 }, s: a.mark, h: 7, align: 'right', layer: 'TEXT', bold: true });
         sh.ents.push({ k: 'text', p: { x: x0 + 4, y: y1 - 6 }, s: `${n}/${same.length}`, h: 2.6, align: 'left', layer: 'TEXT' });
         sh.ents.push({ k: 'text', p: { x: x1 - 4, y: y1 - 14.5 }, s: loc.get(a.id) ?? '', h: 2.8, align: 'right', layer: 'TEXT', bold: true });
-        sh.ents.push({ k: 'text', p: { x: x1 - 4, y: y0 + 3 }, s: `${a.weight.toFixed(1)} ק"ג · ${p.meta.name}`, h: 2.1, align: 'right', layer: 'TEXT' });
+        sh.ents.push({ k: 'text', p: { x: x1 - 4, y: y0 + 3 }, s: `${a.weight.toFixed(1)} ק"ג · ${p.meta.name}`, h: MIN_TEXT_H, align: 'right', layer: 'TEXT' });
       });
       break;
     }
@@ -1073,7 +1073,7 @@ function buildSheetOn(def: DrawingDef, p: Project, d: DerivedModel, fab: Fabrica
       for (const m of d.members.filter((x) => x.kind === 'cleat' || x.kind === 'plate')) edges(m, pr, v, 'THIN');
       for (const m of ms.filter((x) => x.kind === 'column' || x.kind === 'rafter')) {
         const mid = pr({ x: (m.start.x + m.end.x) / 2, y: (m.start.y + m.end.y) / 2, z: (m.start.z + m.end.z) / 2 });
-        v.text({ x: mid.x, y: mid.y + 250 }, asmOf(m.id), 2, 'center', 'MARK');
+        v.text({ x: mid.x, y: mid.y + 250 }, asmOf(m.id), MIN_TEXT_H, 'center', 'MARK');
       }
       for (const g of d.grid) {
         const ys = b.frames.map((f) => f.y);

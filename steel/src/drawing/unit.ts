@@ -5,7 +5,7 @@
  */
 import type { Fabrication, MarkedPart } from '../fab/marks';
 import type { Connection, DerivedModel, Member, Project } from '../model/types';
-import { fitScale, View, type P, type Sheet } from './sheet';
+import { MIN_TEXT_H, fitScale, View, type P, type Sheet } from './sheet';
 import { cachedSolidPure, silhouetteEdges } from './solidCache';
 import { plateFaceInBox } from './part';
 import { approxMeasure, boxIsFree, type Box } from './layoutAudit';
@@ -152,7 +152,7 @@ export function braceUnitSheet(sh: Sheet, def: { ref?: string }, d: DerivedModel
       const dl = Math.hypot(c.x - pc.x, c.y - pc.y) || 1;
       E.push({ k: 'line', a: pc, b: { x: c.x - ((c.x - pc.x) / dl) * 3.4, y: c.y - ((c.y - pc.y) / dl) * 3.4 }, layer: 'MARK' });
       E.push({ k: 'circle', c, r: 3.4, layer: 'MARK' });
-      E.push({ k: 'text', p: { x: c.x, y: c.y - 1 }, s: mk, h: mk.length > 3 ? 2 : 2.5, align: 'center', layer: 'MARK', bold: true });
+      E.push({ k: 'text', p: { x: c.x, y: c.y - 1 }, s: mk, h: MIN_TEXT_H, align: 'center', layer: 'MARK', bold: true });
     }
     return sc;
   };
@@ -183,9 +183,9 @@ export function braceUnitSheet(sh: Sheet, def: { ref?: string }, d: DerivedModel
   for (const id of partIds) { const pt = fab.parts.find((x) => x.memberId === id); if (!pt || d.byId.get(id)?.kind === 'bolt') continue; const e = cnt.get(pt.mark) ?? { q: 0, p: pt }; e.q++; cnt.set(pt.mark, e); }
   const x1 = area.x0 + tblW, cw = [16, 10, 58, 36], rh = 4.4;
   let y = area.y1 - 4;
-  const T = (s: string, xR: number, h = 2.4, bold = false) => E.push({ k: 'text', p: { x: xR, y }, s, h, align: 'right', layer: 'TEXT', bold });
+  const T = (s: string, xR: number, h = MIN_TEXT_H, bold = false) => E.push({ k: 'text', p: { x: xR, y }, s, h, align: 'right', layer: 'TEXT', bold });
   T('רשימת חלקים — יחידה אחת', x1, 2.8, true); y -= 6;
-  const row = (vals: string[], bold = false) => { let xr = x1; vals.forEach((t, i) => { const mx = Math.floor((cw[i]! - 1.5) / (2.4 * 0.58)); T(t.length > mx ? `${t.slice(0, mx - 1)}…` : t, xr - 1, 2.4, bold); xr -= cw[i]!; }); y -= rh; E.push({ k: 'line', a: { x: area.x0, y: y + 2.6 }, b: { x: x1, y: y + 2.6 }, layer: 'THIN' }); };
+  const row = (vals: string[], bold = false) => { let xr = x1; vals.forEach((t, i) => { const mx = Math.floor((cw[i]! - 1.5) / (MIN_TEXT_H * 0.58)); T(t.length > mx ? `${t.slice(0, mx - 1)}…` : t, xr - 1, MIN_TEXT_H, bold); xr -= cw[i]!; }); y -= rh; E.push({ k: 'line', a: { x: area.x0, y: y + 2.6 }, b: { x: x1, y: y + 2.6 }, layer: 'THIN' }); };
   row(['סימון', 'כמות', 'תיאור', 'חתך'], true);
   for (const { q, p: pt } of [...cnt.values()].sort((a, b) => a.p.mark.localeCompare(b.p.mark, 'en', { numeric: true }))) row([pt.mark, String(q), pt.desc, pt.profile]);
   y -= 4;
@@ -200,8 +200,8 @@ export function braceUnitSheet(sh: Sheet, def: { ref?: string }, d: DerivedModel
     `זהה ל: ${u.refs.slice(0, 6).join(' · ')}${u.refs.length > 6 ? ` ועוד ${u.refs.length - 6}` : ''}`,
   ]) {
     const words = s.split(' '); let cur = '';
-    for (const wd of words) { if (approxMeasure(`${cur} ${wd}`, 2.3) > tblW - 4) { T(cur.trim(), x1, 2.3); y -= 3.8; cur = wd; } else cur += ` ${wd}`; }
-    if (cur.trim()) { T(cur.trim(), x1, 2.3); y -= 3.8; }
+    for (const wd of words) { if (approxMeasure(`${cur} ${wd}`, MIN_TEXT_H) > tblW - 4) { T(cur.trim(), x1, MIN_TEXT_H); y -= 3.8; cur = wd; } else cur += ` ${wd}`; }
+    if (cur.trim()) { T(cur.trim(), x1, MIN_TEXT_H); y -= 3.8; }
     y -= 1.2;
   }
   // ---- 1.69.1: תלת־ממד מוצלל של היחידה (בלי העמודים והקורה הנושאת הארוכים), עם סימוני החלקים
@@ -225,7 +225,7 @@ function weldSymbol(sh: Sheet, at: P, bend: P, a: number, allAround: boolean, mk
   E.push({ k: 'line', a: { x: bend.x, y: bend.y + 1.1 }, b: { x: bend.x + L2, y: bend.y + 1.1 }, layer: 'HIDDEN' });
   const tx = bend.x + 6;
   E.push({ k: 'poly', pts: [{ x: tx, y: bend.y }, { x: tx, y: bend.y - 2.4 }, { x: tx + 2.4, y: bend.y }], closed: true, layer: 'MARK' });
-  E.push({ k: 'text', p: { x: tx - 0.8, y: bend.y - 2.2 }, s: `a${a}`, h: 1.9, align: 'right', layer: 'MARK' });
+  E.push({ k: 'text', p: { x: tx - 0.8, y: bend.y - 2.2 }, s: `a${a}`, h: MIN_TEXT_H, align: 'right', layer: 'MARK' });
   if (allAround) E.push({ k: 'circle', c: bend, r: 1.1, layer: 'MARK' });
-  if (mk) E.push({ k: 'text', p: { x: bend.x + L2 + 1, y: bend.y - 0.6 }, s: mk, h: 1.9, align: 'left', layer: 'MARK' });
+  if (mk) E.push({ k: 'text', p: { x: bend.x + L2 + 1, y: bend.y - 0.6 }, s: mk, h: MIN_TEXT_H, align: 'left', layer: 'MARK' });
 }

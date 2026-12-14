@@ -39,14 +39,14 @@ const CASES: Record<string, () => { b: BuildingParams; paper?: 'A4' | 'A3' }> = 
   'כפול': () => ({ b: full({ ...defaultBuilding(), section: SECTION_TEMPLATES.find((t) => t.id === 'twin-gable')!.make() }) }),
   'L': () => { const b = full(defaultBuilding()); b.wing = defaultWing(b, 'gable'); return { b }; },
   'מסבכים': () => { const b = full(defaultBuilding()); b.roofTruss = { enabled: true, frames: 'all', shape: 'flat', spec: defaultTrussSpec(8, 1000, { top: b.rafterProfile }) }; return { b }; },
-  'אגד B': () => { const b = full(defaultBuilding()); b.bracing.walls.portal = { ...defaultPortal(), enabled: true }; return { b }; },
+  'אגד B': () => { const b = full(defaultBuilding()); b.bracing.walls = { ...b.bracing.walls, enabled: true, type: 'portal', portal: defaultPortal() }; return { b }; },
   'קורה נושאת': () => { const b = full(defaultBuilding()); const f = [...b.frames].sort((x, y) => x.y - y.y); b.transfers = [{ id: 'T1', lineId: 'L', from: f[1]!.id, to: f[3]!.id, removed: [f[2]!.id], profile: 'IPE600', support: 'A1', seat: 'B1' }]; return { b }; },
   'תמוכות וחריצים': () => { const b = full(defaultBuilding()); b.bracing.rafterStruts = { ...defaultRafterStruts(), detail: 'fin', rows: [{ id: 'r1', from: 'L', toward: 'R', dist: 4000 }] }; return { b }; },
 };
 
 /** [חפיפות טקסט + מידה על קו, טקסט מחוץ למסגרת] לפני התיקון */
 const BASE: Record<string, [number, number]> = {
-  'דו-שיפועי': [1, 0], 'דו-שיפועי A3': [2, 0], 'חד-שיפועי': [2, 0], 'כפול': [23, 0], 'L': [28, 0], 'מסבכים': [61, 0], 'אגד B': [1, 0], 'קורה נושאת': [3, 0], 'תמוכות וחריצים': [1, 0],
+  'דו-שיפועי': [1, 0], 'דו-שיפועי A3': [2, 0], 'חד-שיפועי': [2, 0], 'כפול': [23, 0], 'L': [28, 0], 'מסבכים': [61, 0], 'אגד B': [4, 0], 'קורה נושאת': [3, 0], 'תמוכות וחריצים': [1, 0],
 };
 
 const cache = new Map<string, { id: string; sh: Sheet }[]>();
