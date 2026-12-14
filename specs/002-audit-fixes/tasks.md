@@ -91,9 +91,9 @@
 
 **Independent Test**: מסתירים אזהרה ומפיקים דוח.
 
-- [ ] T025 [US3] בדיקה אדומה ב-`steel/tests/connreport.test.ts`: CRPT-02…CRPT-04 (`plan.md` § T113)
-- [ ] T026 [US3] ב-`steel/src/fab/connReport.ts`: לאחד `d.issues` עם `d.hiddenIssues` ("אזהרה (מוסתרת)", נספרות כאזהרות); רשימת ההודעות בממשק לא משתנה
-- [ ] T027 [US3] `npm run test:mod -- connections`; commit
+- [X] T025 [US3] בדיקה אדומה ב-`steel/tests/connreport.test.ts`: CRPT-02…CRPT-04 (`plan.md` § T113)
+- [X] T026 [US3] ב-`steel/src/fab/connReport.ts`: לאחד `d.issues` עם `d.hiddenIssues` ("אזהרה (מוסתרת)", נספרות כאזהרות); רשימת ההודעות בממשק לא משתנה
+- [X] T027 [US3] `npm run test:mod -- connections`; commit
 
 ---
 
