@@ -30,7 +30,7 @@
 ## Phase 1: Setup
 
 - [X] T001 ליישר את `specs/002-audit-fixes/` להחלטות הבעלים: ב-`spec.md` לעדכן את ניסוח US7 ותרחישיו (הזזה + אזהרה) ואת US2 / FR-004 / Edge Cases (שחזור גרסה שומר רשומות אישור); ב-`plan.md` את סדר הביצוע, את הפער בשחזור ואת "פתוח לאישור"; ב-`contracts/ui-messages.md` להוסיף את הודעת השחזור מ-T022; ואז commit למסמכי התכנון
-- [ ] T002 להריץ ב-`steel/` את `npm install` ו-`npx tsc --noEmit`, ולרשום זמינות `KAYAN_PY` (`ezdxf`, `openpyxl`), `pdfinfo` ו-`pdftotext` לדוח הסיום (ראו `specs/002-audit-fixes/quickstart.md`)
+- [X] T002 להריץ ב-`steel/` את `npm install` ו-`npx tsc --noEmit`, ולרשום זמינות `KAYAN_PY` (`ezdxf`, `openpyxl`), `pdfinfo` ו-`pdftotext` לדוח הסיום (ראו `specs/002-audit-fixes/quickstart.md`)
 
 ---
 
@@ -40,13 +40,13 @@
 
 **Independent Test**: `KAYAN_PY` שגוי ⇒ הבדיקות התלויות "דולגו"; `KAYAN_PY` תקין ⇒ מתבצעות.
 
-- [ ] T003 [US5] בדיקה אדומה בקובץ חדש `steel/tests/tools.test.ts` (TOOL-01: `resolvePython` עם `KAYAN_PY` שגוי / לא מוגדר; TOOL-02: אין `/tmp/claude` ואין `command -v` ב-`steel/tests` וב-`steel/e2e`, בלי לכלול את קובץ הסריקה עצמו); מיפוי ל-`drawing` ול-`fab` ב-`steel/tests/modules.mjs`
-- [ ] T004 [US5] קובץ חדש `steel/tests/tools.ts`: `resolvePython(lib)` ו-`hasTool(name)` עם `execFileSync` ומערך ארגומנטים, בלי shell (research.md R1; FR-010, FR-012)
-- [ ] T005 [P] [US5] ב-`steel/tests/drawings.test.ts`: להשתמש ב-`tools.ts`, לפצל את החלק התלוי בכלי ולדלג עם `ctx.skip(reason)`; `pdfinfo` ו-`pdftotext` נבדקים בנפרד
-- [ ] T006 [P] [US5] אותו טיפול ב-`steel/tests/export.test.ts` (אימות XLSX עם `openpyxl`)
-- [ ] T007 [P] [US5] ב-`steel/e2e/m4m5.spec.ts` ו-`steel/e2e/truss.spec.ts`: `tools.ts` + `test.skip(!ok, reason)` רק לחלק התלוי בכלי
-- [ ] T008 [US5] ב-`steel/vite.config.ts` (מקטע `test`): `testTimeout: 60_000`, `hookTimeout: 60_000`; מגבלות גדולות יותר נשארות
-- [ ] T009 [US5] `npm run test:mod -- drawing fab` ו-`npm run test:mod -- fab truss --e2e`, ובדיקה ידנית עם `KAYAN_PY` שגוי; כשל DXF/XLSX שמתגלה הוא באג — לתקן ולדווח; `steel/docs/code-map.md` ל-`tests/tools.ts`; commit
+- [X] T003 [US5] בדיקה אדומה בקובץ חדש `steel/tests/tools.test.ts` (TOOL-01: `resolvePython` עם `KAYAN_PY` שגוי / לא מוגדר; TOOL-02: אין `/tmp/claude` ואין `command -v` ב-`steel/tests` וב-`steel/e2e`, בלי לכלול את קובץ הסריקה עצמו); מיפוי ל-`drawing` ול-`fab` ב-`steel/tests/modules.mjs`
+- [X] T004 [US5] קובץ חדש `steel/tests/tools.ts`: `resolvePython(lib)` ו-`hasTool(name)` עם `execFileSync` ומערך ארגומנטים, בלי shell (research.md R1; FR-010, FR-012)
+- [X] T005 [P] [US5] ב-`steel/tests/drawings.test.ts`: להשתמש ב-`tools.ts`, לפצל את החלק התלוי בכלי ולדלג עם `ctx.skip(reason)`; `pdfinfo` ו-`pdftotext` נבדקים בנפרד
+- [X] T006 [P] [US5] אותו טיפול ב-`steel/tests/export.test.ts` (אימות XLSX עם `openpyxl`)
+- [X] T007 [P] [US5] ב-`steel/e2e/m4m5.spec.ts` ו-`steel/e2e/truss.spec.ts`: `tools.ts` + `test.skip(!ok, reason)` רק לחלק התלוי בכלי
+- [X] T008 [US5] ב-`steel/vite.config.ts` (מקטע `test`): `testTimeout: 60_000`, `hookTimeout: 60_000`; מגבלות גדולות יותר נשארות
+- [X] T009 [US5] `npm run test:mod -- drawing fab` ו-`npm run test:mod -- fab truss --e2e`, ובדיקה ידנית עם `KAYAN_PY` שגוי; כשל DXF/XLSX שמתגלה הוא באג — לתקן ולדווח; `steel/docs/code-map.md` ל-`tests/tools.ts`; commit
 
 **Checkpoint**: דיווח הבדיקות אמין.
 

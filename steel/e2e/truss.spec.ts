@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import { boot, shot, openNav } from './helpers';
+import { hasTool } from '../tests/tools';
 
 test('TR-01: מסבכי גג — הפעלה, עריכת שדה וצומת בלחיצה, גובה בלחיצה, ללא שגיאות', async ({ page }) => {
   await boot(page);
@@ -178,11 +179,15 @@ test('TPLAN-PDF: תוכנית מסבך — ייצוא PDF כולל תוכן בע
   fs.mkdirSync('e2e-results/evidence', { recursive: true });
   await download.saveAs(pdfPath);
 
-  const info = execFileSync('pdfinfo', [pdfPath], { encoding: 'utf8' });
-  expect(info).toMatch(/Pages:\s+1/);
-  const text = execFileSync('pdftotext', [pdfPath, '-'], { encoding: 'utf8' });
-  expect(text).toContain('מבט במישור המסבך');
-  expect(text).toContain('פיתוח חיתוך');
-  expect(text).toContain('רשימת חלקים');
-  expect(text).toMatch(/\d{3,}/);
+  const pdfinfo = hasTool('pdfinfo'), pdftotext = hasTool('pdftotext');
+  if (pdfinfo.ok) expect(execFileSync('pdfinfo', [pdfPath], { encoding: 'utf8' })).toMatch(/Pages:\s+1/);
+  if (pdftotext.ok) {
+    const text = execFileSync('pdftotext', ['-enc', 'UTF-8', pdfPath, '-'], { encoding: 'utf8' });
+    expect(text).toContain('מבט במישור המסבך');
+    expect(text).toContain('פיתוח חיתוך');
+    expect(text).toContain('רשימת חלקים');
+    expect(text).toMatch(/\d{3,}/);
+  }
+  const missing = [pdfinfo, pdftotext].flatMap((t) => (t.ok ? [] : [t.reason]));
+  test.skip(missing.length > 0, `חלק מהבדיקות לא בוצעו: ${missing.join(' · ')}`);
 });

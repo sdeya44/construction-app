@@ -73,6 +73,7 @@
 
 ## בדיקות
 - מפת מודולים: `tests/modules.mjs` · פקודה: `scripts/test-mod.mjs` · שלמות המפה: `tests/modules.test.ts`.
+- כלים חיצוניים לבדיקות (Python/`KAYAN_PY`, `pdfinfo`, `pdftotext`): `tests/tools.ts` — כלי חסר ⇒ דילוג עם סיבה, `tests/tools.test.ts` TOOL-01/02.
 - עשן: `tests/smoke.test.ts` (כ-10 שניות). כבדות (רק בהרצה מלאה): `sim-all`, `catalog50`, `perf`, `audit`, `cad-oracle` המלא.
 - בדיקות דפדפן: `e2e/` (דורש `npx vite build`; עזרים ב-`e2e/helpers.ts`: `boot`, `openNav`, `openGroup`).
 

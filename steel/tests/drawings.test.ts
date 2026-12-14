@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { execSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { defaultBuilding, newProject } from '../src/model/defaults';
@@ -15,13 +15,12 @@ import { sheetToDxf } from '../src/drawing/dxf';
 import { sheetToSvg } from '../src/drawing/svg';
 import { visualOrder } from '../src/drawing/sheet';
 import { numberParts, proposeSplicesFor, setPurlinSide } from '../src/commands/commands';
+import { hasTool, resolvePython, runPy } from './tools';
 
 const OUT = path.resolve('e2e-results/files');
 fs.mkdirSync(OUT, { recursive: true });
 const font = (n: string) => new Uint8Array(fs.readFileSync(path.resolve(`src/drawing/font/${n}`)));
 const fonts = { regular: font('KSPSans.ttf'), bold: font('KSPSans-Bold.ttf') };
-const has = (cmd: string) => { try { execSync(`command -v ${cmd}`, { stdio: 'ignore' }); return true; } catch { return false; } };
-const PY = '/tmp/claude-0/-home-user-construction-app/1a50a160-0b21-5222-a7ee-30b6297ca40e/scratchpad/venv/bin/python';
 
 function setup() {
   let p = newProject('בדיקת שרטוטים', defaultBuilding());
@@ -162,37 +161,52 @@ describe('שרטוטים', () => {
       expect(dxfText).toEqual(expect.arrayContaining(expectedDim));
     }
   });
-  it('PDF תקין: A3, עמוד לכל גיליון, טקסט ומספרים ניתנים לחילוץ', async () => {
+  const pdfFile = path.join(OUT, 'drawings.pdf');
+  let pdfPages = 0;
+  const makePdf = async () => {
+    if (pdfPages) return;
     const sheets = cat.filter((c) => ['ga', 'roof-plan', 'frame', 'side', 'connection'].includes(c.type) || c.id === `D-PART-${fab.parts[0].mark}`).map((c) => buildSheet(c, p, d, fab, bom));
     const bytes = await sheetsToPdf(sheets, { title: 'בדיקה' }, fonts);
-    const f = path.join(OUT, 'drawings.pdf');
-    fs.writeFileSync(f, bytes);
+    fs.writeFileSync(pdfFile, bytes);
     expect(Buffer.from(bytes.slice(0, 5)).toString()).toBe('%PDF-');
-    if (!has('pdfinfo')) return;
-    const info = execSync(`pdfinfo "${f}"`).toString();
-    expect(info).toMatch(new RegExp(`Pages:\\s+${sheets.length}`));
+    pdfPages = sheets.length;
+  };
+  it('PDF תקין: A3, קובץ PDF נוצר לכל הגיליונות', async () => { await makePdf(); expect(pdfPages).toBeGreaterThan(5); });
+  it('PDF: עמוד לכל גיליון וגודל עמוד (pdfinfo)', async (ctx) => {
+    const tool = hasTool('pdfinfo');
+    ctx.skip(!tool.ok, tool.ok ? '' : tool.reason);
+    await makePdf();
+    const info = execFileSync('pdfinfo', [pdfFile], { encoding: 'utf8' });
+    expect(info).toMatch(new RegExp(`Pages:\\s+${pdfPages}`));
     expect(info).toMatch(/Page size:\s+1190\.55 x 841\.89/);
-    const txt = execSync(`pdftotext -layout "${f}" -`).toString();
+  });
+  it('PDF: טקסט ומספרים ניתנים לחילוץ (pdftotext)', async (ctx) => {
+    const tool = hasTool('pdftotext');
+    ctx.skip(!tool.ok, tool.ok ? '' : tool.reason);
+    await makePdf();
+    const txt = execFileSync('pdftotext', ['-enc', 'UTF-8', '-layout', pdfFile, '-'], { encoding: 'utf8' });
     expect(txt).toContain('KAYAN STEEL PRO');
     expect(txt).toContain('18000');
     expect(txt).toMatch(/[א-ת]/); // עברית מוטמעת
   });
-  it('DXF תקין: נפתח ב-ezdxf, שכבות, ישויות, טקסט עברי מפוענח, קנה מידה אמיתי', () => {
+  it('DXF תקין: נפתח ב-ezdxf, שכבות, ישויות, טקסט עברי מפוענח, קנה מידה אמיתי', (ctx) => {
     const sh = buildSheet(cat.find((c) => c.id === 'D-FRAME-F2')!, p, d, fab, bom);
     const f = path.join(OUT, 'frame.dxf');
     fs.writeFileSync(f, sheetToDxf(sh), 'latin1');
     fs.writeFileSync(path.join(OUT, 'frame.svg'), sheetToSvg(sh));
-    if (!fs.existsSync(PY)) return;
-    const out = execSync(`${PY} -c "
+    const py = resolvePython('ezdxf');
+    ctx.skip(!py.ok, py.ok ? '' : py.reason);
+    if (!py.ok) return;
+    const out = runPy(py.cmd, `
 import ezdxf,sys,json
 doc=ezdxf.readfile(sys.argv[1])
 msp=doc.modelspace()
 ents=list(msp)
 tx=[e.dxf.text for e in msp.query('TEXT')]
 from ezdxf.tools.text import plain_text
-print(json.dumps({'n':len(ents),'layers':sorted(l.dxf.name for l in doc.layers),'lines':len(msp.query('LINE')),'heb':any('\\\\\\\\U+05' in t or any('\\u0590'<=c<='\\u05ff' for c in t) for t in tx),'ver':doc.dxfversion,'hasdim':'18000' in tx}))
-" "${f}"`).toString();
-    const r = JSON.parse(out.trim().split('\n').pop()!);
+print(json.dumps({'n':len(ents),'layers':sorted(l.dxf.name for l in doc.layers),'lines':len(msp.query('LINE')),'heb':any('\\\\U+05' in t or any('\\u0590'<=c<='\\u05ff' for c in t) for t in tx),'ver':doc.dxfversion,'hasdim':'18000' in tx}))
+`, f);
+    const r = JSON.parse(out.split('\n').pop()!);
     expect(r.ver).toBe('AC1009');
     expect(r.n).toBeGreaterThan(200);
     expect(r.layers).toEqual(expect.arrayContaining(['OUTLINE', 'DIM', 'AXIS', 'TITLE']));
