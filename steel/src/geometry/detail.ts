@@ -3,7 +3,7 @@ import CONN_LIBRARY from './data/connLibrary.json';
 import { tryExpr, type Vars } from '../core/expr';
 import { getProfile, tryProfile } from '../profiles/library';
 import type { BoltInfo, Connection, CustomDetail, SiteAnchor, DetailOp, DetailParam, DetailRef, Member, Project, ValidationIssue, WeldInfo } from '../model/types';
-import { boltRuleIssues, copeCheck, gridHoles, stiffenerPoly, weldStitch } from '../connector/appBridge';
+import { baseRibPoly, boltRuleIssues, copeCheck, flangeLevels, gridHoles, stiffenerPoly, weldStitch } from '../connector/appBridge';
 import { localFrame } from './frame';
 import { memberSolid } from './solid';
 import { axialExtent } from './parts';
@@ -222,13 +222,16 @@ function crossSite(members: Member[], pur: Member, frameId: string): Site | null
 /** פרמטרים מספריים של האתר לנוסחאות */
 export function siteVars(s: Site): Vars {
   const mp = getProfile(s.main.profile), hp = s.host ? getProfile(s.host.profile) : null;
+  const fl = mp.dims.tf ? flangeLevels(mp.props.h, mp.dims.tf) : null; // S4: מרכזי אגפי האלמנט (לצלעות חיזוק מולם)
   return {
+    ftop: fl?.top ?? 0, fbot: fl?.bottom ?? 0,
     mh: s.mh, mb: s.mb, pb: mp.props.b ?? mp.props.h, mt: mp.dims.t ?? mp.dims.tw ?? 5, mtf: mp.dims.tf ?? mp.dims.t ?? 5,
     hh: hp?.props.h ?? 0, hr: hp?.dims.r ?? 0, ph: mp.props.h, hb: hp?.props.b ?? 0, htf: hp?.dims.tf ?? hp?.dims.t ?? 0, htw: hp?.dims.tw ?? hp?.dims.t ?? 0,
     hd: s.hd, ang: Math.max(1, s.ang), hs: s.hand, ha: s.handA, wo: s.cross?.wo ?? s.mid?.wa ?? 0, cs: s.cross?.cs ?? 1, sr: s.cross?.sr ?? 90, ev: ((s.u.z - s.n.z * dot(s.u, s.n)) >= 0 ? 1 : -1), xs: s.cross ? (dot(scale(cross(scale(s.a, -1), s.u), s.hand), s.w) >= 0 ? 1 : -1) : s.mid ? s.mid.xs : 1, rh: s.mid?.rh ?? 1,
   };
 }
 export const VAR_HELP: [string, string][] = [
+  ['ftop', 'מרכז האגף העליון של האלמנט מציר החתך (להצבת צלע חיזוק מולו)'], ['fbot', 'מרכז האגף התחתון של האלמנט מציר החתך (שלילי)'],
   ['mh', 'גובה חתך האלמנט (במישור)'], ['mb', 'רוחב חתך האלמנט (ניצב למישור)'], ['pb', 'רוחב החתך b לפי הפרופיל (בלי קשר לכיוון ההנחה)'], ['ph', 'גובה החתך h לפי הפרופיל'], ['hr', 'רדיוס שורש (r) של חתך המארח'], ['mt', 'עובי דופן/ווב האלמנט'], ['mtf', 'עובי אגף האלמנט'],
   ['hh', 'גובה חתך המארח'], ['hb', 'רוחב חתך המארח'], ['htf', 'עובי אגף המארח'], ['htw', 'עובי ווב המארח'], ['hd', 'עומק המארח בכיוון הפגיעה'],
   ['ang', 'זווית בין ציר האלמנט לפני המארח (90 = ניצב)'], ['hs', 'כיוון קנוני ±1 של w: הסטה/היסט ב-hs·x הולכים לאותו צד מוחלט בשני קצוות האלמנט'], ['ha', 'כיוון קנוני ±1 של a (כמו hs, לציר a): היסט ב-ha·x באותו צד מוחלט בשני הקצוות'], ['wo', 'תושבת פטה: מרחק פני הווב מציר הפטה'], ['ev', 'כיוון ±1 של הרכיב האנכי של e1 בפנים המארח (הטלת ציר האלמנט על הפנים) — היסט ev·x הולך כלפי מעלה'], ['xs', 'תושבת פטה: כיוון ±1 של "לרוחב" על פני הווב (a-) ביחס לציר הפטה — היסט xs·x הולך לאורך הפטה'],
@@ -442,6 +445,13 @@ export function buildDetail(site: Site, det: CustomDetail, opts: { connId?: stri
         const t = ev(op.t, `${op.id}.t`, 10);
         // S4: צלע חיזוק לווב — המתאר והמידות מהפרופיל שהפלטה נשענת עליו (האלמנט הראשי או המארח)
         let stiffPts: [number, number][] | undefined;
+        if (op.shape === 'rib') {
+          // S4: צלע בסיס — w = אורך לאורך הבסיס, h = גובה הצלע ליד העמוד; `rib.hOuter` = גובה הקצה החיצוני (0 = משולש), `rib.clip` = קיטום ליד המפגש
+          const sv = (e: string | undefined, k: string) => (e === undefined || e === '' ? 0 : ev(e, `${op.id}.${k}`, 0));
+          const r = baseRibPoly({ w, hRib: h, hOuter: sv(op.rib?.hOuter, 'hOuter'), clip: sv(op.rib?.clip, 'clip') });
+          if ('error' in r) { errors[op.id] = r.error; continue; }
+          stiffPts = r.pts.map(([x, y]) => [x - w / 2, y - h / 2] as [number, number]);
+        }
         if (op.shape === 'stiff') {
           const tm = op.ref.on === 'main' ? s.main : op.ref.on === 'host' ? s.host : undefined;
           if (!tm) { errors[op.id] = 'צלע חיזוק נשענת על האלמנט הראשי או על המארח'; continue; }
@@ -494,8 +504,9 @@ export function buildDetail(site: Site, det: CustomDetail, opts: { connId?: stri
         const along = ev(op.ref.along, `${op.id}.along`), across = ev(op.ref.across, `${op.id}.across`);
         Object.assign(vals, { [`${op.id}.px`]: px, [`${op.id}.py`]: py, [`${op.id}.d0`]: d0 });
         const cs: Vec3[] = [];
-        if (op.removed && op.removed.trim()) {
-          const g = gridHoles({ rows, cols, px, py, ring: op.ring, removed: op.removed });
+        const rot = op.rot !== undefined && op.rot !== '' ? ev(op.rot, `${op.id}.rot`, 0) : 0;
+        if ((op.removed && op.removed.trim()) || (op.free && op.free.trim()) || rot !== 0) {
+          const g = gridHoles({ rows, cols, px, py, ring: op.ring, removed: op.removed, free: op.free, angle: rot });
           if ('error' in g) { errors[op.id] = g.error; continue; }
           for (const [x, y] of g.pts) cs.push(at(fr, along + y, across + x));
         } else

@@ -113,3 +113,30 @@ describe('WIRE2 S7 הסרת חורים מרשת', () => {
     expect(g.pts).toEqual([[-30, -20], [-30, 20], [30, 20]]);
   });
 });
+
+describe('WIRE2 S7 מערך חופשי וסיבוב', () => {
+  const bolts = (patch: Record<string, unknown>) => {
+    const det = preset();
+    det.ops = det.ops.map((o) => (o.k === 'holes' && o.id === 'H1' ? { ...o, rows: '3', cols: '3', ...patch } : o)) as DetailOp[];
+    return buildDetail(site(), det);
+  };
+  const pos = (r: ReturnType<typeof buildDetail>) => r.conn.bolts.map((b) => `${b.p.x.toFixed(3)},${b.p.y.toFixed(3)},${b.p.z.toFixed(3)}`);
+  it('WIRE2-11 gridHoles: סיבוב 90° נגד כיוון השעון (x,y)→(−y,x); מערך חופשי + סיבוב', () => {
+    const g = gridHoles({ rows: 2, cols: 2, px: 60, py: 40, angle: 90 }) as { pts: [number, number][] };
+    expect(g.pts).toEqual([[20, -30], [20, 30], [-20, -30], [-20, 30]]);
+    const f = gridHoles({ rows: 1, cols: 1, px: 0, py: 0, free: '0,0; 60,30', angle: 90 }) as { pts: [number, number][] };
+    expect(f.pts).toEqual([[0, 0], [-30, 60]]);
+    expect('error' in (gridHoles({ rows: 1, cols: 1, px: 0, py: 0, free: '1,1; 1,1' }) as object)).toBe(true); // כפילות (S7-DUP)
+    expect((gridHoles({ rows: 1, cols: 1, px: 0, py: 0, free: 'x' }) as { error: string }).error).toMatch(/בפורמט/);
+  });
+  it('WIRE2-12 סיבוב 360° (מסלול S7) = בדיוק הרשת הרגילה (המסלול הישן): אותם ברגים באותו סדר', () => {
+    expect(pos(bolts({ rot: '360' }))).toEqual(pos(bolts({})));
+    expect(pos(bolts({})).length).toBeGreaterThan(1);
+  });
+  it('WIRE2-13 מערך חופשי נבנה בפרט: פעולת החורים תקינה (בלי שגיאה בפעולה עצמה) והמערך מחליף את הרשת', () => {
+    const r = bolts({ free: '0,0; 40,0' });
+    expect(r.errors.H1).toBeUndefined();
+    expect(r.conn.bolts.length).toBeLessThanOrEqual(2); // לכל היותר שתי נקודות — לא 9 של הרשת
+    expect(Object.keys(bolts({ free: '5,5; 5,5' }).errors)).toContain('H1'); // כפילות ⇒ שגיאה בפעולה
+  });
+});

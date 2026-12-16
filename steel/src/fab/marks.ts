@@ -1,6 +1,6 @@
 import { add, dot, scale, sub, type Vec3 } from '../core/vec';
 import { localFrame } from '../geometry/frame';
-import { contourArea, memberSolid } from '../geometry/solid';
+import { clipRing, contourArea, memberSolid } from '../geometry/solid';
 import { axialExtent } from '../geometry/parts';
 import { getProfile, massPerMeter } from '../profiles/library';
 import { getMaterial } from '../profiles/materials';
@@ -215,6 +215,20 @@ export function memberHoles(m: Member, d: DerivedModel): Hole[] {
   return out.sort((a, b) => a.t - b.t || a.c - b.c);
 }
 
+/** S3: משקל החומר שהוסר בקיטום קצה (ק"ג) — שטח הפס שהוסר מהחתך × אורך הקיטום; רק לקצוות שהחלק כולל */
+function copeLoss(m: Member, pr: ReturnType<typeof getProfile>, first: boolean, last: boolean, density: number): number {
+  if (!m.cope || pr.outline.holes.length > 0) return 0;
+  const outer = pr.outline.outer;
+  const area = (r: { u: number; v: number }[]) => { let a = 0; for (let i = 0; i < r.length; i++) { const p = r[i]!, q = r[(i + 1) % r.length]!; a += p.u * q.v - q.u * p.v; } return Math.abs(a) / 2; };
+  const vTop = Math.max(...outer.map((p) => p.v)), vBot = Math.min(...outer.map((p) => p.v)), full = area(outer);
+  let mm3 = 0;
+  for (const e of [first ? m.cope.start : undefined, last ? m.cope.end : undefined]) {
+    if (e?.top) mm3 += (full - area(clipRing(outer, -1e9, vTop - e.top.d))) * e.top.c;
+    if (e?.bottom) mm3 += (full - area(clipRing(outer, vBot + e.bottom.d, 1e9))) * e.bottom.c;
+  }
+  return (mm3 * density) / 1e9;
+}
+
 /**
  * מספור: חלקים זהים (חתך, חומר, אורך, חיתוכים, חורים) מקבלים אותו סימון. סימון קיים ברישום נשמר
  * (יציבות); חתימה חדשה מקבלת סימון זמני עד הרצת "מספור". שינוי סימון של חלק נרשם בהיסטוריה.
@@ -263,7 +277,7 @@ export function computeFabrication(project: Project, d: DerivedModel): Fabricati
     shapes.set(p.id, { key: [m.kind, p.profile, p.material, isRev ? cutEnd : cutStart, isRev ? cutStart : cutEnd, [...hShape].sort().join(';'), cont, ...(slots.length ? [`S${ss(isRev)}`] : [])].join('|'), length: p.length, ts: tCanon });
     parts.push({
       ...p, mark: '', provisional: false, kind: m.kind, desc: plateDesc(m, m.partDesc ?? `${m.profile}`),
-      weight: m.contour ? (contourArea(m.contour) * pr.dims.t * getMaterial(p.material).density) / 1e9 : (massPerMeter(pr, getMaterial(p.material).density) * p.length) / 1000,
+      weight: (m.contour ? (contourArea(m.contour) * pr.dims.t * getMaterial(p.material).density) / 1e9 : (massPerMeter(pr, getMaterial(p.material).density) * p.length) / 1000) - copeLoss(m, pr, first, last, getMaterial(p.material).density),
       holes, slots, cutStart, cutEnd, assembly: '', signature: sig, legacySignature: old.sig,
     });
   }

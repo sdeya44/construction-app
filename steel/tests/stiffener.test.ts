@@ -9,7 +9,7 @@ import { generate } from '../src/geometry/generate';
 import { buildDetail, detailPresets, findSite } from '../src/geometry/detail';
 import { stiffenerOutline } from '../src/connector/stages/stiffener';
 import { stiffenerPoly } from '../src/connector/appBridge';
-import { contourArea } from '../src/geometry/solid';
+import { contourArea, memberSolid } from '../src/geometry/solid';
 import { getProfile } from '../src/profiles/library';
 import type { CustomDetail, DetailOp } from '../src/model/types';
 
@@ -55,5 +55,47 @@ describe('STIFF S4 צלע חיזוק', () => {
     expect(r.w).toBe(69);
     expect(r.H).toBe(280);
     expect(area(r.pts)).toBeCloseTo(19176, 3);
+  });
+});
+
+import { baseRibPoly, flangeLevels } from '../src/connector/appBridge';
+import { siteVars } from '../src/geometry/detail';
+import { baseRibOutline } from '../src/connector/stages/stiffener';
+import { computeFabrication } from '../src/fab/marks';
+
+describe('STIFF S4 — מפלסי אגפים וצלע בסיס', () => {
+  it('STIFF-06 flangeLevels: מרכזי האגפים; חתך לא תקין ⇒ null; siteVars מכיל ftop/fbot תואמים', () => {
+    expect(flangeLevels(300, 10)).toEqual({ top: 145, bottom: -145 });
+    expect(flangeLevels(10, 8)).toBeNull();
+    const s = site()!, v = siteVars(s), pr = getProfile(s.main.profile);
+    expect(v.ftop).toBeCloseTo(pr.props.h / 2 - pr.dims.tf! / 2, 6);
+    expect(v.fbot).toBeCloseTo(-v.ftop!, 6);
+  });
+  it('STIFF-07 צלע בסיס: צורת rib בפלטה = מתאר S4 (שטח), ושגיאה בעברית לקיטום גדול מדי', () => {
+    const s = site()!;
+    const mk = (rib: { hOuter: string; clip: string }): CustomDetail => withStiff({ shape: 'rib', w: '100', h: '150', rib, ref: { on: 'main', face: 'web', along: '0', across: '0' } });
+    const r = buildDetail(s, mk({ hOuter: '20', clip: '10' }));
+    expect(r.errors.S1).toBeUndefined();
+    const pm = r.members.find((x) => x.id.endsWith('.S1'))!;
+    expect(contourArea(pm.contour!)).toBeCloseTo(8450, -1); // דוגמה 7 במפרט
+    expect(buildDetail(s, mk({ hOuter: '20', clip: '500' })).errors.S1).toMatch(/קיטום/);
+    expect(baseRibPoly({ w: 100, hRib: 150, hOuter: 20, clip: 10 })).toEqual({ pts: (baseRibOutline({ w: 100, hRib: 150, hOuter: 20, clip: 10 }) as unknown as { value: { pts: [number, number][] } }).value.pts });
+  });
+  it('STIFF-08 משקל חלק מקוצץ קטן ממשקל החלק המלא בדיוק בנפח הקיטום', () => {
+    const p0 = newProject('w', defaultBuilding()), d0 = generate(p0);
+    const s = site()!;
+    const det = structuredClone(detailPresets().find((x) => x.id === 'preset-plate-plate')!) as CustomDetail;
+    det.ops = [...det.ops, { k: 'cope', id: 'K1', topC: '100', topD: '40', botC: '', botD: '', r: '0' } as DetailOp];
+    const p1 = { ...p0, customDetails: [det], detailAssign: { [s.key]: det.id } };
+    const d1 = generate(p1);
+    const w0 = computeFabrication(p0, d0).parts.find((x) => x.memberId === s.main.id)!.weight;
+    const w1 = computeFabrication(p1, d1).parts.find((x) => x.memberId === s.main.id)!.weight;
+    expect(w1).toBeLessThan(w0);
+    // הפרש המשקל = נפח המוצק שהוסר (נמדד ממשולשי המוצק, בלי תלות בנוסחת החתך) × צפיפות
+    const vol = (tris: number[]) => { let v = 0; for (let i = 0; i < tris.length; i += 9) { const [ax, ay, az, bx, by, bz, cx, cy, cz] = tris.slice(i, i + 9) as number[]; v += (ax * (by * cz - bz * cy) - ay * (bx * cz - bz * cx) + az * (bx * cy - by * cx)) / 6; } return Math.abs(v); };
+    const dv = vol(memberSolid(d0.byId.get(s.main.id)!).tris) - vol(memberSolid(d1.byId.get(s.main.id)!).tris);
+    expect(dv).toBeGreaterThan(1000);
+    // סטייה קטנה צפויה: הקצה חתוך בזווית, והנוסחה מניחה קיטום ניצב (שטח × אורך) — עד 1%
+    expect(Math.abs(w0 - w1 - (dv * 7850) / 1e9) / (w0 - w1)).toBeLessThan(0.01);
   });
 });

@@ -18,7 +18,7 @@ import { matchConnectors, type JointKind, type Rule, type SectionKind } from './
 import { planWelds } from './stages/weldPlan';
 import { boltLayout } from './stages/boltLayout';
 import { copeProfile } from './stages/cope';
-import { stiffenerOutline } from './stages/stiffener';
+import { baseRibOutline, stiffenerLevels, stiffenerOutline } from './stages/stiffener';
 import { isSimple, polyArea } from './stages/contour2d';
 import { summarize, type QaFact, type QaInput, type QaSummary } from './stages/qaStatus';
 import { canonicalJson, CURRENT_FORMAT, migrateTemplate, validateLibrary, type ConnectorLibrary, type ConnectorTemplate } from './stages/templateSchema';
@@ -144,18 +144,32 @@ export function rankStudioFit(site: { mainFam: string; hostFam: string; ang: num
 }
 
 /**
- * S7: רשת חורים ממורכזת (כמו פעולת `holes` הקיימת) עם הסרת חורים נבחרים.
- * `removed` = "עמודה,שורה" מופרדים בנקודה-פסיק (אינדקס מ-0, עמודה לפי px, שורה לפי py).
+ * S7: פריסת חורים — רשת ממורכזת (כמו פעולת `holes` הקיימת) עם הסרת חורים נבחרים, או מערך חופשי של נקודות, ובשני המקרים סיבוב.
+ * `removed` = "עמודה,שורה" מופרדים בנקודה-פסיק (אינדקס מ-0, עמודה לפי px, שורה לפי py). `free` = "רוחב,אורך" לכל נקודה (מ"מ ביחס למרכז).
+ * `angle` = סיבוב כל הפריסה במעלות, נגד כיוון השעון במערכת (רוחב, אורך).
  * מחזיר נקודות [across, along] ביחס למרכז הרשת, באותו סדר של הלולאה הקיימת; או הודעת שגיאה בעברית.
  */
-export function gridHoles(o: { rows: number; cols: number; px: number; py: number; ring?: boolean; removed: string }): { pts: [number, number][] } | { error: string } {
+export function gridHoles(o: { rows: number; cols: number; px: number; py: number; ring?: boolean; removed?: string; free?: string; angle?: number }): { pts: [number, number][] } | { error: string } {
+  const parts = (txt: string) => txt.split(/[;\n]/).map((x) => x.trim()).filter(Boolean);
+  const angle = o.angle ?? 0;
+  if (o.free && o.free.trim()) {
+    const pts: [number, number][] = [];
+    for (const part of parts(o.free)) {
+      const m = /^(-?\d+(?:\.\d+)?)\s*[,\s]\s*(-?\d+(?:\.\d+)?)$/.exec(part);
+      if (!m) return { error: `מערך חופשי: "${part}" אינו בפורמט רוחב,אורך` };
+      pts.push([Number(m[1]), Number(m[2])]);
+    }
+    const r = boltLayout({ kind: 'free', pts, origin: [0, 0], angle });
+    if (!r.ok) return { error: r.errors[0]?.text ?? 'מערך החורים אינו תקין' };
+    return { pts: r.value.map((h) => [h.p[0], h.p[1]] as [number, number]) };
+  }
   const removed: [number, number][] = [];
-  for (const part of o.removed.split(/[;\n]/).map((x) => x.trim()).filter(Boolean)) {
+  for (const part of parts(o.removed ?? '')) {
     const m = /^(\d+)\s*[,\s]\s*(\d+)$/.exec(part);
     if (!m) return { error: `הסרת חורים: "${part}" אינו בפורמט עמודה,שורה` };
     removed.push([Number(m[1]), Number(m[2])]);
   }
-  const r = boltLayout({ kind: 'grid', rows: o.rows, cols: o.cols, px: o.px, py: o.py, anchor: 'center', origin: [0, 0], angle: 0, ring: o.ring, removed });
+  const r = boltLayout({ kind: 'grid', rows: o.rows, cols: o.cols, px: o.px, py: o.py, anchor: 'center', origin: [0, 0], angle, ring: o.ring, removed });
   if (!r.ok) return { error: r.errors[0]?.text ?? 'פריסת חורים לא תקינה' };
   return { pts: r.value.map((h) => [h.p[0], h.p[1]] as [number, number]) };
 }
@@ -173,4 +187,18 @@ export function stiffenerPoly(o: { h: number; bf: number; tf: number; tw: number
   const r = stiffenerOutline(o);
   if (!r.ok) return { error: r.errors[0]?.text ?? 'מידות צלע החיזוק אינן תקינות' };
   return { pts: r.value.pts.map((p) => [p[0], p[1]] as [number, number]), w: (o.bf - o.tw) / 2 - o.inset, H: o.h - 2 * o.tf - 2 * o.gap };
+}
+
+/** S4: מרכזי אגפי קורה (מרחק מציר הקורה, חיובי מעלה) — למיקום צלעות חיזוק בעמוד מול אגפי הקורה הנכנסת; חתך לא תקין ⇒ null */
+export function flangeLevels(h: number, tf: number): { top: number; bottom: number } | null {
+  const r = stiffenerLevels({ top: h / 2, bottom: -h / 2, tf });
+  if (!r.ok) return null;
+  return { top: r.value.find((l) => l.flange === 'top')!.y, bottom: r.value.find((l) => l.flange === 'bottom')!.y };
+}
+
+/** S4: מתאר צלע בסיס (טרפז/משולש) — נקודות [x מפני העמוד, y מפני פלטת הבסיס] או הודעה בעברית */
+export function baseRibPoly(o: { w: number; hRib: number; hOuter: number; clip: number }): { pts: [number, number][] } | { error: string } {
+  const r = baseRibOutline(o);
+  if (!r.ok) return { error: r.errors[0]?.text ?? 'מידות צלע הבסיס אינן תקינות' };
+  return { pts: r.value.pts.map((p) => [p[0], p[1]] as [number, number]) };
 }
