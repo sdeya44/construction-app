@@ -27,16 +27,16 @@ export function DetailStudio() {
   return <Studio key={key} siteKey={key} />;
 }
 
-type ToolId = 'plate:rect' | 'plate:tri' | 'plate:cham' | 'plate:round' | 'endplate' | 'cut' | 'slot' | 'vent' | 'cope' | 'holes' | 'bolts' | 'rod' | 'weld' | 'angle';
+type ToolId = 'plate:rect' | 'plate:tri' | 'plate:cham' | 'plate:round' | 'plate:stiff' | 'endplate' | 'cut' | 'slot' | 'vent' | 'cope' | 'holes' | 'bolts' | 'rod' | 'weld' | 'angle';
 const TOOLS: [string, [ToolId, string, string][]][] = [
-  ['פחים', [['plate:rect', 'פלטה מלבנית', 'rect'], ['plate:tri', 'גוסט משולש', 'tri'], ['plate:cham', 'פלטה עם קיטום', 'cham'], ['plate:round', 'פלטה עגולה', 'round']]],
+  ['פחים', [['plate:rect', 'פלטה מלבנית', 'rect'], ['plate:tri', 'גוסט משולש', 'tri'], ['plate:cham', 'פלטה עם קיטום', 'cham'], ['plate:round', 'פלטה עגולה', 'round'], ['plate:stiff', 'צלע חיזוק לווב (I)', 'stiff']]],
   ['פלטות חכמות', [['endplate', 'פלטת קצה (ניצבת לאלמנט)', 'endplate']]],
   ['חיתוכים', [['cut', 'חיתוך במישור', 'cut'], ['slot', 'חריץ בפרופיל', 'slot'], ['vent', 'חורי אוורור', 'vent'], ['cope', 'קיטום קצה קורה (cope)', 'cope']]],
   ['מחברים', [['holes', 'חורים לברגים', 'holes'], ['bolts', 'ברגים', 'bolts'], ['rod', 'מוט הברגה', 'rod'], ['angle', 'זוויתן L', 'angle']]],
   ['ריתוך', [['weld', 'ריתוך (מסגריה)', 'weld']]],
 ];
 const TOOL_ICON: Record<string, ReactNode> = {
-  rect: <rect x="5" y="7" width="16" height="12" />, tri: <path d="M5 20V6l16 14z" />, cham: <path d="M5 6h10l6 6v8H5z" />, round: <circle cx="13" cy="13" r="8" />,
+  stiff: <path d="M5 4h5l11 5v10l-11 3H5z" />, rect: <rect x="5" y="7" width="16" height="12" />, tri: <path d="M5 20V6l16 14z" />, cham: <path d="M5 6h10l6 6v8H5z" />, round: <circle cx="13" cy="13" r="8" />,
   endplate: <><rect x="4" y="4" width="5" height="18" /><path d="M9 9h13M9 17h13" /></>, cut: <><path d="M4 22L22 4" strokeDasharray="3 2" /><path d="M8 18l10-10" /></>,
   slot: <><rect x="4" y="8" width="18" height="10" /><path d="M4 13h9" strokeWidth="3" /></>, vent: <><rect x="4" y="7" width="18" height="12" /><circle cx="10" cy="13" r="2" /><circle cx="16" cy="13" r="2" /></>,
   cope: <path d="M4 6h8v5h10v9H4z" />, holes: <><rect x="4" y="5" width="18" height="16" /><circle cx="9" cy="13" r="2.4" /><circle cx="17" cy="13" r="2.4" /></>, bolts: <><path d="M13 3v20" /><path d="M9 3h8v4H9zM9 17h8v3H9z" /></>,
@@ -198,9 +198,9 @@ function Studio({ siteKey: key }: { siteKey: string }) {
     const ref = refFromHit(hit, res, site, tool);
     if (!ref) return err('אי אפשר להניח כאן');
     if (tool.startsWith('plate:')) {
-      const shape = tool.split(':')[1] as 'rect' | 'tri' | 'cham' | 'round';
+      const shape = tool.split(':')[1] as 'rect' | 'tri' | 'cham' | 'round' | 'stiff';
       const onEnd = ref.on === 'main' && ref.face === 'end';
-      addOp({ k: 'plate', id: nextId('plate'), ref, mode: onEnd || shape === 'tri' || shape === 'cham' ? 'stand' : 'flat', spin: '0', off: '0', shape, w: shape === 'tri' ? '150' : 'max(mb, hb) + 20', h: shape === 'tri' ? '150' : 'r5(mh/sin(ang))', t: '10', ch: shape === 'cham' ? '50' : '0', corners: [shape === 'cham', false, false, false] });
+      addOp({ k: 'plate', id: nextId('plate'), ref, mode: onEnd || shape === 'tri' || shape === 'cham' || shape === 'stiff' ? 'stand' : 'flat', spin: '0', off: '0', shape, ...(shape === 'stiff' ? { stiff: { inset: '2', gap: '0', clipWeb: '12', clipTip: '0' } } : {}), w: shape === 'tri' ? '150' : 'max(mb, hb) + 20', h: shape === 'tri' ? '150' : 'r5(mh/sin(ang))', t: '10', ch: shape === 'cham' ? '50' : '0', corners: [shape === 'cham', false, false, false] });
     } else if (site.cross && ['endplate', 'cut', 'slot', 'vent', 'cope'].includes(tool)) {
       return err('בתושבת פטה הפטה רציפה — אין חיתוך, חריץ או פלטת קצה. בונים את התושבת מפחים על פני הקורה ופני הווב');
     } else if (tool === 'endplate') {
@@ -499,9 +499,16 @@ function OpProps({ op, det, res, patch, mate }: { op: DetailOp; det: CustomDetai
         </div>
         <ConstraintsCard op={op} det={det} res={res} mate={mate} plates={det.ops.filter((o) => o.k === 'plate' && o.id !== op.id).map((o) => o.id)} />
         <label className="ef"><span className="ef-l">שם</span><input className="inp" value={op.name ?? ''} placeholder="פלטה" onChange={(e) => patch({ name: e.target.value })} /></label>
-        <label className="ef"><span className="ef-l">צורה</span><select className="inp" value={op.shape} onChange={(e) => patch({ shape: e.target.value })}><option value="rect">מלבן</option><option value="cham">מלבן עם קיטום</option><option value="tri">משולש</option><option value="round">עגול</option></select></label>
-        <EF label={op.shape === 'round' ? 'קוטר' : 'רוחב w'} value={op.w} onChange={(v) => patch({ w: v })} vkey={k('w')} res={res} testId={`ds-${op.id}-w`} hint="לאורך ציר X של הפלטה" onParam={() => mate((d) => promoteToParam(d, op.id, 'w', res.values[k('w')]))} />
-        {op.shape !== 'round' && <EF label="גובה h" value={op.h} onChange={(v) => patch({ h: v })} vkey={k('h')} res={res} testId={`ds-${op.id}-h`} onParam={() => mate((d) => promoteToParam(d, op.id, 'h', res.values[k('h')]))} />}
+        <label className="ef"><span className="ef-l">צורה</span><select className="inp" value={op.shape} onChange={(e) => patch({ shape: e.target.value })}><option value="rect">מלבן</option><option value="stiff">צלע חיזוק לווב</option><option value="cham">מלבן עם קיטום</option><option value="tri">משולש</option><option value="round">עגול</option></select></label>
+        {op.shape === 'stiff' && <>
+          <Help>צלע חיזוק לווב: הרוחב והגובה נגזרים מהפרופיל (רוחב = (b−tw)/2 − נסיגה; גובה = h − 2·tf − 2·מרווח). יש להניח על פני הווב.</Help>
+          <EF label="נסיגה מקצה האגף" value={op.stiff?.inset ?? '0'} onChange={(v) => patch({ stiff: { ...(op.stiff ?? { inset: '0', gap: '0', clipWeb: '0', clipTip: '0' }), inset: v } })} vkey={k('inset')} res={res} />
+          <EF label="מרווח מהאגף" value={op.stiff?.gap ?? '0'} onChange={(v) => patch({ stiff: { ...(op.stiff ?? { inset: '0', gap: '0', clipWeb: '0', clipTip: '0' }), gap: v } })} vkey={k('gap')} res={res} />
+          <EF label="קיטום בצד הווב" value={op.stiff?.clipWeb ?? '0'} onChange={(v) => patch({ stiff: { ...(op.stiff ?? { inset: '0', gap: '0', clipWeb: '0', clipTip: '0' }), clipWeb: v } })} vkey={k('clipWeb')} res={res} />
+          <EF label="קיטום בצד הקצה" value={op.stiff?.clipTip ?? '0'} onChange={(v) => patch({ stiff: { ...(op.stiff ?? { inset: '0', gap: '0', clipWeb: '0', clipTip: '0' }), clipTip: v } })} vkey={k('clipTip')} res={res} />
+        </>}
+        {op.shape !== 'stiff' && <EF label={op.shape === 'round' ? 'קוטר' : 'רוחב w'} value={op.w} onChange={(v) => patch({ w: v })} vkey={k('w')} res={res} testId={`ds-${op.id}-w`} hint="לאורך ציר X של הפלטה" onParam={() => mate((d) => promoteToParam(d, op.id, 'w', res.values[k('w')]))} />}
+        {op.shape !== 'round' && op.shape !== 'stiff' && <EF label="גובה h" value={op.h} onChange={(v) => patch({ h: v })} vkey={k('h')} res={res} testId={`ds-${op.id}-h`} onParam={() => mate((d) => promoteToParam(d, op.id, 'h', res.values[k('h')]))} />}
         <EF label="עובי t" value={op.t} onChange={(v) => patch({ t: v })} vkey={k('t')} res={res} testId={`ds-${op.id}-t`} onParam={() => mate((d) => promoteToParam(d, op.id, 't', res.values[k('t')]))} />
         {op.shape === 'cham' && <><EF label="קיטום" value={op.ch} onChange={(v) => patch({ ch: v })} vkey={k('ch')} res={res} />
           {!op.cornerOn && <div className="ss-row">{['↗', '↖', '↙', '↘'].map((s, i) => <button key={i} className={`btn small${op.corners[i] ? ' on' : ''}`} onClick={() => { const c = [...op.corners] as typeof op.corners; c[i] = !c[i]; patch({ corners: c }); }}>{s}</button>)}</div>}

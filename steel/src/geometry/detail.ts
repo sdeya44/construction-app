@@ -3,7 +3,7 @@ import CONN_LIBRARY from './data/connLibrary.json';
 import { tryExpr, type Vars } from '../core/expr';
 import { getProfile, tryProfile } from '../profiles/library';
 import type { BoltInfo, Connection, CustomDetail, SiteAnchor, DetailOp, DetailParam, DetailRef, Member, Project, ValidationIssue, WeldInfo } from '../model/types';
-import { boltRuleIssues, copeCheck, gridHoles, weldStitch } from '../connector/appBridge';
+import { boltRuleIssues, copeCheck, gridHoles, stiffenerPoly, weldStitch } from '../connector/appBridge';
 import { localFrame } from './frame';
 import { memberSolid } from './solid';
 import { axialExtent } from './parts';
@@ -438,7 +438,18 @@ export function buildDetail(site: Site, det: CustomDetail, opts: { connId?: stri
   for (const op of det.ops) {
     try {
       if (op.k === 'plate') {
-        const w = ev(op.w, `${op.id}.w`, 100), h = op.shape === 'round' ? w : ev(op.h, `${op.id}.h`, 100), t = ev(op.t, `${op.id}.t`, 10);
+        let w = ev(op.w, `${op.id}.w`, 100), h = op.shape === 'round' ? w : ev(op.h, `${op.id}.h`, 100);
+        const t = ev(op.t, `${op.id}.t`, 10);
+        // S4: צלע חיזוק לווב — המתאר והמידות מהפרופיל שהפלטה נשענת עליו (האלמנט הראשי או המארח)
+        let stiffPts: [number, number][] | undefined;
+        if (op.shape === 'stiff') {
+          const tm = op.ref.on === 'main' ? s.main : op.ref.on === 'host' ? s.host : undefined;
+          if (!tm) { errors[op.id] = 'צלע חיזוק נשענת על האלמנט הראשי או על המארח'; continue; }
+          const pr = getProfile(tm.profile), sv = (e: string | undefined, k: string) => (e === undefined || e === '' ? 0 : ev(e, `${op.id}.${k}`, 0));
+          const r = stiffenerPoly({ h: pr.dims.h ?? 0, bf: pr.dims.b ?? 0, tf: pr.dims.tf ?? 0, tw: pr.dims.tw ?? 0, inset: sv(op.stiff?.inset, 'inset'), gap: sv(op.stiff?.gap, 'gap'), clipWeb: sv(op.stiff?.clipWeb, 'clipWeb'), clipTip: sv(op.stiff?.clipTip, 'clipTip') });
+          if ('error' in r) { errors[op.id] = r.error; continue; }
+          w = r.w; h = r.H; stiffPts = r.pts.map(([x, y]) => [x - r.w / 2, y - r.H / 2] as [number, number]);
+        }
         Object.assign(vals, { [`${op.id}.w`]: w, [`${op.id}.h`]: h, [`${op.id}.t`]: t });
         const fr = frame(op.ref);
         if (!fr) { errors[op.id] = 'הפנים שנבחרו לא קיימות באתר הזה'; continue; }
@@ -451,7 +462,7 @@ export function buildDetail(site: Site, det: CustomDetail, opts: { connId?: stri
         else { X = fr.n; Y = rotateAxis(fr.e1, X, spin); Z = scale(cross(X, Y), fr.hand); center = add(o, scale(X, w / 2 + off)); }
         // פינות נקטמות: ביטוי לכל פינה (`cornerOn`, פרמטרי) או המערך הקבוע; הקיטום חלק מהקונטור האמיתי של הפלטה
         const cor = op.cornerOn ? op.cornerOn.map((e, i) => ev(e, `${op.id}.c${i + 1}`, 0) !== 0) : op.corners;
-        const poly = platePoly(op.shape, w, h, ch, cor);
+        const poly = stiffPts ?? platePoly(op.shape, w, h, ch, cor);
         const g: PlateGeom = { id: op.id, center, X, Y, Z, t, w, h, poly, hand: fr.hand, memberId: `${cid}.${op.id}`, target: targetOf(op.ref.on) };
         plates.set(op.id, g);
         const pm = plateMember(g, op.name || 'פלטה', op.shape !== 'rect' && !(op.shape === 'cham' && (ch <= 0 || !cor.some(Boolean))), op.shape === 'rtri', op.suffix);

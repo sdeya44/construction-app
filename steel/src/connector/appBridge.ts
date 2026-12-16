@@ -7,6 +7,7 @@
  *   S8 `planWelds`                               ← `weldStitch` (ריתוך לסירוגין בפעולת `weld`, נקרא מ-`buildDetail`)
  *   S7 `boltLayout`                              ← `gridHoles` (הסרת חורים מרשת בפעולת holes)
  *   S3 `copeProfile`                             ← `copeCheck` (אימות מידות קיטום קצה בפעולת cope)
+ *   S4 `stiffenerOutline`                        ← `stiffenerPoly` (צורת הפלטה `stiff` — צלע חיזוק לווב בעמוד/קורת I)
  *   S10 `matchConnectors`                        ← `rankStudioFit` (דירוג פרטי סטודיו באשף, `connRegistry.candidates`)
  */
 import type { CustomDetail, ValidationIssue } from '../model/types';
@@ -17,6 +18,7 @@ import { matchConnectors, type JointKind, type Rule, type SectionKind } from './
 import { planWelds } from './stages/weldPlan';
 import { boltLayout } from './stages/boltLayout';
 import { copeProfile } from './stages/cope';
+import { stiffenerOutline } from './stages/stiffener';
 import { isSimple, polyArea } from './stages/contour2d';
 import { summarize, type QaFact, type QaInput, type QaSummary } from './stages/qaStatus';
 import { canonicalJson, CURRENT_FORMAT, migrateTemplate, validateLibrary, type ConnectorLibrary, type ConnectorTemplate } from './stages/templateSchema';
@@ -163,4 +165,12 @@ export function copeCheck(o: { h: number; tf: number; L: number; r: number; top?
   if (!o.top && !o.bottom) return { errors: [], warnings: [] };
   const r = copeProfile({ h: o.h, L: o.L, top: o.top, bottom: o.bottom, r: o.r, tf: o.tf });
   return r.ok ? { errors: [], warnings: r.warnings.map((w) => w.text) } : { errors: r.errors.map((e) => e.text), warnings: [] };
+}
+
+/** S4: מתאר צלע חיזוק לווב (חצי אחד, מפני הווב לקצה האגף). מחזיר נקודות [x לאורך האגף, y לאורך הווב] ומידות w, H — או הודעה בעברית */
+export function stiffenerPoly(o: { h: number; bf: number; tf: number; tw: number; inset: number; gap: number; clipWeb: number; clipTip: number }): { pts: [number, number][]; w: number; H: number } | { error: string } {
+  if (!(o.h > 0 && o.bf > 0 && o.tf > 0 && o.tw > 0)) return { error: 'צלע חיזוק נתמכת רק בפרופיל I עם אגפים וווב' };
+  const r = stiffenerOutline(o);
+  if (!r.ok) return { error: r.errors[0]?.text ?? 'מידות צלע החיזוק אינן תקינות' };
+  return { pts: r.value.pts.map((p) => [p[0], p[1]] as [number, number]), w: (o.bf - o.tw) / 2 - o.inset, H: o.h - 2 * o.tf - 2 * o.gap };
 }
