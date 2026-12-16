@@ -27,7 +27,15 @@ export function extractBlocks(text) {
     const f = /^\/\/\s*FILE:\s*(\S+)\s*$/.exec(first.trim());
     if (f) out.push({ file: f[1], code: body.slice(first.length + 1).replace(/\s+$/, '') + '\n' });
   }
-  return out;
+  if (out.length) return out;
+  // הדבקה בלי גדרות קוד: כל בלוק מתחיל בשורת `// FILE: <נתיב>` ונמשך עד השורה כזו הבאה
+  const lines = text.split('\n');
+  let cur = null;
+  for (const line of lines) {
+    const f = /^\/\/\s*FILE:\s*(\S+)\s*$/.exec(line.trim());
+    if (f && /^(src|tests)\//.test(f[1])) { cur = { file: f[1], rows: [] }; out.push(cur); } else if (cur) cur.rows.push(line);
+  }
+  return out.map((b) => ({ file: b.file, code: b.rows.join('\n').replace(/\s+$/, '') + '\n' }));
 }
 
 export function checkPaths(blocks) {
@@ -40,6 +48,11 @@ export function checkPaths(blocks) {
   }
   const kinds = blocks.map((b) => (b.file.startsWith('tests/') ? 't' : 's'));
   if (!kinds.includes('s') || !kinds.includes('t')) errs.push('חסר בלוק מימוש או בלוק בדיקות');
+  const stem = (f) => f.replace(/^.*\//, '').replace(/^stage-/, '').replace(/\.(test\.)?ts$/, '');
+  const impl = new Set(blocks.filter((b) => !b.file.startsWith('tests/')).map((b) => stem(b.file)));
+  const tst = new Set(blocks.filter((b) => b.file.startsWith('tests/')).map((b) => stem(b.file)));
+  for (const n of impl) if (!tst.has(n)) errs.push(`חסר קובץ בדיקות עבור ${n}`);
+  for (const n of tst) if (!impl.has(n)) errs.push(`חסר קובץ מימוש עבור ${n}`);
   return errs;
 }
 
