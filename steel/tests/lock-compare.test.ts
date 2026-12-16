@@ -100,7 +100,8 @@ describe('LOCK-02 גיליונות השרטוט', () => {
     // חריג (ב): גיליון הפרט הרגיל של אלכסון נעלם (אם כל האלכסונים הומרו) והפרט המותאם מחליף אותו
     // REV-F02: גם וריאנטי האלכסון (`knee~2`…) נעלמים יחד עם הגיליון הרגיל
     expect(gone.filter((k) => !/^D-CONN-knee(~\d+)?$/.test(k))).toEqual([]);
-    expect(added.sort()).toEqual(rids.map((r) => `D-CONN-cd-${r}`).sort());
+    // F5-01: לפרט מותאם יש גיליון לכל וריאנט גאומטרי (`~k`), כמו לפרט המובנה שהוא מחליף — משווים את מזהי הפרטים בלבד
+    expect([...new Set(added.map((k) => k.replace(/~\d+$/, '')))].sort()).toEqual(rids.map((r) => `D-CONN-cd-${r}`).sort());
     const SOFT = new Set(['OUTLINE', 'THIN', 'MARK']);
     const bad: string[] = [];
     for (const [id, sa] of a) {

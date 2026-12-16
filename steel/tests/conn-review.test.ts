@@ -155,10 +155,11 @@ describe('REV-F02b פרט מותאם: וריאנט לפי ערכי המופע', 
     const det = structuredClone(detailPresets().find((x) => x.id === 'preset-plate-plate')!);
     let p = assignDetail(keys, det).run(p0);
     const one = (q: Project) => { const d = generate(q), fab = computeFabrication(numberParts().run(q), d); return drawingCatalog(q, d, fab).filter((x) => x.id.startsWith(`D-CONN-cd-${det.id}`)); };
-    expect(one(p).length).toBe(1);
+    // F5-01: וריאנט = ערכי מופע + גאומטריה. קצה ההתחלה (על העמוד) וקצה הסיום (על הקורה) של האלכסון — פלטות שונות ⇒ שני גיליונות
+    expect(one(p).length).toBe(2);
     p = setDetailParam([keys[0]!], 't', 16).run(p);
     const cat = one(p);
-    expect(cat.length).toBe(2);
+    expect(cat.length).toBe(3);
     expect(cat[1]!.id).toBe(`D-CONN-cd-${det.id}~2`);
     expect(cat.flatMap((x) => x.refs ?? []).length).toBe(generate(p).connections.filter((c) => c.custom?.detailId === det.id).length);
   });

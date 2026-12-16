@@ -128,7 +128,7 @@ describe('CHAM-04 החלה על האלמנטים, שרטוט ו-DXF', () => {
     }
     expect(chamferText, 'הערת "20×45°" בגיליון הפלטה').toBe(true);
     expect(found, 'ארבעה מקטעי LINE שווים ב-45° (קיטום ישר) ב-DXF של גיליון הפלטה').toBeGreaterThanOrEqual(4);
-    // NC1 של פלטה: קונטור (AK) לא נפלט — החיתוך בלייזר מקבל את הקונטור מה-DXF/DSTV לפי הגדרות; כאן נבדק רק שהפלטה כוללת 4 חורים ונפלטת ל-ZIP
+    // NC1 של פלטה כולל קונטור AK (F5-02, tests/f5-defects.test.ts); כאן נבדק שהפלטה נפלטת ל-ZIP
     const zip = unzipSync(dstvZip(p, d, fab).zip);
     const mk = [...marks][0]!;
     expect(strFromU8(zip[`${mk}.nc1`]!)).toMatch(/^ST/);

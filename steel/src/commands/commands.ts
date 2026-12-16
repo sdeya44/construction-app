@@ -544,6 +544,9 @@ export function approveRevision(note: string): Command {
     label: 'אישור ונעילת מהדורה',
     allowWhenLocked: false,
     run: (p) => {
+      // F5-03: אין לנעול מהדורה עם התנגשות גאומטרית (CLASH) בשגיאה
+      const clashes = generate(p).issues.filter((i) => i.code === 'CLASH' && i.severity === 'error');
+      if (clashes.length) throw new CommandError(`לא ניתן לאשר מהדורה: ${clashes.length} התנגשויות גאומטריות (CLASH) — יש לתקן לפני האישור. לדוגמה: ${clashes[0]!.message}`);
       const n = clone(p);
       const snap = JSON.stringify({ ...p, revision: undefined });
       n.revision = { ...n.revision, locked: true, log: [...n.revision.log, { rev: n.revision.current, date: new Date().toISOString(), note, status: 'approved', snapshot: snap }] };

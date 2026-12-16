@@ -55,7 +55,7 @@ export function representativePart(parts: MarkedPart[], d: DerivedModel, mk: str
  */
 export function connVariantSig(c: Connection, d: DerivedModel): string {
   const pm = c.parts.map((id) => d.byId.get(id)).filter((m): m is Member => !!m && (m.kind === 'plate' || m.kind === 'cleat' || m.kind === 'anchor'))
-    .map((m) => `${m.kind}:${m.profile}:${Math.round(len(sub(m.end, m.start)))}`).sort().join(',');
+    .map((m) => `${m.kind}:${m.profile}:${Math.round(len(sub(m.end, m.start)))}${m.contour ? `:c${m.contour.length}/${m.contour.map((q, i) => { const n = m.contour![(i + 1) % m.contour!.length]!; return Math.round(Math.hypot(n.s - q.s, n.u - q.u)); }).sort((a, b) => a - b).join('.')}` : ''}`).sort().join(',');
   const bs = c.bolts.map((b) => `${b.d}/${b.grade}/${Math.round(b.length)}/${b.location}/${b.rod ? 'rod' : ''}`).sort().join(',');
   const ws = c.welds.map((w) => `${w.a}/${w.location}/${Math.round(w.length)}`).sort().join(',');
   return `${c.custom?.detailId ?? ''}|${pm}|${bs}|${ws}`;
@@ -66,7 +66,7 @@ export function connVariants(conns: Connection[], d: DerivedModel, keyOf?: (c: C
   for (const c of conns) { const k = keyOf ? keyOf(c) : connVariantSig(c, d); m.set(k, [...(m.get(k) ?? []), c]); }
   return [...m.values()];
 }
-/** פרט מותאם: וריאנט = ערכי המופע שנקבעו לאתר (`detailParams`), לא הגיאומטריה — שני קצוות של אותו אלכסון עם אותם פרמטרים חולקים גיליון */
+/** פרט מותאם: וריאנט = ערכי המופע שנקבעו לאתר (`detailParams`) **וגם** חתימת הגאומטריה (`connVariantSig`, F5-01) — אתרים בעלי פלטות/ברגים/ריתוכים שונים אינם חולקים גיליון */
 const customParamSig = (p: Project, c: Connection) => JSON.stringify(Object.entries(p.detailParams?.[c.custom?.site ?? ''] ?? {}).sort(([a], [b]) => a.localeCompare(b)));
 
 export function drawingCatalog(p: Project, d: DerivedModel, fab: Fabrication): DrawingDef[] {
@@ -98,7 +98,7 @@ export function drawingCatalog(p: Project, d: DerivedModel, fab: Fabrication): D
   const used = [...new Map(d.connections.filter((c) => c.custom).map((c) => [c.custom!.detailId, c])).values()];
   used.forEach((c0, k) => {
     const detailId = c0.custom!.detailId, nm = findDetail(p, detailId)?.name ?? 'פרט מותאם';
-    const groups = connVariants(d.connections.filter((c) => c.custom?.detailId === detailId), d, (c) => customParamSig(p, c));
+    const groups = connVariants(d.connections.filter((c) => c.custom?.detailId === detailId), d, (c) => `${customParamSig(p, c)}|${connVariantSig(c, d)}`);
     groups.forEach((g, j) => out.push({ id: j === 0 ? `D-CONN-cd-${detailId}` : `D-CONN-cd-${detailId}~${j + 1}`, type: 'connection', number: j === 0 ? `D-${String(types.length + k + 1).padStart(2, '0')}` : `D-${String(types.length + k + 1).padStart(2, '0')}.${j + 1}`, title: varTitle(`פרט ${nm}`, j, groups.length), ref: (j === 0 ? c0 : g[0]!).id, refs: g.map((x) => x.id) }));
   });
   // 1.69: מכלולי אגד — אגד B ואלכסוני Y בקורה נושאת (ריתוכים, בועות, פרטי פלטות)
