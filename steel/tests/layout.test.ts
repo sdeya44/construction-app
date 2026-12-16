@@ -2,6 +2,8 @@
  * LAY-01/02: ביקורת קריאות גיליונות (1.68) — מדדי הגופן האמיתי (KSPSans, fontkit) על מודל הגיליון.
  * LAY-01: פרויקט מלא דו-שיפועי — אין טקסט מחוץ לגיליון, אין מידה על קו, חפיפות ≤ 1 (ידוע: מכלול פטה, שרשרת מידות קצרה).
  * LAY-02: צורות נוספות — תקרה לכל צורה (המצב ב-1.68). חריגה = נסיגה בשרטוטים; ירידה — להוריד את התקרה.
+ * 1.119.0 (F5-06): חתימת מכלול כוללת מיקום/כיוון/ריתוכים ⇒ מכלולים ימניים/שמאליים מקבלים גיליון נפרד, וכל גיליון נושא את אותן חפיפות מוכרות (a6↔a5, pl8↔pl4…) —
+ *   התקרות עלו בהתאם (24→36, 29→33, 61→125); מספר החפיפות לגיליון לא השתנה. תיקון החפיפות עצמן — משימה נפרדת.
  */
 import { readFileSync } from 'node:fs';
 import fontkit from '@pdf-lib/fontkit';
@@ -43,9 +45,9 @@ describe('LAY ביקורת קריאות גיליונות', () => {
   const mono = () => full({ ...defaultBuilding(), roofType: 'mono', eaveRight: 7500, purlins: { ...defaultBuilding().purlins, left: { ...defaultBuilding().purlins.left, first: 0 } } });
   const CASES: [string, () => BuildingParams, number][] = [
     ['חד-שיפועי', mono, 2],
-    ['דו-שיפועי כפול', () => full({ ...defaultBuilding(), section: SECTION_TEMPLATES.find((t) => t.id === 'twin-gable')!.make() }), 24],
-    ['L', () => { const b = full(defaultBuilding()); b.wing = defaultWing(b, 'gable'); return b; }, 29],
-    ['מסבכי גג', () => { const b = full(defaultBuilding()); b.roofTruss = { enabled: true, frames: 'all', shape: 'flat', spec: defaultTrussSpec(8, 1000, { top: b.rafterProfile }) }; return b; }, 61],
+    ['דו-שיפועי כפול', () => full({ ...defaultBuilding(), section: SECTION_TEMPLATES.find((t) => t.id === 'twin-gable')!.make() }), 36],
+    ['L', () => { const b = full(defaultBuilding()); b.wing = defaultWing(b, 'gable'); return b; }, 33],
+    ['מסבכי גג', () => { const b = full(defaultBuilding()); b.roofTruss = { enabled: true, frames: 'all', shape: 'flat', spec: defaultTrussSpec(8, 1000, { top: b.rafterProfile }) }; return b; }, 125],
   ];
   for (const [id, mk, cap] of CASES) it(`LAY-02 ${id} (תקרה ${cap})`, () => {
     const xs = audit(mk());

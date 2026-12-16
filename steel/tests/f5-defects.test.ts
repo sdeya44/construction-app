@@ -82,3 +82,84 @@ describe('F5-08 ייצוא NC1 נחסם כשגאומטריה נדרשת אינה
     expect(msgs[0]).toMatch(/אובלי/);
   });
 });
+
+// ───────── F5-04..07: חתימות סימון (חלקים ומכלולים) ─────────
+import { localFrame } from '../src/geometry/frame';
+import { memberSolid } from '../src/geometry/solid';
+import { dot, sub as vsub } from '../src/core/vec';
+import type { DerivedModel } from '../src/model/types';
+
+const geoNoSplice = () => { const p = newProject('f5', defaultBuilding()); p.settings.autoSplice = false; return p; };
+const withParts = (d: DerivedModel, f: (x: DerivedModel['parts'][number]) => DerivedModel['parts'][number]): DerivedModel => ({ ...d, parts: d.parts.map(f) });
+
+describe('F5-05 עיגול חתימה: הבדל של 0.2 מ"מ אינו נבלע בסימון זהה', () => {
+  it('שני עמודים זהים, אחד ארוך ב-0.2 מ"מ ⇒ סימונים שונים', () => {
+    const p = geoNoSplice(), d = generate(p);
+    const base = computeFabrication(p, d);
+    expect(base.byPart.get('F2.COL.L.P1')!.mark).toBe(base.byPart.get('F3.COL.L.P1')!.mark);
+    const f = computeFabrication(p, withParts(d, (x) => (x.id === 'F3.COL.L.P1' ? { ...x, length: x.length + 0.2 } : x)));
+    expect(f.byPart.get('F2.COL.L.P1')!.mark).not.toBe(f.byPart.get('F3.COL.L.P1')!.mark);
+  });
+});
+
+describe('F5-07 חור באגף עליון ≠ חור באגף תחתון', () => {
+  it('פטה C עם חורי אגף מוזזים לאגף הנגדי ⇒ חתימת החלק שונה', () => {
+    const p = geoNoSplice(), d = generate(p);
+    const id = 'PL.L.04', m = d.byId.get(id)!, fr = localFrame(m);
+    const part0 = computeFabrication(p, d).parts.find((x) => x.memberId === id)!;
+    expect(part0.holes.some((h) => h.face === 'flange')).toBe(true);
+    const vs = [...memberSolid(m).startRing, ...memberSolid(m).endRing].map((q) => dot(vsub(q, m.start), fr.v)), vmid = (Math.min(...vs) + Math.max(...vs)) / 2;
+    // שיקוף סביב אמצע החתך (ציר הפטה על שפת האגף התחתון: v∈[0,200]) — החור עובר מהאגף התחתון לעליון
+    const mirror = (pt: { x: number; y: number; z: number }) => { const k = 2 * (dot(vsub(pt, m.start), fr.v) - vmid); return { x: pt.x - fr.v.x * k, y: pt.y - fr.v.y * k, z: pt.z - fr.v.z * k }; };
+    const d2: DerivedModel = { ...d, connections: d.connections.map((c) => ({ ...c, bolts: c.bolts.map((b) => (b.holesIn.includes(id) && Math.abs(dot(b.axis, fr.v)) > Math.abs(dot(b.axis, fr.u)) ? { ...b, p: mirror(b.p) } : b)), ...(c.holes ? { holes: c.holes.map((h) => (h.memberId === id && Math.abs(dot(h.axis, fr.v)) > Math.abs(dot(h.axis, fr.u)) ? { ...h, p: mirror(h.p) } : h)) } : {}) })) };
+    const part1 = computeFabrication(p, d2).parts.find((x) => x.memberId === id)!;
+    expect(part1.holes.length).toBe(part0.holes.length);
+    expect(part1.signature).not.toBe(part0.signature);
+  });
+});
+
+describe('F5-06 חתימת מכלול: מיקום יחסי, כיוון וריתוכים', () => {
+  it('עמוד שמאלי וימני (פלטה מוטה בכיוון הפוך) ⇒ סימוני מכלול שונים', () => {
+    const f = computeFabrication(geoNoSplice(), generate(geoNoSplice()));
+    const asm = (pid: string) => f.assemblies.find((a) => a.parts.includes(pid))!;
+    expect(asm('F2.COL.L.P1').mark).not.toBe(asm('F2.COL.R.P1').mark);
+  });
+  it('שינוי אורך ריתוך מסגריה בלבד ⇒ חתימת המכלול משתנה', () => {
+    const p = geoNoSplice(), d = generate(p);
+    const sigs = (dd: DerivedModel) => computeFabrication(p, dd).assemblies.map((a) => a.signature).sort().join('\n');
+    const ci = d.connections.findIndex((c) => c.welds.some((w) => w.location === 'shop'));
+    const d2: DerivedModel = { ...d, connections: d.connections.map((c, i) => (i === ci ? { ...c, welds: c.welds.map((w, j) => (j === 0 && w.location === 'shop' ? { ...w, length: w.length + 50 } : w)) } : c)) };
+    expect(sigs(d2)).not.toBe(sigs(d));
+  });
+});
+
+describe('F5-05/06/07 מיגרציית רישום: סימון קיים נשמר כשהחתימה לא התפצלה', () => {
+  it('רישום בפורמט ישן ⇒ אותם סימונים (זמניים עד מספור חוזר) לכל קבוצה שלא התפצלה', () => {
+    const p = geoNoSplice(), d = generate(p);
+    const f0 = computeFabrication(p, d);
+    const legacy = [...new Set(f0.parts.map((x) => x.legacySignature!))];
+    const reg = structuredClone(p.marks);
+    legacy.forEach((s, i) => { reg.parts[s] = `Z${i + 1}`; });
+    const f1 = computeFabrication({ ...p, marks: reg }, d);
+    const newOf = new Map<string, Set<string>>();
+    for (const x of f0.parts) { if (!newOf.has(x.legacySignature!)) newOf.set(x.legacySignature!, new Set()); newOf.get(x.legacySignature!)!.add(x.signature); }
+    let kept = 0;
+    for (const x of f1.parts) if (newOf.get(x.legacySignature!)!.size === 1) { expect(x.mark).toBe(`Z${legacy.indexOf(x.legacySignature!) + 1}`); kept++; }
+    expect(kept).toBeGreaterThan(0);
+  });
+});
+
+describe('F5-04 איחוד סימונים בסבולת: הסטייה מתועדת ומוגבלת', () => {
+  it('markTol=2, עמוד ארוך ב-1.0 ⇒ מאוחד עם maxDelta=1; markTol=0.5 ⇒ לא מאוחד', () => {
+    const p = geoNoSplice(), d = generate(p);
+    const d2 = withParts(d, (x) => (x.id === 'F3.COL.L.P1' ? { ...x, length: x.length + 1 } : x));
+    p.settings.markTol = 2;
+    const f = computeFabrication(p, d2);
+    expect(f.unified!.length).toBeGreaterThan(0);
+    expect(f.unified!.every((u) => u.maxDelta !== undefined && u.maxDelta <= 2)).toBe(true);
+    expect(Math.max(...f.unified!.map((u) => u.maxDelta!))).toBeCloseTo(1, 1);
+    expect(f.byPart.get('F3.COL.L.P1')!.mark).toBe(f.byPart.get('F2.COL.L.P1')!.mark);
+    p.settings.markTol = 0.5;
+    expect(computeFabrication(p, d2).unified ?? []).toEqual([]);
+  });
+});

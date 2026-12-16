@@ -25,12 +25,14 @@ export interface MarkedPart extends FabPart {
   cutEnd: number;
   assembly: string;   // מזהה מכלול
   signature: string;
+  /** חתימה בפורמט שלפני 1.119.0 (0.5 מ"מ, בלי צד אגף) — למיגרציית רישום קיים בלבד */
+  legacySignature?: string;
 }
 
-export interface Assembly { id: string; mark: string; provisional: boolean; main: string; parts: string[]; weight: number; signature: string; kind: MemberKind }
+export interface Assembly { id: string; mark: string; provisional: boolean; main: string; parts: string[]; weight: number; signature: string; kind: MemberKind; /** חתימה ישנה (סימוני חלקים בלבד) — למיגרציית רישום */ legacySignature?: string }
 
 /** קבוצה שאוחדה בסבולת מספור: חתימת הנציג, אורכו, ואורכי החלקים שצורפו אליו */
-export interface UnifiedMark { signature: string; length: number; from: number[]; profile: string; mark?: string }
+export interface UnifiedMark { signature: string; length: number; from: number[]; profile: string; mark?: string; /** F5-04: הסטייה המרבית (מ"מ) בין חלק שאוחד לנציג — באורך או במיקום חור; ≤ markTol */ maxDelta?: number }
 export interface Fabrication { parts: MarkedPart[]; assemblies: Assembly[]; byPart: Map<string, MarkedPart>; changed: { id: string; from: string; to: string }[]; unified?: UnifiedMark[] }
 
 const PREFIX: Record<MemberKind, string> = {
@@ -40,7 +42,26 @@ const APREFIX: Record<MemberKind, string> = {
   column: 'C', rafter: 'R', beam: 'B', brace: 'BR', purlin: 'P', girt: 'G', cleat: 'CL', plate: 'BP', bolt: 'X', anchor: 'A',
 };
 
+/** רזולוציית חתימה ישנה (0.5 מ"מ) — רק למיגרציית רישום */
 const r1 = (n: number) => (Math.round(n * 2) / 2).toFixed(1);
+/** F5-05: רזולוציית חתימה 0.1 מ"מ (תואם סבולת האורך של הפלטפורמה) */
+const r2 = (n: number) => { const v = Math.round(n * 10) / 10; return (Object.is(v, -0) ? 0 : v).toFixed(1); };
+
+/** אמצע טווח v של מוצק האלמנט (יחסית לציר) — מפריד אגף עליון מתחתון בחור באגף */
+const centerCache = new WeakMap<Member, Vec3>();
+function solidCenter(m: Member): Vec3 {
+  const hit = centerCache.get(m); if (hit) return hit;
+  const pts = [...memberSolid(m).startRing, ...memberSolid(m).endRing];
+  const c = scale(pts.reduce((a, q) => add(a, q), { x: 0, y: 0, z: 0 }), 1 / Math.max(1, pts.length));
+  centerCache.set(m, c); return c;
+}
+const vMidCache = new WeakMap<Member, number>();
+function vMid(m: Member): number {
+  const hit = vMidCache.get(m); if (hit !== undefined) return hit;
+  const f = localFrame(m), s = memberSolid(m);
+  const vs = [...s.startRing, ...s.endRing].map((q) => dot(sub(q, m.start), f.v));
+  const r = (Math.min(...vs) + Math.max(...vs)) / 2; vMidCache.set(m, r); return r;
+}
 
 function cutAngle(m: Member, end: 'start' | 'end'): number {
   const f = localFrame(m);
@@ -67,6 +88,37 @@ function boltsThrough(d: DerivedModel, id: string) {
 }
 
 const HOLLOW = new Set(['RHS', 'SHS', 'CHS']);
+/** חתכים שבהם אגף עליון ותחתון נבדלים (F5-07) */
+const FLANGED = new Set(['IPE', 'HEA', 'HEB', 'HEM', 'INP', 'UPN', 'UPE', 'C', 'Z']);
+
+/**
+ * F5-06: חתימת מכלול = סימוני החלקים + מיקום כל חלק יחסית לחלק הראשי (במערכת הצירים שלו, מ"מ שלמים),
+ * כיוונו (ex ו-u, 0.01) ורשימת ריתוכי המסגריה בין חלקי המכלול (סימוני הצדדים, גודל, אורך).
+ */
+function assemblySignature(d: DerivedModel, main: MarkedPart, ps: MarkedPart[], welds: { a: string; b: string; sig: string }[], find: (id: string) => string, all: MarkedPart[]): string {
+  const mm = d.byId.get(main.memberId);
+  const rk = (n: number) => String(Math.round(n * 100) / 100 || 0);
+  const ri = (n: number) => String(Math.round(n) || 0);
+  const fm = mm ? localFrame(mm) : null;
+  // נקודת ייחוס = מרכז מוצק האלמנט (לא נקודת ההתחלה: עוגן top/center מזיז את ההתחלה בחצי עובי ללא שינוי פיזי)
+  const at = (m: Member, x: MarkedPart) => add(solidCenter(m), scale(localFrame(m).ex, x.t0));
+  // ארבעת הסיבובים של 180° סביב צירי החלק הראשי (זהות, ex, u, v): מכלול שמתקבל מסיבוב פיזי של אחר הוא אותו מכלול. שיקוף — הבדל אמיתי (ימני/שמאלי).
+  const ROT: [number, number, number][] = [[1, 1, 1], [1, -1, -1], [-1, 1, -1], [-1, -1, 1]];
+  const variants = ROT.map(([se, su, sv]) => ps.filter((x) => x !== main).map((x) => {
+    const mx = d.byId.get(x.memberId);
+    if (!mm || !fm || !mx) return x.mark;
+    const rel = sub(at(mx, x), at(mm, main)), fx = localFrame(mx);
+    const pe = dot(rel, fm.ex);
+    const pos = [se === -1 ? main.length - pe : pe, su * dot(rel, fm.u), sv * dot(rel, fm.v)].map(ri).join(',');
+    // כיוון = ציר ולא וקטור מכוון (פלטה סימטרית מקבלת סימן שרירותי בין מסלולי יצירה); ימני/שמאלי נשאר במיקום
+    const ori = [dot(fx.ex, fm.ex), dot(fx.ex, fm.u), dot(fx.ex, fm.v), dot(fx.u, fm.ex), dot(fx.u, fm.u), dot(fx.u, fm.v)].map((n) => rk(Math.abs(n))).join(',');
+    return `${x.mark}@${pos}~${ori}`;
+  }).sort().join('+'));
+  const items = [variants.sort()[0]!].filter((x) => x !== '');
+  const root = find(main.id), markOf = new Map(all.map((x) => [x.id, x.mark]));
+  const ws = welds.filter((w) => find(w.a) === root && find(w.b) === root).map((w) => `${[markOf.get(w.a), markOf.get(w.b)].sort().join('-')}:${w.sig}`).sort();
+  return [main.mark, ...items, ...(ws.length ? [`W[${ws.join(';')}]`] : [])].join('+');
+}
 /** קוטר חור אוורור/ניקוז לגלוון לפי המידה הגדולה של החתך (הנחיה מקובלת, ISO 14713-2 — לאישור המגלוון) */
 export function ventDia(D: number): number { return D <= 40 ? 10 : D <= 80 ? 12 : D <= 120 ? 16 : D <= 200 ? 20 : 25; }
 
@@ -172,6 +224,7 @@ export function computeFabrication(project: Project, d: DerivedModel): Fabricati
   const counters = { ...reg.counters };
   const parts: MarkedPart[] = [];
   const shapes = new Map<string, { key: string; length: number; ts: number[] }>();
+  const legacySig = new Map<string, string>();
   for (const p of d.parts) {
     const m = d.byId.get(p.memberId);
     if (!m) continue;
@@ -180,23 +233,34 @@ export function computeFabrication(project: Project, d: DerivedModel): Fabricati
     const holes = memberHoles(m, d).filter((h) => h.t >= p.t0 - 0.01 && h.t <= p.t1 + 0.01).map((h) => ({ ...h, t: h.t - p.t0 }));
     const slots = memberSlots(m, d).filter((x) => x.t0 >= p.t0 - 0.5 && x.t0 <= p.t1 + 0.5).map((x) => ({ ...x, t0: x.t0 - p.t0, t1: x.t1 - p.t0 }));
     const cutStart = first ? cutAngle(m, 'start') : 0, cutEnd = last ? cutAngle(m, 'end') : 0;
-    // חתימה: חורים באגף/ווב — מיקום לאורך ורוחב בלבד (c2 = צד ראש הבורג, לא משנה ייצור); חלק הפוך קצה-לקצה זהה
-    const hs = (rev: boolean) => holes.map((h) => h.face === 'section' ? `${h.face}${r1(h.t)}/${r1(h.c)}/${r1(h.c2 ?? 0)}/${h.d}` : `${h.face}${r1(rev ? p.length - h.t : h.t)}/${r1(h.c)}/${h.d}${h.slot ? `x${h.slot}` : ''}`).sort().join(';');
-    // חריצים: נכנסים לחתימה רק כשיש (חלקים בלי חריץ — חתימה ללא שינוי); חלק הפוך קצה-לקצה זהה
-    const ss = (rev: boolean) => slots.map((x) => `${x.view}${r1(rev ? p.length - x.t0 : x.t0)}>${r1(rev ? p.length - x.t1 : x.t1)}/${r1(x.c)}/${r1(x.w)}`).sort().join(';');
-    const cont = m.contour ? `C${m.contour.map((q) => `${r1(q.s)},${r1(q.u)}`).join(';')}` : '';
-    const fwd = [m.kind, p.profile, p.material, r1(p.length), cutStart, cutEnd, hs(false), cont, ...(slots.length ? [`S${ss(false)}`] : [])].join('|');
-    const rev = holes.some((h) => h.face === 'section') || cont ? fwd : [m.kind, p.profile, p.material, r1(p.length), cutEnd, cutStart, hs(true), cont, ...(slots.length ? [`S${ss(true)}`] : [])].join('|');
-    const sig = rev < fwd ? rev : fwd;
+    // חתימה: חורים באגף/ווב — מיקום לאורך ורוחב; חלק הפוך קצה-לקצה זהה.
+    // F5-05: רזולוציה 0.1 מ"מ (היה 0.5). F5-07: חור באגף נושא את הצד (עליון/תחתון) — חלק עם חור באגף העליון אינו זהה לחלק עם חור באגף התחתון.
+    // `legacy` = הפורמט הקודם (0.5 מ"מ, בלי צד) — רק למיגרציית הרישום (ראו `legacySig`).
+    const vmid = vMid(m);
+    const build = (R: (n: number) => string, side: boolean) => {
+      // צד האגף (כמו ב-DSTV: c2 מעל/מתחת לאמצע החתך) נקבע רק לחתכים עם אגפים — בפלטה/חלול מרכז הבורג באמצע ⇒ אין צד
+      const sideOf = (h: { face: string; c2?: number }) => (side && FLANGED.has(pr.family) && h.face === 'flange' ? ((h.c2 ?? 0) > vmid ? 'o' : 'u') : '');
+      const hs = (rev: boolean) => holes.map((h) => h.face === 'section' ? `${h.face}${R(h.t)}/${R(h.c)}/${R(h.c2 ?? 0)}/${h.d}` : `${h.face}${sideOf(h)}${R(rev ? p.length - h.t : h.t)}/${R(h.c)}/${h.d}${h.slot ? `x${h.slot}` : ''}`).sort().join(';');
+      // חריצים: נכנסים לחתימה רק כשיש; חלק הפוך קצה-לקצה זהה
+      const ss = (rev: boolean) => slots.map((x) => `${x.view}${R(rev ? p.length - x.t0 : x.t0)}>${R(rev ? p.length - x.t1 : x.t1)}/${R(x.c)}/${R(x.w)}`).sort().join(';');
+      const cont = m.contour ? `C${m.contour.map((q) => `${R(q.s)},${R(q.u)}`).join(';')}` : '';
+      const fwd = [m.kind, p.profile, p.material, R(p.length), cutStart, cutEnd, hs(false), cont, ...(slots.length ? [`S${ss(false)}`] : [])].join('|');
+      const rev = holes.some((h) => h.face === 'section') || cont ? fwd : [m.kind, p.profile, p.material, R(p.length), cutEnd, cutStart, hs(true), cont, ...(slots.length ? [`S${ss(true)}`] : [])].join('|');
+      const sig = rev < fwd ? rev : fwd;
+      const isRev = sig !== fwd;
+      const hShape = holes.map((h) => `${h.face}${sideOf(h)}/${R(h.c)}/${h.d}${h.slot ? `x${h.slot}` : ''}${h.face === 'section' ? `/${R(h.t)}` : ''}`);
+      return { sig, isRev, hShape, ss, cont };
+    };
+    const cur = build(r2, true), old = build(r1, false);
+    legacySig.set(p.id, old.sig);
+    const { sig, isRev, hShape, ss, cont } = cur;
     // לסבולת מספור: צורה ללא אורך ומיקומי חורים לאורך, ומיקומי החורים בכיוון הקנוני
-    const isRev = sig !== fwd;
-    const hShape = holes.map((h) => `${h.face}/${r1(h.c)}/${h.d}${h.slot ? `x${h.slot}` : ''}${h.face === 'section' ? `/${r1(h.t)}` : ''}`);
     const tCanon = holes.filter((h) => h.face !== 'section').map((h) => (isRev ? p.length - h.t : h.t)).sort((a, b) => a - b);
     shapes.set(p.id, { key: [m.kind, p.profile, p.material, isRev ? cutEnd : cutStart, isRev ? cutStart : cutEnd, [...hShape].sort().join(';'), cont, ...(slots.length ? [`S${ss(isRev)}`] : [])].join('|'), length: p.length, ts: tCanon });
     parts.push({
       ...p, mark: '', provisional: false, kind: m.kind, desc: plateDesc(m, m.partDesc ?? `${m.profile}`),
       weight: m.contour ? (contourArea(m.contour) * pr.dims.t * getMaterial(p.material).density) / 1e9 : (massPerMeter(pr, getMaterial(p.material).density) * p.length) / 1000,
-      holes, slots, cutStart, cutEnd, assembly: '', signature: sig,
+      holes, slots, cutStart, cutEnd, assembly: '', signature: sig, legacySignature: old.sig,
     });
   }
   // סבולת מספור (settings.markTol): חלקים באותה צורה שאורכם ומיקומי חוריהם שונים עד הסבולת — חתימה אחת
@@ -217,6 +281,7 @@ export function computeFabrication(project: Project, d: DerivedModel): Fabricati
         done.add(sg);
         const R = shapes.get(xs[0].id)!;
         const merged: number[] = [];
+        let dev = 0;
         for (const [sg2, ys] of reps) {
           if (done.has(sg2)) continue;
           const Q = shapes.get(ys[0].id)!;
@@ -225,13 +290,24 @@ export function computeFabrication(project: Project, d: DerivedModel): Fabricati
           // מיוצר כמו הנציג: אורך, חורים, חיתוכים ומשקל זהים בכל הפלטים (שרטוט, כתב כמויות, DSTV, חיתוך)
           for (const y of ys) { y.signature = sg; y.length = xs[0].length; y.holes = xs[0].holes; y.slots = xs[0].slots; y.cutStart = xs[0].cutStart; y.cutEnd = xs[0].cutEnd; y.weight = xs[0].weight; }
           merged.push(Math.round(Q.length));
+          dev = Math.max(dev, Math.abs(Q.length - R.length), ...Q.ts.map((t, i) => Math.abs(t - R.ts[i]!)));
         }
-        if (merged.length) unified.push({ signature: sg, length: Math.round(R.length), from: merged, profile: xs[0].profile });
+        if (merged.length) unified.push({ signature: sg, length: Math.round(R.length), from: merged, profile: xs[0].profile, maxDelta: Math.round(dev * 100) / 100 });
       }
     }
   }
   // סימונים: קיימים מהרישום, חדשים לפי סדר דטרמיניסטי
-  const newSigs = [...new Set(parts.filter((x) => !reg.parts[x.signature]).map((x) => x.signature))].sort();
+  // מיגרציית רישום (F5-05/07): חתימה חדשה שאינה ברישום יורשת את הסימון של החתימה הישנה — רק אם כל החלקים שחלקו את החתימה הישנה נשארו באותה חתימה חדשה (אין פיצול)
+  const newOfLegacy = new Map<string, Set<string>>();
+  for (const x of parts) { const lg = legacySig.get(x.id)!; if (!newOfLegacy.has(lg)) newOfLegacy.set(lg, new Set()); newOfLegacy.get(lg)!.add(x.signature); }
+  const registeredMark = new Map<string, string>();
+  for (const x of parts) {
+    if (registeredMark.has(x.signature)) continue;
+    const lg = legacySig.get(x.id)!;
+    const mk = reg.parts[x.signature] ?? (newOfLegacy.get(lg)!.size === 1 ? reg.parts[lg] : undefined);
+    if (mk) registeredMark.set(x.signature, mk);
+  }
+  const newSigs = [...new Set(parts.filter((x) => !registeredMark.has(x.signature)).map((x) => x.signature))].sort();
   const assigned: Record<string, string> = {};
   for (const sg of newSigs) {
     const kind = sg.split('|')[0] as MemberKind;
@@ -240,8 +316,8 @@ export function computeFabrication(project: Project, d: DerivedModel): Fabricati
     assigned[sg] = `${pre}${counters[pre]}`;
   }
   for (const x of parts) {
-    x.mark = reg.parts[x.signature] ?? assigned[x.signature];
-    x.provisional = !reg.parts[x.signature];
+    x.mark = registeredMark.get(x.signature) ?? assigned[x.signature];
+    x.provisional = !registeredMark.has(x.signature) || !reg.parts[x.signature];
   }
   const byPart = new Map(parts.map((x) => [x.id, x]));
 
@@ -262,22 +338,34 @@ export function computeFabrication(project: Project, d: DerivedModel): Fabricati
     const dist = (x: MarkedPart) => (t < x.t0 ? x.t0 - t : t > x.t1 ? t - x.t1 : 0);
     return [...ps].sort((a, b) => dist(a) - dist(b))[0].id;
   };
+  const shopWelds: { a: string; b: string; sig: string }[] = [];
   for (const c of d.connections) for (const w of c.welds) {
     if (w.location !== 'shop') continue;
     const a = partAt(w.between[0], w.from), b = partAt(w.between[1], w.from);
-    if (a && b) union(a, b);
+    if (a && b) { union(a, b); shopWelds.push({ a, b, sig: `${w.a}/${Math.round(w.length)}` }); }
   }
   const groups = new Map<string, MarkedPart[]>();
   for (const x of parts) { const r = find(x.id); groups.set(r, [...(groups.get(r) ?? []), x]); }
   const assemblies: Assembly[] = [];
   const aNew: { a: Assembly; sig: string }[] = [];
+  const legacyOfAsm = new Map<string, string>();
   for (const [, ps] of groups) {
     const main = [...ps].sort((a, b) => b.weight - a.weight || a.id.localeCompare(b.id))[0];
-    const sig = [main.mark, ...ps.filter((x) => x !== main).map((x) => x.mark).sort()].join('+');
-    const a: Assembly = { id: `AS.${main.id}`, mark: reg.assemblies[sig] ?? '', provisional: !reg.assemblies[sig], main: main.id, parts: ps.map((x) => x.id), weight: ps.reduce((s, x) => s + x.weight, 0), signature: sig, kind: main.kind };
+    // חתימה ישנה (סימוני חלקים בלבד) — למיגרציית רישום; חתימה חדשה (F5-06) כוללת מיקום יחסי, כיוון וריתוכים
+    const legacy = [main.mark, ...ps.filter((x) => x !== main).map((x) => x.mark).sort()].join('+');
+    const sig = assemblySignature(d, main, ps, shopWelds, find, parts);
+    legacyOfAsm.set(sig, legacy);
+    const a: Assembly = { legacySignature: legacy, id: `AS.${main.id}`, mark: '', provisional: true, main: main.id, parts: ps.map((x) => x.id), weight: ps.reduce((s, x) => s + x.weight, 0), signature: sig, kind: main.kind };
     for (const x of ps) x.assembly = a.id;
     assemblies.push(a);
-    if (!a.mark) aNew.push({ a, sig });
+  }
+  // רישום: חתימה חדשה, ואם אין — הישנה, רק כשלא התפצלה (כל המכלולים שחלקו חתימה ישנה נשארו חתימה חדשה אחת)
+  const newOfLegacyAsm = new Map<string, Set<string>>();
+  for (const [ns, lg] of legacyOfAsm) { if (!newOfLegacyAsm.has(lg)) newOfLegacyAsm.set(lg, new Set()); newOfLegacyAsm.get(lg)!.add(ns); }
+  for (const a of assemblies) {
+    const lg = legacyOfAsm.get(a.signature)!;
+    const mk = reg.assemblies[a.signature] ?? (newOfLegacyAsm.get(lg)!.size === 1 ? reg.assemblies[lg] : undefined);
+    if (mk) { a.mark = mk; a.provisional = !reg.assemblies[a.signature]; } else aNew.push({ a, sig: a.signature });
   }
   const aSigs = [...new Set(aNew.map((x) => x.sig))].sort();
   const aAssigned: Record<string, string> = {};

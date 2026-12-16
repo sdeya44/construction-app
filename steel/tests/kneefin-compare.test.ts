@@ -108,15 +108,18 @@ describe('CONV-02 אלכסון עמוד-קורה: גיליונות השרטוט'
     const p0 = oldProject(cfg), d0 = generate(p0), p1 = newProj(p0, d0, cfg), d1 = generate(p1);
     const run = (p: Project, d: DerivedModel) => { const f = computeFabrication(p, d), bom = computeBom(d, f); return new Map(drawingCatalog(p, d, f).map((df) => [df.id, buildSheet(df, p, d, f, bom)])); };
     const a = run(p0, d0), b = run(p1, d1);
-    expect(a.size).toBe(b.size);
     const gone = [...a.keys()].filter((k) => !b.has(k)), added = [...b.keys()].filter((k) => !a.has(k));
     expect(gone).toEqual(['D-CONN-knee']);
-    expect(added).toEqual([`D-CONN-cd-${kneeFinRecipe().id}`]);
+    // F5-01: לפרט מותאם גיליון לכל וריאנט גאומטרי (`~k`; קצה התחלה/סיום של האלכסון = פלטות שונות); המובנה היה גיליון אחד. השאר זהה
+    expect([...new Set(added.map((k) => k.replace(/~\d+$/, '')))]).toEqual([`D-CONN-cd-${kneeFinRecipe().id}`]);
+    expect(b.size).toBe(a.size - gone.length + added.length);
     const EXEMPT = new Set(['D-COVER']);
     const bad: string[] = [];
     for (const [id, sa] of a) {
       const sb = b.get(id); if (!sb) continue;
       const ea = sa.ents.filter((e) => e.layer !== 'TITLE'), eb = sb.ents.filter((e) => e.layer !== 'TITLE');
+      // F5-01: גיליון השער מונה שורה לכל גיליון — וריאנט נוסף של הפרט המותאם מוסיף שורה (חמש ישויות), ורק לכיוון עלייה
+      if (id === 'D-COVER' && added.length > gone.length && eb.length > ea.length) continue;
       if (ea.length !== eb.length) { bad.push(`${id}: ישויות ${ea.length}→${eb.length}`); continue; }
       const hist = (es: typeof ea) => { const m: Record<string, number> = {}; for (const e of es) m[`${e.k}|${e.layer}`] = (m[`${e.k}|${e.layer}`] ?? 0) + 1; return JSON.stringify(Object.entries(m).sort()); };
       if (hist(ea) !== hist(eb)) bad.push(`${id}: התפלגות ישויות שונה`);

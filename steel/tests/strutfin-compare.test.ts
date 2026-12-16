@@ -122,7 +122,8 @@ describe('STRUT-02 תמוכות: גיליונות השרטוט', () => {
     const gone = [...a.keys()].filter((k) => !b.has(k)), added = [...b.keys()].filter((k) => !a.has(k));
     // חריג מאושר (כמו (ב) באלכסון): נוסף גיליון פרט מותאם אחד; מספור העמודים (n/N) זז בהתאם
     expect(gone).toEqual([]);
-    expect(added).toEqual([`D-CONN-cd-${cfg.detail === 'endplate' ? strutEndRecipe().id : cfg.detail === 'weld' ? strutWeldRecipe().id : strutFinRecipe().id}`]);
+    // F5-01: וריאנטים גאומטריים של פרט מותאם (`~k`) — משווים את מזהה הפרט בלבד
+    expect([...new Set(added.map((k) => k.replace(/~\d+$/, '')))]).toEqual([`D-CONN-cd-${cfg.detail === 'endplate' ? strutEndRecipe().id : cfg.detail === 'weld' ? strutWeldRecipe().id : strutFinRecipe().id}`]);
     const bad: string[] = [];
     // (א)+(ד) מורחב לגיליונות מכלול: סטיית מיקום ≤ 0.1 מ"מ בראשי ברגים משנה אילו קצוות משושה נראים (OUTLINE/THIN), ובחירת החלק שמקבל בועה
     // בחפיפה (לשונית בתוך ה-RHS) תלויה בסדר — לכן MARK/OUTLINE/THIN בטולרנס; כל השאר (חתכים, צירים, מידות, טקסטים) — מדויק.
