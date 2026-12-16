@@ -123,5 +123,14 @@ describe('COPE S3 מקצה לקצה: מודל נגזר, סימון, שרטוט �
     const sh = newSheet('A3', {} as never, 10);
     const txt = JSON.stringify(partSheet(sh, f1, d1, part1.mark)) + JSON.stringify(sh.ents);
     expect(txt).toMatch(/cope/);
+    // מבט החזית: מידות הקיטום (אורך 100, עומק 40) כטקסט מידה, ומדרגה בקו מתאר — יותר קווי מתאר מבחלק בלי קיטום
+    const dimTxt = sh.ents.filter((e) => e.k === 'text' && e.layer === 'DIM').map((e) => (e as { s: string }).s);
+    expect(dimTxt).toContain('100');
+    expect(dimTxt).toContain('40');
+    const sh0 = newSheet('A3', {} as never, 10);
+    partSheet(sh0, f0, d0, part0.mark);
+    const outl = (x: typeof sh) => x.ents.filter((e) => e.k === 'line' && e.layer === 'OUTLINE').length;
+    expect(outl(sh)).toBeGreaterThan(outl(sh0));
+    expect(sh0.ents.filter((e) => e.k === 'text' && (e as { s: string }).s === '40' && e.layer === 'DIM').length).toBe(0);
   });
 });

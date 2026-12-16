@@ -110,7 +110,12 @@ export function partSheet(sh: Sheet, fab: Fabrication, d: DerivedModel, mark: st
     const slots: Slot[] = part.slots.map((x) => ({ view: x.view, mouth: Math.max(0, Math.min(L, x.t0)), tIn: Math.max(0, Math.min(L, x.t1)), wc: x.c, w: x.w }));
     const sY = (w: number) => fitScale(1, w, 1e9, Math.min(70, avH));
     let sc = sY(hv + hu);
-    const pois = [0, L, ...part.holes.map((h) => h.t), ...slots.flatMap((x) => [x.mouth, x.tIn]), sTop, sBot, eTop, eBot].filter((t) => t >= -1 && t <= L + 1);
+    // S3: קיטום קצה — התחנות (אורך הקיטום) נכנסות לנקודות העניין כדי שהמדרגה תופיע בקנ"מ אמיתי
+    const copeAtEnd = !!m.cope && part.t1 >= axialExtent(m).tMax - 0.01;
+    const copeS = m.cope && part.index === 1 ? m.cope.start : undefined, copeE = copeAtEnd ? m.cope!.end : undefined;
+    const t0S = Math.min(...ring0.map((q) => q.t)), t1E = Math.max(...ring1.map((q) => q.t));
+    const copeT = [...(copeS ? [copeS.top?.c, copeS.bottom?.c].filter((c): c is number => !!c).map((c) => t0S + c) : []), ...(copeE ? [copeE.top?.c, copeE.bottom?.c].filter((c): c is number => !!c).map((c) => t1E - c) : [])];
+    const pois = [0, L, ...copeT, ...part.holes.map((h) => h.t), ...slots.flatMap((x) => [x.mouth, x.tIn]), sTop, sBot, eTop, eBot].filter((t) => t >= -1 && t <= L + 1);
     const GAP = 10;
     const zonesFor = (scl: number): [number, number][] => {
       const e = Math.max(60, 14 * scl, 1.1 * Math.max(hu, hv));
@@ -196,6 +201,19 @@ export function partSheet(sh: Sheet, fab: Fabrication, d: DerivedModel, mark: st
       const lp = P((tOut + tIn) / 2, wc);
       line(lp, { x: lp.x + (atStart ? 6 : -6), y: yd + 6 }, 'DIM');
       text({ x: lp.x + (atStart ? 6.5 : -6.5), y: yd + 6.4 }, `חריץ ${Math.round(w * 10) / 10}×${Math.round(Math.abs(tIn - tOut))}`, 2.2, atStart ? 'left' : 'right', 'DIM');
+    }
+    // S3: מידות הקיטום במבט החזית — אורך (לאורך הקורה) ועומק (מפני האגף), בכל קצה מקוצץ
+    for (const [e, atS] of [[copeS, true], [copeE, false]] as const) {
+      if (!e) continue;
+      for (const [nt, top] of [[e.top, true], [e.bottom, false]] as const) {
+        if (!nt) continue;
+        const ta = atS ? t0S : t1E - nt.c, tb = atS ? t0S + nt.c : t1E;
+        const yEdge = (top ? PF(0, vmax) : PF(0, vmin)).y;
+        dimH(Math.min(X(ta), X(tb)), Math.max(X(ta), X(tb)), yEdge + (top ? 5 : -5), String(Math.round(nt.c)));
+        const xs = atS ? X(tb) + 4 : X(ta) - 4;
+        const yIn = (top ? PF(0, vmax - nt.d) : PF(0, vmin + nt.d)).y;
+        dimV(xs, Math.min(yEdge, yIn), Math.max(yEdge, yIn), String(Math.round(nt.d)));
+      }
     }
     if (m.cope) {
       const fmt = (e?: { top?: { c: number; d: number }; bottom?: { c: number; d: number }; r?: number }) => e ? [e.top ? `עליון ${Math.round(e.top.c)}×${Math.round(e.top.d)}` : '', e.bottom ? `תחתון ${Math.round(e.bottom.c)}×${Math.round(e.bottom.d)}` : '', e.r ? `R${Math.round(e.r)}` : ''].filter(Boolean).join(', ') : '';
