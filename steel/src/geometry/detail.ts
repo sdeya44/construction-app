@@ -3,6 +3,7 @@ import CONN_LIBRARY from './data/connLibrary.json';
 import { tryExpr, type Vars } from '../core/expr';
 import { getProfile, tryProfile } from '../profiles/library';
 import type { BoltInfo, Connection, CustomDetail, SiteAnchor, DetailOp, DetailParam, DetailRef, Member, Project, ValidationIssue, WeldInfo } from '../model/types';
+import { boltRuleIssues } from '../connector/appBridge';
 import { localFrame } from './frame';
 import { memberSolid } from './solid';
 import { axialExtent } from './parts';
@@ -619,6 +620,12 @@ export function buildDetail(site: Site, det: CustomDetail, opts: { connId?: stri
         issues.push({ code: 'CD_EDGE', severity: 'warning', elementId: cid, message: `פרט ${det.name}: ${pm.label} — מרחק שפה לחור ${dmin.toFixed(0)} < 1.2·d0 = ${(1.2 * d0Of(bo)).toFixed(0)} מ"מ`, ...(studioFix ? { studioFix } : {}) });
         break;
       }
+    }
+    // F2 (פלטפורמת המחברים): S1 מרווחי ברגים / חור מחוץ למתאר + S2 תקינות מתאר — `connector/appBridge.ts`
+    const pg = [...plates.values()].find((g) => g.memberId === pm.id), pb = bolts.filter((x) => x.holesIn.includes(pm.id));
+    if (pg && pb.length) {
+      const bolt2 = pb.map((bo) => { const r = sub(bo.p, pm.start); return { x: dot(r, f.ex), y: dot(r, f.u), d: bo.d, d0: bo.hole }; });
+      issues.push(...boltRuleIssues({ detName: det.name, elementId: cid, label: pm.label, outline: poly, t: pg.t, bolts: bolt2 }));
     }
   }
   const slot = det.ops.some((o) => o.k === 'slot');

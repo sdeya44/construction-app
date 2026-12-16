@@ -18,6 +18,7 @@ import { setTrussNodeCheeks } from '../commands/commands';
 import { cheekMins } from '../geometry/truss';
 import { nodeStateText, trussOwner } from '../geometry/trussNode';
 import { CleatTypePicker } from './ConnTypePicker';
+import { qaOfIssues } from '../connector/appBridge';
 
 const STATUS: Record<ApprovalStatus, string> = { 'not-verified': 'לא מאומת', 'for-review': 'לבדיקה', approved: 'מאושר' };
 export const CONN_TYPE: Record<Connection['type'], string> = { eave: 'עמוד-קורה (שתי פלטות מוברגות)', ridge: 'רכס (פלטות קצה)', base: 'פלטת בסיס', 'purlin-cleat': 'פטה-קורה (זוויתן L)', brace: 'קושרות', 'brace-end': 'פח חיבור קושרת', 'brace-cross': 'הצטלבות קושרות', 'purlin-splice': 'חיבור המשך פטה', 'rafter-side': 'קורה לצד עמוד (פלטת קצה)', knee: 'אלכסון עמוד-קורה', 'ridge-tie': 'פרופיל חיזוק אופקי ברכס', 'beam-splice': 'חיבור המשך קורה (פלטות קצה)', 'tb-support': 'קורה נושאת ↔ עמוד', 'tb-seat': 'קורת גג על קורה נושאת', truss: 'מסבך — צמתים מרותכים', 'truss-splice': 'חיבור המשך חגורת מסבך', 'truss-end': 'חגורה תחתונה ↔ עמוד', gutter: 'תומכי מזחלה', custom: 'פרט מותאם (מהספרייה)' };
@@ -226,6 +227,7 @@ export function ConnectionEditor() {
       <div className="hint">עיקרון: ריתוך במסגריה, גלוון, הרכבה בשטח בברגים בלבד.</div>
 
       <div className="panel-title">בדיקות ({issues.length})</div>
+      <QaChip issues={issues} />
       {issues.length ? issues.map((i, k) => <div key={k} className={`issue ${i.severity}`}><span className="ic">{i.severity === 'error' ? '✕' : '!'}</span>{i.message}</div>)
         : <div className="hint" data-testid="conn-no-issues">לא נמצאו התנגשויות או חריגות מרחקי קצה. זו בדיקה גיאומטרית בלבד — אין בדיקת חוזק.</div>}
       </>}
@@ -412,4 +414,11 @@ function TrussNodeCard({ connId }: { connId: string }) {
       </div>
     </details>
   );
+}
+
+/** סטטוס איכות (S11): ירוק/צהוב/אדום מסיכום הבדיקות של החיבור — בדיקה גאומטרית בלבד, לא אישור הנדסי */
+function QaChip({ issues }: { issues: ValidationIssue[] }) {
+  const q = qaOfIssues(issues);
+  const color = q.status === 'red' ? '#c0392b' : q.status === 'yellow' ? '#b9770e' : q.status === 'green' ? '#1e8449' : '#7f8c8d';
+  return <div className="hint" data-testid="conn-qa-status" data-status={q.status} style={{ borderInlineStart: `4px solid ${color}`, paddingInlineStart: 8 }}>{q.reasonHe}</div>;
 }

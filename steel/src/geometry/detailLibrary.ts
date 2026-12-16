@@ -4,6 +4,7 @@
  * בייבוא: בדיקת מבנה וסוגי פעולות; מזהה שכבר קיים בפרויקט מקבל מזהה חדש (לא דורס פרט קיים).
  */
 import type { CustomDetail } from '../model/types';
+import { detailsFromTemplates, exportTemplates } from '../connector/appBridge';
 
 export const LIB_FORMAT = 'kayan-connection-library';
 const OPS = new Set(['cut', 'shift', 'plate', 'endplate', 'holes', 'bolts', 'slot', 'vent', 'rod', 'weld']);
@@ -12,10 +13,14 @@ export function exportLibrary(details: CustomDetail[]): string {
   return JSON.stringify({ format: LIB_FORMAT, version: 1, exportedAt: new Date().toISOString(), details }, null, 1);
 }
 
+/** ייצוא בסכמה הקנונית (S9, `kayan-connector-library`): מאומת, שדות ממוינים — לשיתוף בין פרויקטים/מחשבים */
+export const exportTemplatesFile = (details: CustomDetail[]): string => exportTemplates(details);
+
 export function importLibrary(text: string, existing: CustomDetail[]): { added: CustomDetail[] } {
   let raw: unknown;
   try { raw = JSON.parse(text); } catch { throw new Error('הקובץ אינו JSON תקין'); }
-  const list = Array.isArray(raw) ? raw : raw && typeof raw === 'object' && (raw as { format?: string }).format === LIB_FORMAT ? (raw as { details?: unknown }).details : null;
+  const tpl = detailsFromTemplates(raw); // קובץ בסכמת S9 (תבנית/ספרייה קנונית) — מאומת ומיועד מחדש; אחרת הפורמט הקיים
+  const list = tpl ? tpl : Array.isArray(raw) ? raw : raw && typeof raw === 'object' && (raw as { format?: string }).format === LIB_FORMAT ? (raw as { details?: unknown }).details : null;
   if (!Array.isArray(list)) throw new Error('הקובץ אינו קובץ פרטים של KAYAN');
   const have = new Set(existing.map((x) => x.id));
   const added: CustomDetail[] = [];

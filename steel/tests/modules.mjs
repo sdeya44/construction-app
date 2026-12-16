@@ -58,7 +58,7 @@ export const MODULES = {
   connector: {
     title: 'פלטפורמת מחברים: ליבת טיפוסים, מתאמים ושלבים חיצוניים (docs/connector-platform.md)',
     src: ['src/connector/'],
-    tests: ['tests/connector-kernel.test.ts', 'tests/connector-intake.test.ts', ...STAGE_TESTS],
+    tests: ['tests/connector-kernel.test.ts', 'tests/connector-intake.test.ts', 'tests/connector-wiring.test.ts', ...STAGE_TESTS],
     e2e: [],
   },
   wing: {

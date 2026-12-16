@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { addDetails, deleteDetail, saveDetail } from '../commands/commands';
 import { detailPresets } from '../geometry/detail';
-import { exportLibrary, importLibrary } from '../geometry/detailLibrary';
+import { exportLibrary, exportTemplatesFile, importLibrary } from '../geometry/detailLibrary';
 import { downloadText, pickFile, safeFileName } from '../persist/files';
 import { store, useStore } from '../store';
 
@@ -37,6 +37,8 @@ export function DetailLibrary() {
       <div className="row" style={{ gap: 6, flexWrap: 'wrap', marginBottom: 6 }}>
         <button className="btn small" data-testid="lib-export" disabled={!lib.length} title="שמירת פרטי הספרייה (לא ההגדרות השמורות) לקובץ — להעברה לפרויקט אחר או למחשב אחר"
           onClick={() => downloadText(`${safeFileName(p.meta.name)}-פרטים.json`, exportLibrary(lib))}>ייצוא פרטים</button>
+        <button className="btn small" data-testid="lib-export-canon" disabled={!lib.length} title="ייצוא בסכמה הקנונית של תבניות מחברים (מאומת מול הסכמה לפני השמירה) — ייבוא פרטים מזהה גם אותה"
+          onClick={() => { try { downloadText(`${safeFileName(p.meta.name)}-תבניות.json`, exportTemplatesFile(lib)); } catch (e) { setMsg({ ok: false, text: (e as Error).message }); } }}>ייצוא תבניות (קנוני)</button>
         <button className="btn small" data-testid="lib-import" title="טעינת פרטים מקובץ ספרייה (פרטים קיימים לא נדרסים)" onClick={doImport}>ייבוא פרטים</button>
         <button className="btn small" data-testid="lib-add-builtin" title={builtin.map((x) => x.name).join(' · ')} onClick={addBuiltin}>＋ {builtin.length} פרטים מוכנים</button>
       </div>

@@ -16,6 +16,7 @@ test.describe('M3 – תומכים וחיבורים', () => {
     await page.getByTestId('conn-tab-bolts').click();
     await expect(page.getByTestId('conn-bolts')).toContainText('2× M12×35 8.8');
     await expect(page.getByTestId('conn-no-issues')).toBeVisible();
+    await expect(page.getByTestId('conn-qa-status')).toHaveAttribute('data-status', 'green'); // S11: אין בעיות ⇒ ירוק
     await page.getByTestId('conn-show3d').click();
     await page.waitForTimeout(500);
     await shot(page, 'CLEAT_editor_3d');
