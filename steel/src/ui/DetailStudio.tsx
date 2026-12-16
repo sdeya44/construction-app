@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { add, dot, len, scale, sub, type Vec3 } from '../core/vec';
 import { generate } from '../geometry/generate';
 import { memberSolid } from '../geometry/solid';
-import { blankDetail, buildDetail, detailPresets, findSite, presetFits, parseSiteKey, partsToReplace, similarSites, siteKey, VAR_HELP, type DetailResult, type Site } from '../geometry/detail';
+import { blankDetail, buildDetail, detailPresets, findSite, presetFits, parseSiteKey, partsToReplace, similarSites, siteKey, stiffenerPlacement, VAR_HELP, type DetailResult, type Site } from '../geometry/detail';
 import { assignDetail, saveDetail } from '../commands/commands';
 import type { CustomDetail, DetailOp, DetailParam, DetailRef, Member } from '../model/types';
 import { store, useStore } from '../store';
@@ -197,6 +197,13 @@ function Studio({ siteKey: key }: { siteKey: string }) {
     const err = (m: string) => { setMsg(m); return false; };
     const ref = refFromHit(hit, res, site, tool);
     if (!ref) return err('אי אפשר להניח כאן');
+    if (tool === 'plate:stiff') {
+      // S4: צלע חיזוק יושבת על ווב האלמנט (לא על הפנים שנלחצו)
+      const pl = stiffenerPlacement(site, true);
+      if (!pl) return err('צלע חיזוק דורשת אלמנט בפרופיל I (עם ווב ואגפים) באתר הזה');
+      addOp({ k: 'plate', id: nextId('plate'), ref: pl.ref, mode: 'stand', spin: pl.spin, off: pl.off, shape: 'stiff', w: '1', h: '1', t: '10', ch: '0', corners: [false, false, false, false], stiff: { inset: '2', gap: '0', clipWeb: '12', clipTip: '0' } });
+      return true;
+    }
     if (tool.startsWith('plate:')) {
       const shape = tool.split(':')[1] as 'rect' | 'tri' | 'cham' | 'round' | 'stiff' | 'rib';
       const onEnd = ref.on === 'main' && ref.face === 'end';

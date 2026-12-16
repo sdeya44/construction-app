@@ -99,3 +99,41 @@ describe('STIFF S4 — מפלסי אגפים וצלע בסיס', () => {
     expect(Math.abs(w0 - w1 - (dv * 7850) / 1e9) / (w0 - w1)).toBeLessThan(0.01);
   });
 });
+
+import { stiffenerPlacement } from '../src/geometry/detail';
+import { localFrame } from '../src/geometry/frame';
+import { dot, sub } from '../src/core/vec';
+
+describe('STIFF S4 — הנחה נכונה על הווב (בדיקה גאומטרית של הפלטה שנבנתה)', () => {
+  const check = (s: NonNullable<ReturnType<typeof site>>, host: boolean) => {
+    const pl = stiffenerPlacement(s, true)!;
+    expect(pl).toBeTruthy();
+    expect(pl.ref.on).toBe(host ? 'host' : 'main');
+    const det = withStiff({ ref: pl.ref, spin: pl.spin, off: pl.off });
+    const r = buildDetail(s, det);
+    expect(r.errors.S1).toBeUndefined();
+    const g = r.plates.get('S1')!;
+    const tgt = host ? s.host! : s.main, f = localFrame(tgt), pr = getProfile(tgt.profile);
+    const rel = sub(g.center, tgt.start);
+    // עובי לאורך ציר האלמנט; רוחב הצלע (X) ניצב לווב; עומק (Y) לאורך גובה החתך
+    expect(Math.abs(dot(g.Z, f.ex))).toBeGreaterThan(0.99);
+    expect(Math.abs(dot(g.X, f.u))).toBeGreaterThan(0.99);
+    expect(Math.abs(dot(g.Y, f.v))).toBeGreaterThan(0.99);
+    // מרכז הצלע בין פני הווב לקצה האגף (בכיוון u), ובתוך גובה החתך (v)
+    const u = Math.abs(dot(rel, f.u)), v = Math.abs(dot(rel, f.v));
+    expect(u).toBeGreaterThan(pr.dims.tw! / 2);
+    expect(u).toBeLessThan(pr.dims.b! / 2);
+    expect(v).toBeLessThan(pr.dims.h! / 2);
+    // הצלע לא חורגת מהאגף: הקצה החיצוני בתוך b/2
+    expect(u + g.w / 2).toBeLessThanOrEqual(pr.dims.b! / 2 + 0.5);
+  };
+  it('STIFF-09 על ווב האלמנט הראשי (קורת I): X ניצב לווב, Z לאורך הציר, בתוך החתך', () => {
+    const s = findSite(d.members, d.byId.get('F1.RAF.L')!, 'start')!;
+    check(s, false);
+  });
+  it('STIFF-10 אתר שהאלמנט הראשי בו אינו I (מוט/פלטה) ⇒ אין הנחה (null) — ללא ניחוש; ווב מארח לא נתמך', () => {
+    const sites = d.members.flatMap((mm) => (['start', 'end'] as const).map((e) => findSite(d.members, mm, e))).filter((x) => x && x.host && x.webOff != null && !/^(IPE|HEA|HEB|HEM|INP)/.test(x.main.profile));
+    expect(sites.length, 'אין אתר מארח-I עם אלמנט שאינו I').toBeGreaterThan(0);
+    for (const s of sites.slice(0, 5)) expect(stiffenerPlacement(s!, true)).toBeNull();
+  });
+});

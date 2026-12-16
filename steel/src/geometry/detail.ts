@@ -258,6 +258,20 @@ export function platePoly(shape: string, w: number, h: number, ch: number, co: b
   return out;
 }
 
+/**
+ * S4: הנחת צלע חיזוק לווב של **האלמנט הראשי** (קורת/עמוד I): הצלע שוכבת במישור ניצב לציר (עובי לאורך הציר),
+ * X = ניצב לווב (כלפי קצה האגף), Y = עומק החתך. מאומת גאומטרית ב-`tests/stiffener.test.ts` STIFF-09.
+ * ווב של עמוד **מארח** לא נתמך: מוסכמת הפנים של המארח (`webOff`, `s.n`) אינה מישור הווב של החתך — נבדק ונדחה (STIFF-10).
+ * `above` שמור להרחבה (מיקום מעל/מתחת לנקודת החיבור).
+ */
+export function stiffenerPlacement(s: Site, _above: boolean): { ref: DetailRef; spin: string; off: string } | null {
+  const pr = getProfile(s.main.profile);
+  if (!((pr.dims.tw ?? 0) > 0 && (pr.dims.tf ?? 0) > 0) || s.cross || s.mid) return null;
+  // הפנים a±/w± הן מישורי תיבת החתך (קצה האגף); האגף נמצא במרחק (מידה − tw)/2 מהווב ⇒ `off` שלילי מחזיר את הצלע אל פני הווב
+  const f = localFrame(s.main), isA = Math.abs(dot(f.u, s.a)) >= Math.abs(dot(f.u, s.w));
+  return { ref: { on: 'main', face: isA ? 'a+' : 'w+', along: '100', across: '0' }, spin: '90', off: isA ? '-(mh - mt)/2' : '-(mb - mt)/2' };
+}
+
 const copeOf = (m: Member, end: string) => (end === 'start' ? m.cope?.start : m.cope?.end);
 export interface DetailResult {
   site: Site;
