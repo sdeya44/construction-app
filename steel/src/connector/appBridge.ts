@@ -4,11 +4,15 @@
  *   S1 `checkBoltGroup` + S2 `isSimple/polyArea` ← `boltRuleIssues` (נקרא מ-`buildDetail`)
  *   S11 `summarize`                              ← `issuesToQa` / `qaOfIssues` (כרטיס בעורך החיבור)
  *   S9 `validateTemplate/validateLibrary`        ← `templatesFromDetails` / `detailsFromTemplates` (`detailLibrary.ts`)
+ *   S8 `planWelds`                               ← `weldStitch` (ריתוך לסירוגין בפעולת `weld`, נקרא מ-`buildDetail`)
+ *   S10 `matchConnectors`                        ← `rankStudioFit` (דירוג פרטי סטודיו באשף, `connRegistry.candidates`)
  */
 import type { CustomDetail, ValidationIssue } from '../model/types';
 import { polyOf } from './kernel';
 import { BOLT_TABLE } from './boltTable';
 import { checkBoltGroup } from './stages/boltRules';
+import { matchConnectors, type JointKind, type Rule, type SectionKind } from './stages/connMatcher';
+import { planWelds } from './stages/weldPlan';
 import { isSimple, polyArea } from './stages/contour2d';
 import { summarize, type QaFact, type QaInput, type QaSummary } from './stages/qaStatus';
 import { canonicalJson, CURRENT_FORMAT, migrateTemplate, validateLibrary, type ConnectorLibrary, type ConnectorTemplate } from './stages/templateSchema';
@@ -92,4 +96,43 @@ export function detailsFromTemplates(raw: unknown): CustomDetail[] | null {
     return [v.value.detail as unknown as CustomDetail];
   }
   return null;
+}
+
+/**
+ * S8 על קו ריתוך בודד: ריתוך לסירוגין (קטעים באורך `len` ומרווח `gap`, המרווח מותאם לפיזור שווה).
+ * קו קצר מ-2·len+gap ⇒ רציף (S8-W-CONTINUOUS). מחזיר את האורך האפקטיבי (סך הקטעים) — זה האורך שנספר בכתב הכמויות.
+ */
+export function weldStitch(length: number, len: number, gap: number): { effective: number; n: number; gap: number; continuous: boolean; warning?: string } | null {
+  if (!(length > 0) || !(len > 0) || !(gap >= 0)) return null;
+  const r = planWelds([{ a: 0, b: 1, p0: [0, 0], p1: [length, 0], length }], { pattern: { kind: 'intermittent', len, gap }, sides: 1, size: 1 });
+  if (!r.ok) return null;
+  const continuous = r.warnings.some((w) => w.code === 'S8-W-CONTINUOUS');
+  const n = r.value.segments.length;
+  const eff = r.value.totalLength;
+  const g = n > 1 ? (length - n * len) / (n - 1) : 0;
+  return { effective: eff, n, gap: continuous ? 0 : Math.round(g * 100) / 100, continuous, warning: r.warnings.find((w) => w.code === 'S8-W-CONTINUOUS')?.text };
+}
+
+/** משפחת חתך באפליקציה ← סוג חתך של S10 (לא ממופה ⇒ undefined) */
+const KIND_OF: Record<string, SectionKind> = { IPE: 'I', INP: 'I', HEA: 'H', HEB: 'H', HEM: 'H', RHS: 'RHS', SHS: 'RHS', CHS: 'CHS', L: 'L', UPN: 'C', UPE: 'C', C: 'C', Z: 'C', PL: 'PL' };
+const ALL_KINDS: SectionKind[] = ['I', 'H', 'RHS', 'CHS', 'L', 'C', 'PL'];
+const ALL_JOINTS: JointKind[] = ['beam-web', 'beam-flange', 'beam-end', 'splice', 'cross', 'base'];
+export interface StudioFitScore { score: number; ok: boolean; why: string }
+
+/**
+ * S10 על פרטי סטודיו: כל פרט הופך לכלל (מתנאי ההתאמה שלו) והאתר לפגישה; הציון קובע סדר בתוך אותה רמת התאמה.
+ * ⚠ נוסחת הציון (קרבה לאמצע טווח הזווית) היא היוריסטיקה של הפלטפורמה, לא תקן.
+ * אתר שחתכיו אינם ממופים ל-S10 ⇒ null (אין דירוג, הסדר הקיים נשמר).
+ */
+export function rankStudioFit(site: { mainFam: string; hostFam: string; ang: number }, dets: readonly { id: string; match?: { member?: string[]; host?: string[]; angMin?: number; angMax?: number } }[]): Map<string, StudioFitScore> | null {
+  const beam = KIND_OF[site.mainFam], support = KIND_OF[site.hostFam];
+  if (!beam || !support || !Number.isFinite(site.ang) || dets.length === 0) return null;
+  const kinds = (fs?: string[]) => { const k = (fs ?? []).map((f) => KIND_OF[f]).filter((x): x is SectionKind => !!x); return k.length ? [...new Set(k)] : ALL_KINDS; };
+  const rules: Rule[] = dets.map((d) => ({
+    id: d.id, nameHe: d.id, kinds: ALL_JOINTS, supports: kinds(d.match?.host), beams: kinds(d.match?.member),
+    angleMin: Math.max(0, Math.min(180, d.match?.angMin ?? 0)), angleMax: Math.max(0, Math.min(180, d.match?.angMax ?? 180)), gapMax: 1e6, priority: 0,
+  })).filter((r) => r.angleMin <= r.angleMax);
+  const r = matchConnectors({ kind: 'beam-end', support, beam, angle: Math.max(0, Math.min(180, site.ang)), gap: 0 }, rules);
+  if (!r.ok) return null;
+  return new Map(r.value.map((m) => [m.id, { score: m.score, ok: m.ok, why: m.reasons[0]?.textHe ?? '' }]));
 }

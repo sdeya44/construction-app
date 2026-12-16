@@ -3,7 +3,7 @@ import CONN_LIBRARY from './data/connLibrary.json';
 import { tryExpr, type Vars } from '../core/expr';
 import { getProfile, tryProfile } from '../profiles/library';
 import type { BoltInfo, Connection, CustomDetail, SiteAnchor, DetailOp, DetailParam, DetailRef, Member, Project, ValidationIssue, WeldInfo } from '../model/types';
-import { boltRuleIssues } from '../connector/appBridge';
+import { boltRuleIssues, weldStitch } from '../connector/appBridge';
 import { localFrame } from './frame';
 import { memberSolid } from './solid';
 import { axialExtent } from './parts';
@@ -317,6 +317,15 @@ export function buildDetail(site: Site, det: CustomDetail, opts: { connId?: stri
     if (!key.startsWith('_') && !(key in vals)) vals[key] = r.v;
     return r.v;
   };
+  // ריתוך לסירוגין (S8): האורך שנספר = סך הקטעים; קו קצר מדי ⇒ רציף עם אזהרה
+  const stitchOf = (op: Extract<DetailOp, { k: 'weld' }>, L: number): { length: number; stitch?: WeldInfo['stitch'] } => {
+    if (!op.stitch || op.stitch.len === '' || op.stitch.len === undefined) return { length: L };
+    const len = ev(op.stitch.len, `${op.id}.stitchLen`), gap = ev(op.stitch.gap, `${op.id}.stitchGap`, 0);
+    const r = weldStitch(L, len, gap);
+    if (!r) { errors[op.id] = 'ריתוך לסירוגין: אורך קטע ומרווח חייבים להיות חיוביים'; return { length: L }; }
+    if (r.continuous) { issues.push({ code: 'CD_WELD_CONTINUOUS', severity: 'info', elementId: cid, message: `פרט ${det.name}: ריתוך ${op.id} קצר מדי לסירוגין (${Math.round(L)} מ"מ) — נשאר רציף` }); return { length: L }; }
+    return { length: Math.round(r.effective), stitch: { n: r.n, len, gap: r.gap, of: L } };
+  };
   const ovr = paramOverrides(det, opts.overrides);
   for (const v of det.vars) { const x = v.name in ovr ? ovr[v.name] : ev(v.expr, `var.${v.name}`); vals[v.name] = x; }
   // מעבר מקדים: מידות הפלטות זמינות לנוסחאות של כל הפעולות (גם לחיתוך שלפניהן)
@@ -522,7 +531,8 @@ export function buildDetail(site: Site, det: CustomDetail, opts: { connId?: stri
         // ריתוך ישיר של האלמנט הראשי למארח (בלי פלטה): part = 'main', האורך מפורש
         if (op.part === 'main') {
           if (!s.host || op.len === undefined || op.len === '') { errors[op.id] = 'ריתוך ישיר דורש מארח ואורך מפורש'; continue; }
-          welds.push({ id: `${cid}.${op.id}`, connId: cid, type: 'fillet', a, length: Math.round(ev(op.len, `${op.id}.len`)), location: op.site ? 'site' : 'shop', between: [s.host.id, s.main.id], from: s.P, to: s.P });
+          const L0 = Math.round(ev(op.len, `${op.id}.len`)), st = stitchOf(op, L0);
+          welds.push({ id: `${cid}.${op.id}`, connId: cid, type: 'fillet', a, length: st.length, location: op.site ? 'site' : 'shop', between: [s.host.id, s.main.id], from: s.P, to: s.P, ...(st.stitch ? { stitch: st.stitch } : {}) });
           if (op.site && !BUILTIN_RECIPES[det.id]) issues.push({ code: 'CD_SITE_WELD', severity: 'warning', elementId: cid, message: `פרט ${det.name}: ריתוך בשטח — סותר את עיקרון הגלוון (ריתוך במסגריה, ברגים בשטח)` });
           continue;
         }
@@ -541,7 +551,8 @@ export function buildDetail(site: Site, det: CustomDetail, opts: { connId?: stri
         }
         if (op.len !== undefined && op.len !== '') length = ev(op.len, `${op.id}.len`);
         if (op.ax !== undefined && s.mid) { from = add(s.P, scale(s.u, ev(op.ax, `${op.id}.ax`))); toP = from; }
-        welds.push({ id: `${cid}.${op.id}`, connId: cid, type: 'fillet', a, length: op.exact ? length : Math.round(length), location: op.site ? 'site' : 'shop', between: s.mid ? [to, g.memberId] : [g.memberId, to], from, to: toP });
+        const st = stitchOf(op, op.exact ? length : Math.round(length));
+        welds.push({ id: `${cid}.${op.id}`, connId: cid, type: 'fillet', a, length: st.length, location: op.site ? 'site' : 'shop', between: s.mid ? [to, g.memberId] : [g.memberId, to], from, to: toP, ...(st.stitch ? { stitch: st.stitch } : {}) });
         if (op.site && !BUILTIN_RECIPES[det.id]) issues.push({ code: 'CD_SITE_WELD', severity: 'warning', elementId: cid, message: `פרט ${det.name}: ריתוך בשטח — סותר את עיקרון הגלוון (ריתוך במסגריה, ברגים בשטח)` });
       } else if (op.k === 'vent') {
         const d = ev(op.d, `${op.id}.d`, 12), atS = ev(op.at, `${op.id}.at`, 30);

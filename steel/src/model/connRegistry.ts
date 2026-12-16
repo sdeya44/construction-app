@@ -1,5 +1,6 @@
 import type { Connection, CustomDetail, DerivedModel, Member, Project } from './types';
 import { findSite, shownParams, similarSites } from '../geometry/detail';
+import { rankStudioFit } from '../connector/appBridge';
 import { assignDetail, resetDetailParams, setDetailParam } from '../commands/commands';
 import { tryProfile } from '../profiles/library';
 import { defaultKneeBraces, kneeDetail } from '../geometry/knee';
@@ -419,7 +420,10 @@ export function candidates(p: Project, s: Situation): { id: string; detail: stri
     ...(s.site ? (p.customDetails ?? []).filter((x) => x.family !== 'cleat').map((x) => ({ id: `custom:${x.id}`, detail: `custom:${x.id}`, title: x.name, desc: x.note || 'פרט שנבנה בסטודיו', pic: 'flange', fit: studioFit(x, s), studio: true })) : []),
   ];
   const rank = { ok: 0, warn: 1, no: 2 } as const;
-  return out.sort((a, c) => rank[a.fit.status] - rank[c.fit.status] || (c.isDefault ? 1 : 0) - (a.isDefault ? 1 : 0) || (a.preset ? 1 : 0) - (c.preset ? 1 : 0));
+  // S10: בתוך אותה רמת התאמה, פרטי סטודיו מדורגים לפי קרבת הזווית לאמצע טווח ההתאמה שלהם (יוריסטיקה — לא תקן)
+  const scores = s.site ? rankStudioFit({ mainFam: s.site.mainFam, hostFam: s.site.hostFam, ang: s.site.ang }, (p.customDetails ?? []).filter((x) => x.family !== 'cleat').map((x) => ({ id: `custom:${x.id}`, match: x.match }))) : null;
+  const sc = (c: Cand) => scores?.get(c.id)?.score;
+  return out.sort((a, c) => rank[a.fit.status] - rank[c.fit.status] || (c.isDefault ? 1 : 0) - (a.isDefault ? 1 : 0) || (a.preset ? 1 : 0) - (c.preset ? 1 : 0) || (sc(a) !== undefined && sc(c) !== undefined ? sc(c)! - sc(a)! : 0));
 }
 
 /** חיבור המשך: קורה או עמוד (לפי משפחת האלמנט במצב) */

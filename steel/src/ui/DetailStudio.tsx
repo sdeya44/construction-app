@@ -549,6 +549,8 @@ function OpProps({ op, det, res, patch, mate }: { op: DetailOp; det: CustomDetai
       {op.k === 'rod' && <><EF label="קוטר" value={op.d} onChange={(v) => patch({ d: v })} vkey={k('d')} res={res} /><EF label="אורך" value={op.L} onChange={(v) => patch({ L: v })} vkey={k('L')} res={res} />{refEditor(op.ref)}</>}
       {op.k === 'weld' && <>
         <EF label="גרון a" value={op.a} onChange={(v) => patch({ a: v })} vkey={k('a')} res={res} />
+        <EF label="לסירוגין: אורך קטע (ריק = רציף)" value={op.stitch?.len ?? ''} onChange={(v) => patch({ stitch: v === '' ? undefined : { len: v, gap: op.stitch?.gap ?? '50' } })} vkey={k('stitchLen')} res={res} />
+        {op.stitch && <EF label="לסירוגין: מרווח מינימלי" value={op.stitch.gap} onChange={(v) => patch({ stitch: { len: op.stitch!.len, gap: v } })} vkey={k('stitchGap')} res={res} />}
         <label className="ef"><span className="ef-l">מרותך אל</span><select className="inp" value={op.to ?? ''} onChange={(e) => patch({ to: e.target.value || undefined })}><option value="">מה שהפלטה יושבת עליו</option><option value="main">האלמנט</option><option value="host">המארח</option>{plates.filter((x) => x !== op.part).map((x) => <option key={x} value={x}>פלטה {x}</option>)}</select></label>
         <div className="ss-row"><button className={`btn small${!op.site ? ' on' : ''}`} onClick={() => patch({ site: false })}>מסגריה</button><button className={`btn small${op.site ? ' on' : ''}`} onClick={() => patch({ site: true })}>שטח</button></div>
       </>}

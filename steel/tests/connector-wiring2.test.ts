@@ -1,0 +1,78 @@
+/**
+ * WIRE2 — חיבור S8 (ריתוך לסירוגין) ו-S10 (דירוג פרטי סטודיו) לאפליקציה.
+ * WIRE2-01 בלי stitch = זהה לקודם · WIRE2-02 stitch ⇒ אורך = n·len · WIRE2-03 קו קצר ⇒ רציף + CD_WELD_CONTINUOUS
+ * WIRE2-04 ערך שגוי ⇒ שגיאה, האורך המקורי נשמר · WIRE2-05 דירוג: אותו פרט בלי match = סדר ללא שינוי; עם match — תקין ויציב
+ */
+import { describe, expect, it } from 'vitest';
+import { defaultBuilding, newProject } from '../src/model/defaults';
+import { generate } from '../src/geometry/generate';
+import { defaultKneeBraces } from '../src/geometry/knee';
+import { buildDetail, detailPresets, findSite } from '../src/geometry/detail';
+import { rankStudioFit, weldStitch } from '../src/connector/appBridge';
+import type { CustomDetail, DetailOp, WeldInfo } from '../src/model/types';
+
+const proj = () => { const b = defaultBuilding(); b.kneeBraces = { ...defaultKneeBraces(), enabled: true }; return newProject('w2', b); };
+const preset = () => structuredClone(detailPresets().find((x) => x.id === 'preset-plate-plate')!) as CustomDetail;
+const site = () => { const d = generate(proj()); const m = d.members.find((x) => x.id.startsWith('KB.'))!; return findSite(d.members, m, 'start')!; };
+const withStitch = (st: { len: string; gap: string } | undefined): CustomDetail => {
+  const det = preset();
+  det.ops = det.ops.map((o) => (o.k === 'weld' && o.id === 'W1' ? { ...o, stitch: st } : o)) as DetailOp[];
+  return det;
+};
+const w1 = (det: CustomDetail) => buildDetail(site(), det);
+
+describe('WIRE2 S8 ריתוך לסירוגין', () => {
+  it('WIRE2-01 בלי stitch — אורך הריתוך והשדות זהים לפרט המוכן', () => {
+    const r = w1(withStitch(undefined));
+    const base = w1(preset());
+    expect(r.conn.welds.map((w: WeldInfo) => [w.id, w.length])).toEqual(base.conn.welds.map((w: WeldInfo) => [w.id, w.length]));
+    expect(r.conn.welds.every((w: WeldInfo) => !w.stitch)).toBe(true);
+  });
+  it('WIRE2-02 stitch — length = n·len, `of` = אורך הקו הרציף', () => {
+    const cont = w1(preset()).conn.welds.find((w: WeldInfo) => w.id.endsWith('W1'))!;
+    const L = cont.length;
+    const r = w1(withStitch({ len: '40', gap: '30' }));
+    const w = r.conn.welds.find((x: WeldInfo) => x.id.endsWith('W1'))!;
+    expect(L).toBeGreaterThanOrEqual(110); // הענף האמיתי חייב להתבצע
+    if (L >= 110) {
+      expect(w.stitch).toBeTruthy();
+      expect(w.length).toBe(w.stitch!.n * 40);
+      expect(w.length).toBeLessThan(L);
+      expect(w.stitch!.of).toBeCloseTo(L, 0);
+    } else expect(w.length).toBe(L);
+  });
+  it('WIRE2-03 קו קצר מדי ⇒ רציף + CD_WELD_CONTINUOUS (info)', () => {
+    const r = w1(withStitch({ len: '100000', gap: '30' }));
+    expect(r.issues.some((i) => i.code === 'CD_WELD_CONTINUOUS' && i.severity === 'info')).toBe(true);
+    expect(r.conn.welds.every((w: WeldInfo) => !w.stitch)).toBe(true);
+  });
+  it('WIRE2-04 ערך שלילי ⇒ שגיאה בפרט, והאורך הרציף נשמר', () => {
+    const r = w1(withStitch({ len: '-5', gap: '30' }));
+    expect(Object.keys(r.errors ?? {}).length).toBeGreaterThan(0);
+    expect(r.conn.welds.every((w: WeldInfo) => !w.stitch)).toBe(true);
+  });
+  it('WIRE2-04b weldStitch יחידה: n, רווח בפועל, נפילה לרציף', () => {
+    const a = weldStitch(1000, 50, 50)!;
+    expect(a.continuous).toBe(false);
+    expect(a.n).toBe(Math.floor((1000 + 50) / 100));
+    expect(a.effective).toBe(a.n * 50);
+    expect(weldStitch(60, 50, 50)!.continuous).toBe(true);
+    expect(weldStitch(1000, 0, 50)).toBeNull();
+  });
+});
+
+describe('WIRE2 S10 דירוג', () => {
+  const s = { mainFam: 'IPE', hostFam: 'HEA', ang: 90 };
+  it('WIRE2-05 זווית באמצע הטווח מקבלת ציון גבוה מזווית בקצהו; פרט שמחוץ לטווח — לא מתאים', () => {
+    const m = rankStudioFit(s, [{ id: 'mid', match: { angMin: 60, angMax: 120 } }, { id: 'edge', match: { angMin: 90, angMax: 170 } }, { id: 'out', match: { angMin: 10, angMax: 40 } }])!;
+    expect(m.get('mid')!.score).toBeGreaterThan(m.get('edge')!.score);
+    expect(m.get('out')!.ok).toBe(false);
+    expect(m.get('mid')!.ok).toBe(true);
+  });
+  it('WIRE2-06 דטרמיניסטי; משפחה לא מוכרת / רשימה ריקה ⇒ null (בלי קריסה)', () => {
+    const a = rankStudioFit(s, [{ id: 'a' }, { id: 'b' }]);
+    expect([...a!.entries()]).toEqual([...rankStudioFit(s, [{ id: 'a' }, { id: 'b' }])!.entries()]);
+    expect(rankStudioFit({ ...s, hostFam: 'XYZ' }, [{ id: 'a' }])).toBeNull();
+    expect(rankStudioFit(s, [])).toBeNull();
+  });
+});
