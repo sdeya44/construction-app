@@ -3,7 +3,7 @@ import CONN_LIBRARY from './data/connLibrary.json';
 import { tryExpr, type Vars } from '../core/expr';
 import { getProfile, tryProfile } from '../profiles/library';
 import type { BoltInfo, Connection, CustomDetail, SiteAnchor, DetailOp, DetailParam, DetailRef, Member, Project, ValidationIssue, WeldInfo } from '../model/types';
-import { boltRuleIssues, gridHoles, weldStitch } from '../connector/appBridge';
+import { boltRuleIssues, copeCheck, gridHoles, weldStitch } from '../connector/appBridge';
 import { localFrame } from './frame';
 import { memberSolid } from './solid';
 import { axialExtent } from './parts';
@@ -255,6 +255,7 @@ export function platePoly(shape: string, w: number, h: number, ch: number, co: b
   return out;
 }
 
+const copeOf = (m: Member, end: string) => (end === 'start' ? m.cope?.start : m.cope?.end);
 export interface DetailResult {
   site: Site;
   /** האלמנט הראשי לאחר החיתוך */
@@ -611,6 +612,20 @@ export function buildDetail(site: Site, det: CustomDetail, opts: { connId?: stri
         members.push({ id, kind: 'anchor', label: `מוט הברגה M${Math.round(d)}×${Math.round(L)}`, start: o, end: add(o, scale(fr.n, L)), profile: `RD${Math.round(d)}`, material: mat, rollDeg: 0, mirror: false, anchor: 'center', refUp: fr.e1, source: 'generated', manualPlacement: false, connId: cid, partDesc: `מוט הברגה M${Math.round(d)}×${Math.round(L)}` });
         const tgt = targetOf(op.ref.on);
         if (tgt) welds.push({ id: `${id}.W`, connId: cid, type: 'fillet', a: 4, length: Math.round(Math.PI * d), location: 'shop', between: [id, tgt], from: o, to: o });
+      } else if (op.k === 'cope') {
+        // S3: קיטום קצה קורת I — נתון על האלמנט הראשי (המוצק המדורג ב-`solid.ts`); רק בקצה חתוך של קורה בפרופיל I
+        const mp = getProfile(s.main.profile);
+        if (planar) { errors[op.id] = 'קיטום קצה אינו נתמך בתושבת פטה רציפה'; continue; }
+        if (!['IPE', 'HEA', 'HEB', 'HEM', 'INP'].includes(mp.family)) { errors[op.id] = 'קיטום קצה נתמך רק בקורות I (IPE/HEA/HEB/HEM/INP)'; continue; }
+        const g = (e: string, k: string) => (e === '' || e === undefined ? 0 : ev(e, `${op.id}.${k}`, 0));
+        const tc = g(op.topC, 'topC'), td = g(op.topD, 'topD'), bc = g(op.botC, 'botC'), bd = g(op.botD, 'botD'), rr = g(op.r, 'r');
+        const top = tc > 0 && td > 0 ? { c: tc, d: td } : undefined, bottom = bc > 0 && bd > 0 ? { c: bc, d: bd } : undefined;
+        const L = len(sub(main.end, main.start));
+        const chk = copeCheck({ h: mp.dims.h ?? 0, tf: mp.dims.tf ?? 0, L, r: rr, top, bottom });
+        if (chk.errors.length) { errors[op.id] = chk.errors.join(' · '); continue; }
+        for (const w of chk.warnings) issues.push({ code: 'CD_COPE', severity: 'warning', elementId: cid, message: `פרט ${det.name}: ${w}` });
+        if (top || bottom) main.cope = { ...(main.cope ?? {}), [s.end]: { ...(top ? { top } : {}), ...(bottom ? { bottom } : {}), r: rr } };
+        issues.push({ code: 'CD_COPE_PROD', severity: 'info', elementId: cid, message: `פרט ${det.name}: קיטום קצה מופיע במוצק, בסימון ובהערה בשרטוט החלק; הוא אינו מצויר בקווי המתאר של שרטוט החלק והמשקל מחושב לפי חתך מלא (שמרני)` });
       } else if (op.k === 'slot') {
         vals[`${op.id}.L`] = ev(op.L, `${op.id}.L`, 100); vals[`${op.id}.w`] = ev(op.w, `${op.id}.w`, 12);
         // G12: החריץ נרשם כנתון ייצור על האלמנט (פתח בקצה החתוך, עומק פנימה לאורך הציר). `dir` = כיוון מישור הלשונית, ולכן הרוחב ניצב לו: dir 'a' ⇒ רוחב לאורך w, dir 'w' ⇒ לאורך a; באתר רציף אין קצה
@@ -740,7 +755,7 @@ export function applyCustomDetails(project: Project, members: Member[], connecti
     const r = buildDetail(site2, det, { material: project.building.material, others, overrides: ovr(key), extra, ...(site2.mid && ownConn ? { connId: ownConn } : {}) });
     const k = members.findIndex((x) => x.id === m.id);
     if (k >= 0) {
-      const merged: Member = site2.cross || site2.mid ? r.main : { ...members[k]!, ...(end === 'start' ? { start: r.main.start, startCut: r.main.startCut } : { end: r.main.end, endCut: r.main.endCut }), connId: r.main.connId };
+      const merged: Member = site2.cross || site2.mid ? r.main : { ...members[k]!, ...(end === 'start' ? { start: r.main.start, startCut: r.main.startCut } : { end: r.main.end, endCut: r.main.endCut }), ...(copeOf(r.main, end) ? { cope: { ...(members[k]!.cope ?? {}), [end === 'start' ? 'start' : 'end']: copeOf(r.main, end) } } : {}), connId: r.main.connId };
       members[k] = merged; index.set(merged.id, merged);
     }
     members.push(...r.members);

@@ -1,5 +1,5 @@
 import { ShapeUtils, Vector2 } from 'three';
-import { add, linePlaneT, scale, type Plane, type Vec3 } from '../core/vec';
+import { add, cross, dot, linePlaneT, scale, sub, type Plane, type Vec3 } from '../core/vec';
 import { getProfile } from '../profiles/library';
 import type { P2 } from '../profiles/section';
 import type { Member } from '../model/types';
@@ -42,6 +42,12 @@ export function memberSolid(m: Member): Solid {
     const t = linePlaneT(q, f.ex, plane);
     return t === null ? q : add(q, scale(f.ex, t));
   };
+
+  // S3: קיטום (cope) בקצה קורת I — מוצק מדורג (חתך מקוצץ בקטע הקצה); בלי קיטום/חתך חלול/פלטה: המסלול הרגיל
+  if (m.cope && (m.cope.start || m.cope.end) && prof.family !== 'PL' && prof.outline.holes.length === 0 && !m.snip) {
+    const cs = copedSolid(m, f, prof.outline.outer, vTop, vBot, startPlane, endPlane, place, du, dv);
+    if (cs) return cs;
+  }
 
   // מקשח עם קיטום פינות: טבעת משושה — הקודקודים בצד הקיטום מוזזים לאורך הציר ב-c בכל קצה
   const snip = m.snip && prof.family === 'PL' && m.snip.c > 0 ? m.snip : null;
@@ -163,4 +169,92 @@ export function cutLength(m: Member): { max: number; min: number } {
     max = Math.max(max, l); min = Math.min(min, l);
   }
   return { max, min };
+}
+
+
+/** קיטום מלבני של טבעת לפי טווח v (Sutherland–Hodgman על שני חצאי מישור); שומר סדר/כיוון, מסיר כפילויות */
+export function clipRing(r: P2[], lo: number, hi: number): P2[] {
+  const half = (pts: P2[], keep: (p: P2) => boolean, at: (a: P2, b: P2) => P2): P2[] => {
+    const out: P2[] = [];
+    for (let i = 0; i < pts.length; i++) {
+      const a = pts[i], b = pts[(i + 1) % pts.length];
+      const ka = keep(a), kb = keep(b);
+      if (ka) out.push(a);
+      if (ka !== kb) out.push(at(a, b));
+    }
+    return out;
+  };
+  const cutV = (c: number) => (a: P2, b: P2): P2 => { const t = (c - a.v) / (b.v - a.v); return { u: a.u + t * (b.u - a.u), v: c }; };
+  let q = half(r, (p) => p.v <= hi + 1e-9, cutV(hi));
+  q = half(q, (p) => p.v >= lo - 1e-9, cutV(lo));
+  return q.filter((p, i) => { const n = q[(i + 1) % q.length]; return Math.hypot(p.u - n.u, p.v - n.v) > 1e-7; });
+}
+
+function copedSolid(m: Member, f: ReturnType<typeof localFrame>, outer: P2[], vTop: number, vBot: number, startPlane: Plane, endPlane: Plane, place: (p: P2, base: Vec3, plane: Plane) => Vec3, du: number, dv: number): Solid | null {
+  const cp = m.cope!;
+  const tOf = (q: Vec3) => dot(sub(q, m.start), f.ex);
+  const sT = Math.min(...outer.map((p) => tOf(place(p, m.start, startPlane))));
+  const eT = Math.max(...outer.map((p) => tOf(place(p, m.end, endPlane))));
+  const stS = [cp.start?.top?.c ?? 0, cp.start?.bottom?.c ?? 0].map((c) => sT + c);
+  const stE = [cp.end?.top?.c ?? 0, cp.end?.bottom?.c ?? 0].map((c) => eT - c);
+  if (Math.max(...stS) >= Math.min(...stE) - 1e-6 || Math.max(...stS) >= eT || Math.min(...stE) <= sT) return null; // קיטומים חופפים/ארוכים מהאלמנט — לא נבנה מוצק מדורג
+  const stations = [...new Set([...(cp.start?.top ? [stS[0]] : []), ...(cp.start?.bottom ? [stS[1]] : []), ...(cp.end?.top ? [stE[0]] : []), ...(cp.end?.bottom ? [stE[1]] : [])])].sort((a, b) => a - b);
+  const ts = [sT, ...stations, eT];
+  const planes: Plane[] = [startPlane, ...stations.map((t) => ({ point: add(m.start, scale(f.ex, t)), normal: f.ex })), endPlane];
+  const rangeAt = (t: number): { lo: number; hi: number } => {
+    let lo = vBot, hi = vTop;
+    const a = cp.start, b = cp.end;
+    if (a?.top && t < sT + a.top.c) hi = Math.min(hi, vTop - a.top.d);
+    if (a?.bottom && t < sT + a.bottom.c) lo = Math.max(lo, vBot + a.bottom.d);
+    if (b?.top && t > eT - b.top.c) hi = Math.min(hi, vTop - b.top.d);
+    if (b?.bottom && t > eT - b.bottom.c) lo = Math.max(lo, vBot + b.bottom.d);
+    return { lo, hi };
+  };
+  const tris: number[] = [], edges: number[] = [];
+  const pushTri = (a: Vec3, b: Vec3, c: Vec3) => tris.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);
+  const seg = (a: Vec3, b: Vec3) => edges.push(a.x, a.y, a.z, b.x, b.y, b.z);
+  const placeRing = (r: P2[], plane: Plane) => r.map((p) => place(p, m.start, plane));
+  /** פאה שטוחה: משולשים עם נורמל החוצה (n) */
+  const face = (r: P2[], plane: Plane, n: Vec3) => {
+    if (r.length < 3) return;
+    const P = placeRing(r, plane);
+    for (const [a, b, c] of ShapeUtils.triangulateShape(r.map((p) => new Vector2(p.u, p.v)), [])) {
+      const nn = cross(sub(P[b], P[a]), sub(P[c], P[a]));
+      if (dot(nn, n) >= 0) pushTri(P[a], P[b], P[c]); else pushTri(P[a], P[c], P[b]);
+    }
+    for (let i = 0; i < P.length; i++) seg(P[i], P[(i + 1) % P.length]);
+  };
+  let startRing: Vec3[] = [], endRing: Vec3[] = [];
+  const nIv = ts.length - 1;
+  const rings: P2[][] = [];
+  for (let k = 0; k < nIv; k++) {
+    const { lo, hi } = rangeAt((ts[k] + ts[k + 1]) / 2);
+    const R = clipRing(outer, lo, hi);
+    rings.push(R);
+    const S = placeRing(R, planes[k]), E = placeRing(R, planes[k + 1]);
+    const n = R.length;
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n;
+      pushTri(S[i], S[j], E[j]); pushTri(S[i], E[j], E[i]);
+      if (isSharp(R, i)) seg(S[i], E[i]);
+    }
+    if (k === 0) startRing = S;
+    if (k === nIv - 1) endRing = E;
+  }
+  face(rings[0]!, startPlane, scale(f.ex, -1));
+  face(rings[nIv - 1]!, endPlane, f.ex);
+  // פאות מדרגה בכל תחנה: החומר של הצד הגדול שנחשף לצד הקטן (נורמל לכיוון הקטע הקטן)
+  for (let k = 0; k < nIv - 1; k++) {
+    const A = rangeAt((ts[k] + ts[k + 1]) / 2), B = rangeAt((ts[k + 1] + ts[k + 2]) / 2);
+    const plane = planes[k + 1]!;
+    if (Math.abs(A.hi - B.hi) > 1e-9) { // פס עליון
+      const bigIsA = A.hi > B.hi;
+      face(clipRing(outer, Math.min(A.hi, B.hi), Math.max(A.hi, B.hi)), plane, scale(f.ex, bigIsA ? 1 : -1));
+    }
+    if (Math.abs(A.lo - B.lo) > 1e-9) { // פס תחתון
+      const bigIsA = A.lo < B.lo;
+      face(clipRing(outer, Math.min(A.lo, B.lo), Math.max(A.lo, B.lo)), plane, scale(f.ex, bigIsA ? 1 : -1));
+    }
+  }
+  return { tris, edges, startRing, endRing, du, dv };
 }

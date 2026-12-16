@@ -27,11 +27,11 @@ export function DetailStudio() {
   return <Studio key={key} siteKey={key} />;
 }
 
-type ToolId = 'plate:rect' | 'plate:tri' | 'plate:cham' | 'plate:round' | 'endplate' | 'cut' | 'slot' | 'vent' | 'holes' | 'bolts' | 'rod' | 'weld' | 'angle';
+type ToolId = 'plate:rect' | 'plate:tri' | 'plate:cham' | 'plate:round' | 'endplate' | 'cut' | 'slot' | 'vent' | 'cope' | 'holes' | 'bolts' | 'rod' | 'weld' | 'angle';
 const TOOLS: [string, [ToolId, string, string][]][] = [
   ['פחים', [['plate:rect', 'פלטה מלבנית', 'rect'], ['plate:tri', 'גוסט משולש', 'tri'], ['plate:cham', 'פלטה עם קיטום', 'cham'], ['plate:round', 'פלטה עגולה', 'round']]],
   ['פלטות חכמות', [['endplate', 'פלטת קצה (ניצבת לאלמנט)', 'endplate']]],
-  ['חיתוכים', [['cut', 'חיתוך במישור', 'cut'], ['slot', 'חריץ בפרופיל', 'slot'], ['vent', 'חורי אוורור', 'vent']]],
+  ['חיתוכים', [['cut', 'חיתוך במישור', 'cut'], ['slot', 'חריץ בפרופיל', 'slot'], ['vent', 'חורי אוורור', 'vent'], ['cope', 'קיטום קצה קורה (cope)', 'cope']]],
   ['מחברים', [['holes', 'חורים לברגים', 'holes'], ['bolts', 'ברגים', 'bolts'], ['rod', 'מוט הברגה', 'rod'], ['angle', 'זוויתן L', 'angle']]],
   ['ריתוך', [['weld', 'ריתוך (מסגריה)', 'weld']]],
 ];
@@ -39,15 +39,15 @@ const TOOL_ICON: Record<string, ReactNode> = {
   rect: <rect x="5" y="7" width="16" height="12" />, tri: <path d="M5 20V6l16 14z" />, cham: <path d="M5 6h10l6 6v8H5z" />, round: <circle cx="13" cy="13" r="8" />,
   endplate: <><rect x="4" y="4" width="5" height="18" /><path d="M9 9h13M9 17h13" /></>, cut: <><path d="M4 22L22 4" strokeDasharray="3 2" /><path d="M8 18l10-10" /></>,
   slot: <><rect x="4" y="8" width="18" height="10" /><path d="M4 13h9" strokeWidth="3" /></>, vent: <><rect x="4" y="7" width="18" height="12" /><circle cx="10" cy="13" r="2" /><circle cx="16" cy="13" r="2" /></>,
-  holes: <><rect x="4" y="5" width="18" height="16" /><circle cx="9" cy="13" r="2.4" /><circle cx="17" cy="13" r="2.4" /></>, bolts: <><path d="M13 3v20" /><path d="M9 3h8v4H9zM9 17h8v3H9z" /></>,
+  cope: <path d="M4 6h8v5h10v9H4z" />, holes: <><rect x="4" y="5" width="18" height="16" /><circle cx="9" cy="13" r="2.4" /><circle cx="17" cy="13" r="2.4" /></>, bolts: <><path d="M13 3v20" /><path d="M9 3h8v4H9zM9 17h8v3H9z" /></>,
   rod: <path d="M13 2v22M10 6l6 2M10 10l6 2M10 14l6 2M10 18l6 2" />, angle: <path d="M7 4v18h16v-5H12V4z" />, weld: <><path d="M4 20h18M4 20V6" /><path d="M4 20l6-6v6z" fill="currentColor" /></>,
 };
 const HINT: Record<string, string> = {
-  plate: 'על כל פנים: האלמנט, המארח או פלטה', endplate: 'על האלמנט — נצמדת לקצה', cut: 'על האלמנט — במקום החיתוך', slot: 'על האלמנט', vent: 'על האלמנט',
+  plate: 'על כל פנים: האלמנט, המארח או פלטה', endplate: 'על האלמנט — נצמדת לקצה', cut: 'על האלמנט — במקום החיתוך', slot: 'על האלמנט', vent: 'על האלמנט', cope: 'על קורת I — בקצה הזה',
   holes: 'על פלטה', bolts: 'על פלטה (חורים נוספים אוטומטית)', rod: 'על כל פנים', angle: 'על כל פנים: האלמנט, המארח או פלטה', weld: 'על פלטה — מרותכת למה שהיא יושבת עליו',
 };
-const OPNAME: Record<DetailOp['k'], string> = { plate: 'פלטה', endplate: 'פלטת קצה', cut: 'חיתוך', shift: 'הסטת קצה', slot: 'חריץ', vent: 'אוורור', holes: 'חורים', bolts: 'ברגים', rod: 'מוט הברגה', weld: 'ריתוך', angle: 'זוויתן' };
-const PREFIX: Record<DetailOp['k'], string> = { plate: 'P', endplate: 'E', cut: 'C', shift: 'M', slot: 'S', vent: 'V', holes: 'H', bolts: 'B', rod: 'R', weld: 'W', angle: 'L' };
+const OPNAME: Record<DetailOp['k'], string> = { plate: 'פלטה', endplate: 'פלטת קצה', cut: 'חיתוך', shift: 'הסטת קצה', slot: 'חריץ', vent: 'אוורור', cope: 'קיטום קצה', holes: 'חורים', bolts: 'ברגים', rod: 'מוט הברגה', weld: 'ריתוך', angle: 'זוויתן' };
+const PREFIX: Record<DetailOp['k'], string> = { plate: 'P', endplate: 'E', cut: 'C', shift: 'M', slot: 'S', vent: 'V', cope: 'K', holes: 'H', bolts: 'B', rod: 'R', weld: 'W', angle: 'L' };
 const FACE_NAME: Record<string, string> = { end: 'קצה', 'a+': 'דופן במישור +', 'a-': 'דופן במישור −', 'w+': 'דופן צד +', 'w-': 'דופן צד −', hit: 'פני המגע', opp: 'פנים נגדיות', web: 'ווב', 'z+': 'פנים +', 'z-': 'פנים −' };
 const r5 = (x: number) => Math.round(x / 5) * 5;
 /** פתיחת בונה הנוסחאות משדה כלשהו */
@@ -201,7 +201,7 @@ function Studio({ siteKey: key }: { siteKey: string }) {
       const shape = tool.split(':')[1] as 'rect' | 'tri' | 'cham' | 'round';
       const onEnd = ref.on === 'main' && ref.face === 'end';
       addOp({ k: 'plate', id: nextId('plate'), ref, mode: onEnd || shape === 'tri' || shape === 'cham' ? 'stand' : 'flat', spin: '0', off: '0', shape, w: shape === 'tri' ? '150' : 'max(mb, hb) + 20', h: shape === 'tri' ? '150' : 'r5(mh/sin(ang))', t: '10', ch: shape === 'cham' ? '50' : '0', corners: [shape === 'cham', false, false, false] });
-    } else if (site.cross && ['endplate', 'cut', 'slot', 'vent'].includes(tool)) {
+    } else if (site.cross && ['endplate', 'cut', 'slot', 'vent', 'cope'].includes(tool)) {
       return err('בתושבת פטה הפטה רציפה — אין חיתוך, חריץ או פלטת קצה. בונים את התושבת מפחים על פני הקורה ופני הווב');
     } else if (tool === 'endplate') {
       if (hit.role !== 'main') return err(HINT.endplate);
@@ -220,6 +220,10 @@ function Studio({ siteKey: key }: { siteKey: string }) {
     } else if (tool === 'slot') {
       if (hit.role !== 'main') return err(HINT.slot);
       addOp({ k: 'slot', id: nextId('slot'), L: '100', w: '12', dir: 'a' });
+    } else if (tool === 'cope') {
+      if (hit.role !== 'main') return err(HINT.cope);
+      if (det.ops.some((o) => o.k === 'cope')) return err('לקצה הזה כבר יש קיטום');
+      addOp({ k: 'cope', id: nextId('cope'), topC: '100', topD: '40', botC: '', botD: '', r: '0' });
     } else if (tool === 'vent') {
       if (hit.role !== 'main') return err(HINT.vent);
       addOp({ k: 'vent', id: nextId('vent'), d: '12', at: '30' });
@@ -525,6 +529,14 @@ function OpProps({ op, det, res, patch, mate }: { op: DetailOp; det: CustomDetai
       {op.k === 'shift' && <EF label="הסטה ניצבת למישור (לאורך w)" value={op.by} onChange={(v) => patch({ by: v })} vkey={k('by')} res={res} hint="למשל חצי עובי הפח+הלשונית — הציר זז, פלטות על 'axis' נשארות" />}
       {op.k === 'slot' && <><EF label="אורך" value={op.L} onChange={(v) => patch({ L: v })} vkey={k('L')} res={res} /><EF label="רוחב" value={op.w} onChange={(v) => patch({ w: v })} vkey={k('w')} res={res} hint="עובי הלשונית + 2" /></>}
       {op.k === 'vent' && <><EF label="קוטר" value={op.d} onChange={(v) => patch({ d: v })} vkey={k('d')} res={res} /><EF label="מרחק מהקצה" value={op.at} onChange={(v) => patch({ at: v })} vkey={k('at')} res={res} /></>}
+      {op.k === 'cope' && <>
+        <EF label="עליון: אורך (ריק = בלי)" value={op.topC} onChange={(v) => patch({ topC: v })} vkey={k('topC')} res={res} />
+        <EF label="עליון: עומק" value={op.topD} onChange={(v) => patch({ topD: v })} vkey={k('topD')} res={res} />
+        <EF label="תחתון: אורך (ריק = בלי)" value={op.botC} onChange={(v) => patch({ botC: v })} vkey={k('botC')} res={res} />
+        <EF label="תחתון: עומק" value={op.botD} onChange={(v) => patch({ botD: v })} vkey={k('botD')} res={res} />
+        <EF label="רדיוס פינה (לייצור)" value={op.r} onChange={(v) => patch({ r: v })} vkey={k('r')} res={res} />
+        <Help>קיטום קצה בקורת I (IPE/HEA/HEB/HEM/INP). אורך = לאורך הקורה מהקצה, עומק = מפני האגף. מופיע במוצק, בסימון ובהערה בשרטוט החלק; אינו מצויר בקווי המתאר של שרטוט החלק.</Help>
+      </>}
       {op.k === 'holes' && <>
         <EF label="שורות (לאורך)" value={op.rows} onChange={(v) => patch({ rows: v })} vkey={k('rows')} res={res} />
         <EF label="עמודות (לרוחב)" value={op.cols} onChange={(v) => patch({ cols: v })} vkey={k('cols')} res={res} />

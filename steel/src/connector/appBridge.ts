@@ -6,6 +6,7 @@
  *   S9 `validateTemplate/validateLibrary`        ← `templatesFromDetails` / `detailsFromTemplates` (`detailLibrary.ts`)
  *   S8 `planWelds`                               ← `weldStitch` (ריתוך לסירוגין בפעולת `weld`, נקרא מ-`buildDetail`)
  *   S7 `boltLayout`                              ← `gridHoles` (הסרת חורים מרשת בפעולת holes)
+ *   S3 `copeProfile`                             ← `copeCheck` (אימות מידות קיטום קצה בפעולת cope)
  *   S10 `matchConnectors`                        ← `rankStudioFit` (דירוג פרטי סטודיו באשף, `connRegistry.candidates`)
  */
 import type { CustomDetail, ValidationIssue } from '../model/types';
@@ -15,6 +16,7 @@ import { checkBoltGroup } from './stages/boltRules';
 import { matchConnectors, type JointKind, type Rule, type SectionKind } from './stages/connMatcher';
 import { planWelds } from './stages/weldPlan';
 import { boltLayout } from './stages/boltLayout';
+import { copeProfile } from './stages/cope';
 import { isSimple, polyArea } from './stages/contour2d';
 import { summarize, type QaFact, type QaInput, type QaSummary } from './stages/qaStatus';
 import { canonicalJson, CURRENT_FORMAT, migrateTemplate, validateLibrary, type ConnectorLibrary, type ConnectorTemplate } from './stages/templateSchema';
@@ -154,4 +156,11 @@ export function gridHoles(o: { rows: number; cols: number; px: number; py: numbe
   const r = boltLayout({ kind: 'grid', rows: o.rows, cols: o.cols, px: o.px, py: o.py, anchor: 'center', origin: [0, 0], angle: 0, ring: o.ring, removed });
   if (!r.ok) return { error: r.errors[0]?.text ?? 'פריסת חורים לא תקינה' };
   return { pts: r.value.map((h) => [h.p[0], h.p[1]] as [number, number]) };
+}
+
+/** S3: אימות מידות קיטום קצה קורת I (גובה h, עובי אגף tf, אורך קטע L) — הודעות בעברית; בלי קיטום ⇒ תקין */
+export function copeCheck(o: { h: number; tf: number; L: number; r: number; top?: { c: number; d: number }; bottom?: { c: number; d: number } }): { errors: string[]; warnings: string[] } {
+  if (!o.top && !o.bottom) return { errors: [], warnings: [] };
+  const r = copeProfile({ h: o.h, L: o.L, top: o.top, bottom: o.bottom, r: o.r, tf: o.tf });
+  return r.ok ? { errors: [], warnings: r.warnings.map((w) => w.text) } : { errors: r.errors.map((e) => e.text), warnings: [] };
 }

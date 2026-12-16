@@ -7,7 +7,7 @@ import type { CustomDetail } from '../model/types';
 import { detailsFromTemplates, exportTemplates } from '../connector/appBridge';
 
 export const LIB_FORMAT = 'kayan-connection-library';
-const OPS = new Set(['cut', 'shift', 'plate', 'endplate', 'holes', 'bolts', 'slot', 'vent', 'rod', 'weld']);
+const OPS = new Set(['cut', 'shift', 'plate', 'endplate', 'holes', 'bolts', 'slot', 'vent', 'cope', 'rod', 'weld']);
 
 export function exportLibrary(details: CustomDetail[]): string {
   return JSON.stringify({ format: LIB_FORMAT, version: 1, exportedAt: new Date().toISOString(), details }, null, 1);

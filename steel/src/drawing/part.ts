@@ -1,6 +1,7 @@
 import { dot, sub, type Vec3 } from '../core/vec';
 import { approxMeasure, boxIsFree, type Box } from './layoutAudit';
 import { localFrame } from '../geometry/frame';
+import { axialExtent } from '../geometry/parts';
 import type { Fabrication, Hole, MarkedPart } from '../fab/marks';
 import type { DerivedModel } from '../model/types';
 import { getProfile } from '../profiles/library';
@@ -22,8 +23,10 @@ export function partSheet(sh: Sheet, fab: Fabrication, d: DerivedModel, mark: st
   const L = part.length;
   const s = cachedSolidPure(m);
   const ring = [...s.startRing, ...s.endRing].map(loc);
-  const umin = Math.min(...ring.map((q) => q.u)), umax = Math.max(...ring.map((q) => q.u));
-  const vmin = Math.min(...ring.map((q) => q.v)), vmax = Math.max(...ring.map((q) => q.v));
+  // S3: בקצה מקוצץ (cope) טבעת הקצה קטנה מהחתך — תיחום הגיליון לפי החתך המלא
+  const full = m.cope ? getProfile(m.profile).outline.outer.map((p) => ({ u: p.u + s.du, v: p.v + s.dv })) : [];
+  const umin = Math.min(...ring.map((q) => q.u), ...full.map((q) => q.u)), umax = Math.max(...ring.map((q) => q.u), ...full.map((q) => q.u));
+  const vmin = Math.min(...ring.map((q) => q.v), ...full.map((q) => q.v)), vmax = Math.max(...ring.map((q) => q.v), ...full.map((q) => q.v));
   const area = drawArea(sh);
   const R = { x0: area.x0 + 8, x1: area.x1 - 118, y0: area.y0 + 4, y1: area.y1 - 4 };
   const E = sh.ents;
@@ -193,6 +196,13 @@ export function partSheet(sh: Sheet, fab: Fabrication, d: DerivedModel, mark: st
       const lp = P((tOut + tIn) / 2, wc);
       line(lp, { x: lp.x + (atStart ? 6 : -6), y: yd + 6 }, 'DIM');
       text({ x: lp.x + (atStart ? 6.5 : -6.5), y: yd + 6.4 }, `חריץ ${Math.round(w * 10) / 10}×${Math.round(Math.abs(tIn - tOut))}`, 2.2, atStart ? 'left' : 'right', 'DIM');
+    }
+    if (m.cope) {
+      const fmt = (e?: { top?: { c: number; d: number }; bottom?: { c: number; d: number }; r?: number }) => e ? [e.top ? `עליון ${Math.round(e.top.c)}×${Math.round(e.top.d)}` : '', e.bottom ? `תחתון ${Math.round(e.bottom.c)}×${Math.round(e.bottom.d)}` : '', e.r ? `R${Math.round(e.r)}` : ''].filter(Boolean).join(', ') : '';
+      const atEnd = part.t1 >= axialExtent(m).tMax - 0.01;
+      const cs = part.index === 1 ? fmt(m.cope.start) : '', ce = atEnd ? fmt(m.cope.end) : '';
+      if (cs) rows.push(`קיטום קצה (cope) בהתחלה: ${cs} מ"מ (אורך × עומק)`);
+      if (ce) rows.push(`קיטום קצה (cope) בסוף: ${ce} מ"מ (אורך × עומק)`);
     }
     if (slots.length) rows.push(`חריצים: ${[...new Set(slots.map((x) => `${Math.round(x.w * 10) / 10}×${Math.round(Math.abs(x.tIn - x.mouth))}`))].join(', ')} מ"מ (רוחב × עומק) — ${slots.length} יח'`);
     // קצה בשיפוע: אורך בשני הצדדים, בציר, והיסט החיתוך + זווית בכל קצה

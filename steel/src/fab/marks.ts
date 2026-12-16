@@ -244,8 +244,12 @@ export function computeFabrication(project: Project, d: DerivedModel): Fabricati
       // חריצים: נכנסים לחתימה רק כשיש; חלק הפוך קצה-לקצה זהה
       const ss = (rev: boolean) => slots.map((x) => `${x.view}${R(rev ? p.length - x.t0 : x.t0)}>${R(rev ? p.length - x.t1 : x.t1)}/${R(x.c)}/${R(x.w)}`).sort().join(';');
       const cont = m.contour ? `C${m.contour.map((q) => `${R(q.s)},${R(q.u)}`).join(';')}` : '';
-      const fwd = [m.kind, p.profile, p.material, R(p.length), cutStart, cutEnd, hs(false), cont, ...(slots.length ? [`S${ss(false)}`] : [])].join('|');
-      const rev = holes.some((h) => h.face === 'section') || cont ? fwd : [m.kind, p.profile, p.material, R(p.length), cutEnd, cutStart, hs(true), cont, ...(slots.length ? [`S${ss(true)}`] : [])].join('|');
+      // S3: קיטום קצה (cope) נכנס לחתימה רק כשיש — חלקים בלי קיטום שומרים על החתימה הקודמת
+      const ck = (e?: { top?: { c: number; d: number }; bottom?: { c: number; d: number }; r?: number }) => (e ? `${e.top ? `t${R(e.top.c)}x${R(e.top.d)}` : ''}${e.bottom ? `b${R(e.bottom.c)}x${R(e.bottom.d)}` : ''}r${R(e.r ?? 0)}` : '');
+      const cpS = first ? ck(m.cope?.start) : '', cpE = last ? ck(m.cope?.end) : '';
+      const cpF = cpS || cpE ? [`K${cpS}~${cpE}`] : [], cpR = cpS || cpE ? [`K${cpE}~${cpS}`] : [];
+      const fwd = [m.kind, p.profile, p.material, R(p.length), cutStart, cutEnd, hs(false), cont, ...(slots.length ? [`S${ss(false)}`] : []), ...cpF].join('|');
+      const rev = holes.some((h) => h.face === 'section') || cont ? fwd : [m.kind, p.profile, p.material, R(p.length), cutEnd, cutStart, hs(true), cont, ...(slots.length ? [`S${ss(true)}`] : []), ...cpR].join('|');
       const sig = rev < fwd ? rev : fwd;
       const isRev = sig !== fwd;
       const hShape = holes.map((h) => `${h.face}${sideOf(h)}/${R(h.c)}/${h.d}${h.slot ? `x${h.slot}` : ''}${h.face === 'section' ? `/${R(h.t)}` : ''}`);
