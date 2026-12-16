@@ -76,3 +76,40 @@ describe('WIRE2 S10 דירוג', () => {
     expect(rankStudioFit(s, [])).toBeNull();
   });
 });
+
+import { gridHoles } from '../src/connector/appBridge';
+describe('WIRE2 S7 הסרת חורים מרשת', () => {
+  const holesOf = (rm: string | undefined) => {
+    const det = preset();
+    det.ops = det.ops.map((o) => (o.k === 'holes' && o.id === 'H1' ? { ...o, rows: '3', cols: '3', ...(rm !== undefined ? { removed: rm } : {}) } : o)) as DetailOp[];
+    return buildDetail(site(), det);
+  };
+  const pos = (r: ReturnType<typeof buildDetail>) => r.conn.bolts.map((b) => `${b.p.x.toFixed(2)},${b.p.y.toFixed(2)},${b.p.z.toFixed(2)}`);
+  it('WIRE2-07 בלי removed / removed ריק — תוצאה זהה בדיוק', () => {
+    const a = holesOf(undefined), b = holesOf('  ');
+    expect(JSON.stringify(a.conn.bolts)).toBe(JSON.stringify(b.conn.bolts));
+    expect(a.conn.bolts.length).toBeGreaterThan(1);
+  });
+  it('WIRE2-08 הסרת כל החורים חוץ מאחד, לכל תא ברשת 3×3 — איחוד הברגים = בדיוק הברגים של הרשת המלאה', () => {
+    const a = holesOf(undefined);
+    const all: string[] = [];
+    for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) {
+      const rm = []; for (let r2 = 0; r2 < 3; r2++) for (let c2 = 0; c2 < 3; c2++) if (r2 !== r || c2 !== c) rm.push(`${c2},${r2}`);
+      const one = holesOf(rm.join(';'));
+      expect(Object.keys(one.errors).filter((k) => k !== 'B1')).toEqual([]); // חור בודד שלא על חומר ⇒ שגיאת הבורג הקיימת, לא של הרשת
+      all.push(...pos(one));
+    }
+    expect(all.sort()).toEqual(pos(a).sort());
+    // והסרה חלקית אכן מורידה בורג כשהחור הוא אחד מהקיימים
+    const rmAll = [] as string[]; for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) rmAll.push(`${c},${r}`);
+    expect(holesOf(rmAll.slice(0, 8).join(';')).conn.bolts.length).toBeLessThanOrEqual(1);
+  });
+  it('WIRE2-09 אינדקס מחוץ לרשת / פורמט שגוי ⇒ שגיאה בעברית', () => {
+    expect(Object.values(holesOf('5,5').errors).join(' ')).toMatch(/אינדקס|הסרת/);
+    expect(Object.values(holesOf('abc').errors).join(' ')).toMatch(/בפורמט/);
+  });
+  it('WIRE2-10 gridHoles יחידה: סדר שורות ואז עמודות, ממורכז', () => {
+    const g = gridHoles({ rows: 2, cols: 2, px: 60, py: 40, removed: '1,0' }) as { pts: [number, number][] };
+    expect(g.pts).toEqual([[-30, -20], [-30, 20], [30, 20]]);
+  });
+});

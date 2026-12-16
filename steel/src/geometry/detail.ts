@@ -3,7 +3,7 @@ import CONN_LIBRARY from './data/connLibrary.json';
 import { tryExpr, type Vars } from '../core/expr';
 import { getProfile, tryProfile } from '../profiles/library';
 import type { BoltInfo, Connection, CustomDetail, SiteAnchor, DetailOp, DetailParam, DetailRef, Member, Project, ValidationIssue, WeldInfo } from '../model/types';
-import { boltRuleIssues, weldStitch } from '../connector/appBridge';
+import { boltRuleIssues, gridHoles, weldStitch } from '../connector/appBridge';
 import { localFrame } from './frame';
 import { memberSolid } from './solid';
 import { axialExtent } from './parts';
@@ -482,6 +482,11 @@ export function buildDetail(site: Site, det: CustomDetail, opts: { connId?: stri
         const along = ev(op.ref.along, `${op.id}.along`), across = ev(op.ref.across, `${op.id}.across`);
         Object.assign(vals, { [`${op.id}.px`]: px, [`${op.id}.py`]: py, [`${op.id}.d0`]: d0 });
         const cs: Vec3[] = [];
+        if (op.removed && op.removed.trim()) {
+          const g = gridHoles({ rows, cols, px, py, ring: op.ring, removed: op.removed });
+          if ('error' in g) { errors[op.id] = g.error; continue; }
+          for (const [x, y] of g.pts) cs.push(at(fr, along + y, across + x));
+        } else
         for (let i = 0; i < rows; i++) for (let j = 0; j < cols; j++) if (!op.ring || i === 0 || i === rows - 1 || j === 0 || j === cols - 1) cs.push(at(fr, along + (i - (rows - 1) / 2) * py, across + (j - (cols - 1) / 2) * px));
         holeSets.set(op.id, { cs, axis: op.rev !== undefined && ev(op.rev, `${op.id}.rev`) ? scale(fr.n, -1) : fr.n, d0, plate: op.ref.on });
       } else if (op.k === 'bolts') {

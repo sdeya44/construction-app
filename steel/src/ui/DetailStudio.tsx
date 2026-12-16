@@ -531,6 +531,7 @@ function OpProps({ op, det, res, patch, mate }: { op: DetailOp; det: CustomDetai
         <EF label="מרווח לרוחב" value={op.px} onChange={(v) => patch({ px: v })} vkey={k('px')} res={res} testId={`ds-${op.id}-px`} />
         <EF label="מרווח לאורך" value={op.py} onChange={(v) => patch({ py: v })} vkey={k('py')} res={res} />
         <EF label="קוטר חור" value={op.d0} onChange={(v) => patch({ d0: v })} vkey={k('d0')} res={res} />
+        <label className="ef"><span className="ef-l">הסרת חורים (עמודה,שורה; ...)</span><input className="inp" dir="ltr" placeholder="0,1; 2,0" value={op.removed ?? ''} onChange={(e) => patch({ removed: e.target.value || undefined })} data-testid={`ds-${op.id}-removed`} /></label>
         {refEditor(op.ref)}
       </>}
       {op.k === 'bolts' && <>

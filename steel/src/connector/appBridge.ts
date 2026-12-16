@@ -5,6 +5,7 @@
  *   S11 `summarize`                              ← `issuesToQa` / `qaOfIssues` (כרטיס בעורך החיבור)
  *   S9 `validateTemplate/validateLibrary`        ← `templatesFromDetails` / `detailsFromTemplates` (`detailLibrary.ts`)
  *   S8 `planWelds`                               ← `weldStitch` (ריתוך לסירוגין בפעולת `weld`, נקרא מ-`buildDetail`)
+ *   S7 `boltLayout`                              ← `gridHoles` (הסרת חורים מרשת בפעולת holes)
  *   S10 `matchConnectors`                        ← `rankStudioFit` (דירוג פרטי סטודיו באשף, `connRegistry.candidates`)
  */
 import type { CustomDetail, ValidationIssue } from '../model/types';
@@ -13,6 +14,7 @@ import { BOLT_TABLE } from './boltTable';
 import { checkBoltGroup } from './stages/boltRules';
 import { matchConnectors, type JointKind, type Rule, type SectionKind } from './stages/connMatcher';
 import { planWelds } from './stages/weldPlan';
+import { boltLayout } from './stages/boltLayout';
 import { isSimple, polyArea } from './stages/contour2d';
 import { summarize, type QaFact, type QaInput, type QaSummary } from './stages/qaStatus';
 import { canonicalJson, CURRENT_FORMAT, migrateTemplate, validateLibrary, type ConnectorLibrary, type ConnectorTemplate } from './stages/templateSchema';
@@ -135,4 +137,21 @@ export function rankStudioFit(site: { mainFam: string; hostFam: string; ang: num
   const r = matchConnectors({ kind: 'beam-end', support, beam, angle: Math.max(0, Math.min(180, site.ang)), gap: 0 }, rules);
   if (!r.ok) return null;
   return new Map(r.value.map((m) => [m.id, { score: m.score, ok: m.ok, why: m.reasons[0]?.textHe ?? '' }]));
+}
+
+/**
+ * S7: רשת חורים ממורכזת (כמו פעולת `holes` הקיימת) עם הסרת חורים נבחרים.
+ * `removed` = "עמודה,שורה" מופרדים בנקודה-פסיק (אינדקס מ-0, עמודה לפי px, שורה לפי py).
+ * מחזיר נקודות [across, along] ביחס למרכז הרשת, באותו סדר של הלולאה הקיימת; או הודעת שגיאה בעברית.
+ */
+export function gridHoles(o: { rows: number; cols: number; px: number; py: number; ring?: boolean; removed: string }): { pts: [number, number][] } | { error: string } {
+  const removed: [number, number][] = [];
+  for (const part of o.removed.split(/[;\n]/).map((x) => x.trim()).filter(Boolean)) {
+    const m = /^(\d+)\s*[,\s]\s*(\d+)$/.exec(part);
+    if (!m) return { error: `הסרת חורים: "${part}" אינו בפורמט עמודה,שורה` };
+    removed.push([Number(m[1]), Number(m[2])]);
+  }
+  const r = boltLayout({ kind: 'grid', rows: o.rows, cols: o.cols, px: o.px, py: o.py, anchor: 'center', origin: [0, 0], angle: 0, ring: o.ring, removed });
+  if (!r.ok) return { error: r.errors[0]?.text ?? 'פריסת חורים לא תקינה' };
+  return { pts: r.value.map((h) => [h.p[0], h.p[1]] as [number, number]) };
 }
