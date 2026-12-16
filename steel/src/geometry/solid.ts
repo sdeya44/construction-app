@@ -190,7 +190,7 @@ export function clipRing(r: P2[], lo: number, hi: number): P2[] {
   return q.filter((p, i) => { const n = q[(i + 1) % q.length]; return Math.hypot(p.u - n.u, p.v - n.v) > 1e-7; });
 }
 
-function copedSolid(m: Member, f: ReturnType<typeof localFrame>, outer: P2[], vTop: number, vBot: number, startPlane: Plane, endPlane: Plane, place: (p: P2, base: Vec3, plane: Plane) => Vec3, du: number, dv: number): Solid | null {
+function copedSolid(m: Member, f: ReturnType<typeof localFrame>, outer: P2[], vTop: number, vBot: number, startPlane: Plane, endPlane: Plane, place: (p: P2, base: Vec3, plane: Plane) => Vec3, du: number, dv: number, noArc = false): Solid | null {
   const cp = m.cope!;
   const tOf = (q: Vec3) => dot(sub(q, m.start), f.ex);
   const sT = Math.min(...outer.map((p) => tOf(place(p, m.start, startPlane))));
@@ -198,18 +198,45 @@ function copedSolid(m: Member, f: ReturnType<typeof localFrame>, outer: P2[], vT
   const stS = [cp.start?.top?.c ?? 0, cp.start?.bottom?.c ?? 0].map((c) => sT + c);
   const stE = [cp.end?.top?.c ?? 0, cp.end?.bottom?.c ?? 0].map((c) => eT - c);
   if (Math.max(...stS) >= Math.min(...stE) - 1e-6 || Math.max(...stS) >= eT || Math.min(...stE) <= sT) return null; // קיטומים חופפים/ארוכים מהאלמנט — לא נבנה מוצק מדורג
-  const stations = [...new Set([...(cp.start?.top ? [stS[0]] : []), ...(cp.start?.bottom ? [stS[1]] : []), ...(cp.end?.top ? [stE[0]] : []), ...(cp.end?.bottom ? [stE[1]] : [])])].sort((a, b) => a - b);
-  const ts = [sT, ...stations, eT];
-  const planes: Plane[] = [startPlane, ...stations.map((t) => ({ point: add(m.start, scale(f.ex, t)), normal: f.ex })), endPlane];
-  const rangeAt = (t: number): { lo: number; hi: number } => {
+  // רשימת קיטומים; רדיוס (r) מוגבל לאורך ולעומק הקיטום. הקשת: רבע עיגול משיק לרצפת הקיטום ולדופן האנכית (כמו copeProfile ב-S3)
+  type Notch = { end: 's' | 'e'; top: boolean; c: number; d: number; r: number };
+  const notches: Notch[] = [];
+  for (const [end, e] of [['s', cp.start], ['e', cp.end]] as const) {
+    if (!e) continue;
+    for (const [top, n] of [[true, e.top], [false, e.bottom]] as const) {
+      if (!n) continue;
+      notches.push({ end, top, c: n.c, d: n.d, r: noArc ? 0 : Math.max(0, Math.min(e.r ?? 0, n.c, n.d)) });
+    }
+  }
+  const ARC_N = 8;
+  const tpOf = (n: Notch, t: number) => (n.end === 's' ? t - sT : eT - t);
+  /** טווח v חי בתחנה t; side=+1 הגבול מימין (t גדל), −1 משמאל */
+  const rangeAt = (t: number, side: 1 | -1): { lo: number; hi: number } => {
     let lo = vBot, hi = vTop;
-    const a = cp.start, b = cp.end;
-    if (a?.top && t < sT + a.top.c) hi = Math.min(hi, vTop - a.top.d);
-    if (a?.bottom && t < sT + a.bottom.c) lo = Math.max(lo, vBot + a.bottom.d);
-    if (b?.top && t > eT - b.top.c) hi = Math.min(hi, vTop - b.top.d);
-    if (b?.bottom && t > eT - b.bottom.c) lo = Math.max(lo, vBot + b.bottom.d);
+    for (const n of notches) {
+      const tp = tpOf(n, t), sd = n.end === 's' ? side : -side;
+      const inside = tp < n.c - 1e-6 || (Math.abs(tp - n.c) <= 1e-6 && sd < 0);
+      if (!inside) continue;
+      let red = n.d;
+      if (n.r > 0 && tp > n.c - n.r) { const x = Math.min(tp - (n.c - n.r), n.r); red = n.d - n.r + Math.sqrt(Math.max(0, n.r * n.r - x * x)); }
+      if (n.top) hi = Math.min(hi, vTop - red); else lo = Math.max(lo, vBot + red);
+    }
     return { lo, hi };
   };
+  const raw: number[] = [];
+  for (const n of notches) {
+    const tps = n.r > 0 ? Array.from({ length: ARC_N + 1 }, (_, j) => n.c - n.r + (n.r * j) / ARC_N) : [n.c];
+    // תחנות נוספות היכן שעומק הקיטום חוצה גובה של קודקוד בחתך (סיבוב/גבול אגף) — שם משתנה הטופולוגיה של הטבעת
+    if (n.r > 0) for (const L of new Set(outer.map((p) => p.v))) {
+      const red = n.top ? vTop - L : L - vBot, q = red - (n.d - n.r);
+      if (q > 1e-6 && q < n.r - 1e-6) tps.push(n.c - n.r + Math.sqrt(n.r * n.r - q * q));
+    }
+    for (const tp of tps) raw.push(n.end === 's' ? sT + tp : eT - tp);
+  }
+  const stations: number[] = [];
+  for (const t of raw.filter((t) => t > sT + 1e-6 && t < eT - 1e-6).sort((a, b) => a - b)) if (!stations.length || t - stations[stations.length - 1] > 1e-6) stations.push(t);
+  const ts = [sT, ...stations, eT];
+  const planes: Plane[] = [startPlane, ...stations.map((t) => ({ point: add(m.start, scale(f.ex, t)), normal: f.ex })), endPlane];
   const tris: number[] = [], edges: number[] = [];
   const pushTri = (a: Vec3, b: Vec3, c: Vec3) => tris.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);
   const seg = (a: Vec3, b: Vec3) => edges.push(a.x, a.y, a.z, b.x, b.y, b.z);
@@ -226,26 +253,34 @@ function copedSolid(m: Member, f: ReturnType<typeof localFrame>, outer: P2[], vT
   };
   let startRing: Vec3[] = [], endRing: Vec3[] = [];
   const nIv = ts.length - 1;
-  const rings: P2[][] = [];
+  const first: P2[][] = [], last: P2[][] = [];
   for (let k = 0; k < nIv; k++) {
-    const { lo, hi } = rangeAt((ts[k] + ts[k + 1]) / 2);
-    const R = clipRing(outer, lo, hi);
-    rings.push(R);
-    const S = placeRing(R, planes[k]), E = placeRing(R, planes[k + 1]);
-    const n = R.length;
+    const a = rangeAt(ts[k], 1), b = rangeAt(ts[k + 1], -1), mid = rangeAt((ts[k] + ts[k + 1]) / 2, 1);
+    const Rm = clipRing(outer, mid.lo, mid.hi);
+    // בקצה האינטרוול שעומד בדיוק על גובה קודקוד, הטבעת מאבדת קודקוד כפול; מזיזים 1e-4 מ"מ לכיוון הפנים כדי לשמור על אותה טופולוגיה
+    const ringAt = (e: { lo: number; hi: number }): P2[] => {
+      let R = clipRing(outer, e.lo, e.hi);
+      if (R.length !== Rm.length) R = clipRing(outer, e.lo + Math.sign(mid.lo - e.lo) * 1e-4, e.hi + Math.sign(mid.hi - e.hi) * 1e-4);
+      return R;
+    };
+    const R0 = ringAt(a), R1 = ringAt(b);
+    if (R0.length !== R1.length) return noArc ? null : copedSolid(m, f, outer, vTop, vBot, startPlane, endPlane, place, du, dv, true); // טופולוגיה משתנה בין התחנות — חוזרים לקיטום מדורג
+    first.push(R0); last.push(R1);
+    const S = placeRing(R0, planes[k]), E = placeRing(R1, planes[k + 1]);
+    const n = R0.length;
     for (let i = 0; i < n; i++) {
       const j = (i + 1) % n;
       pushTri(S[i], S[j], E[j]); pushTri(S[i], E[j], E[i]);
-      if (isSharp(R, i)) seg(S[i], E[i]);
+      if (isSharp(R0, i)) seg(S[i], E[i]);
     }
     if (k === 0) startRing = S;
     if (k === nIv - 1) endRing = E;
   }
-  face(rings[0]!, startPlane, scale(f.ex, -1));
-  face(rings[nIv - 1]!, endPlane, f.ex);
-  // פאות מדרגה בכל תחנה: החומר של הצד הגדול שנחשף לצד הקטן (נורמל לכיוון הקטע הקטן)
+  face(first[0]!, startPlane, scale(f.ex, -1));
+  face(last[nIv - 1]!, endPlane, f.ex);
+  // פאות מדרגה בכל תחנה עם קפיצה: החומר של הצד הגדול שנחשף לצד הקטן (נורמל לכיוון הקטע הקטן)
   for (let k = 0; k < nIv - 1; k++) {
-    const A = rangeAt((ts[k] + ts[k + 1]) / 2), B = rangeAt((ts[k + 1] + ts[k + 2]) / 2);
+    const A = rangeAt(ts[k + 1], -1), B = rangeAt(ts[k + 1], 1);
     const plane = planes[k + 1]!;
     if (Math.abs(A.hi - B.hi) > 1e-9) { // פס עליון
       const bigIsA = A.hi > B.hi;

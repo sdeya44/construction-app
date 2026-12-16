@@ -103,6 +103,25 @@ describe('COPE S3 מקצה לקצה: מודל נגזר, סימון, שרטוט �
   const p0 = newProject('cp2', defaultBuilding());
   const d0 = generate(p0);
   const pick = () => { for (const m of d0.members.filter((x) => /^(IPE|HEA|HEB|HEM|INP)/.test(x.profile) && x.kind !== 'purlin')) for (const e of ['start', 'end'] as const) { const s = findSite(d0.members, m, e); if (s && !s.cross && !s.mid) return { m, e, s }; } return null; };
+  it('COPE-14 רדיוס מקצה לקצה: משקל החלק קטן פחות מבלי רדיוס, ובשרטוט יותר קווי מתאר (קשת מפוסלת) מהקיטום המדורג', () => {
+    const t = pick()!;
+    const run = (r: string) => {
+      const det = structuredClone(detailPresets().find((x) => x.id === 'preset-plate-plate')!) as CustomDetail;
+      det.ops = [...det.ops, { k: 'cope', id: 'K1', topC: '100', topD: '40', botC: '', botD: '', r } as DetailOp];
+      const p1 = { ...p0, customDetails: [det], detailAssign: { [t.s.key]: det.id } };
+      const d1 = generate(p1), f1 = computeFabrication(p1, d1);
+      const part = f1.parts.find((x) => x.memberId === t.m.id)!;
+      const sh = newSheet('A3', {} as never, 10);
+      partSheet(sh, f1, d1, part.mark);
+      return { w: part.weight, n: sh.ents.filter((e) => e.k === 'line' && e.layer === 'OUTLINE').length, ce: (t.e === 'start' ? d1.byId.get(t.m.id)!.cope?.start : d1.byId.get(t.m.id)!.cope?.end) };
+    };
+    const a = run('0'), b = run('20');
+    expect(b.ce?.r).toBe(20);
+    expect(b.w).toBeGreaterThan(a.w); // הקשת משאירה חומר
+    expect(a.w - b.w).toBeLessThan(0); // (הפרש קטן: ~ r²(1−π/4)·tw)
+    expect(b.w - a.w).toBeLessThan(0.2); // פחות מ-200 גרם
+    expect(b.n).toBeGreaterThan(a.n);
+  });
   it('COPE-10 הפרט מוחל: member.cope במודל הנגזר, החתימה משתנה, ההערה בשרטוט החלק', () => {
     const t = pick()!;
     const det = structuredClone(detailPresets().find((x) => x.id === 'preset-plate-plate')!) as CustomDetail;
@@ -132,5 +151,46 @@ describe('COPE S3 מקצה לקצה: מודל נגזר, סימון, שרטוט �
     const outl = (x: typeof sh) => x.ents.filter((e) => e.k === 'line' && e.layer === 'OUTLINE').length;
     expect(outl(sh)).toBeGreaterThan(outl(sh0));
     expect(sh0.ents.filter((e) => e.k === 'text' && (e as { s: string }).s === '40' && e.layer === 'DIM').length).toBe(0);
+  });
+  it('COPE-11 רדיוס r>0 במוצק: נפח = מלא − ∫שטח(עומק(x))dx, קשת משיקה, ונפח גדול מקיטום מדורג ללא רדיוס', () => {
+    const full = Math.abs(vol(memberSolid(mem()).tris));
+    const c = 100, d = 40, r = 20;
+    const v = vol(memberSolid(mem({ start: { top: { c, d }, r } })).tris);
+    expect(v).toBeGreaterThan(0);
+    let exp = notchTop(d) * (c - r);
+    const N = 400;
+    for (let j = 0; j < N; j++) { const x = (r * (j + 0.5)) / N; exp += notchTop(d - r + Math.sqrt(r * r - x * x)) * (r / N); }
+    expect(Math.abs(Math.abs(v) - (full - exp))).toBeLessThan(1500); // קשת מקורבת ב-8 פאות: סטייה ~0.01% מנפח החלק (לא טעות נפח)
+    const stair = Math.abs(vol(memberSolid(mem({ start: { top: { c, d } } })).tris));
+    expect(Math.abs(v)).toBeGreaterThan(stair); // הקשת משאירה יותר חומר מהפינה החדה
+    expect(memberSolid(mem({ start: { top: { c, d }, r } })).tris.length).toBeGreaterThan(memberSolid(mem({ start: { top: { c, d } } })).tris.length);
+  });
+  it('COPE-12 רדיוס שחוצה את גבול האגף/ווב/סיבוב (שינוי טופולוגיה) — עדיין קשת תקינה (יותר חומר מהפינה החדה, פחות מהמלא); r גדול מהקיטום מוגבל', () => {
+    const stair = vol(memberSolid(mem({ start: { top: { c: 100, d: 14 } } })).tris);
+    const withR = vol(memberSolid(mem({ start: { top: { c: 100, d: 14 }, r: 10 } })).tris);
+    expect(withR).toBeGreaterThan(0);
+    const full = Math.abs(vol(memberSolid(mem()).tris));
+    expect(withR).toBeGreaterThan(Math.abs(stair)); // הקשת משאירה חומר בפינה
+    expect(withR).toBeLessThan(full);
+    const big = vol(memberSolid(mem({ start: { top: { c: 100, d: 40 }, r: 999 } })).tris); // r מוגבל ל-min(c,d)=40
+    expect(big).toBeGreaterThan(0);
+  });
+  it('COPE-13 קיטום תחתון+קצה סוף עם רדיוס — נפח חיובי ותואם שטח', () => {
+    const full = Math.abs(vol(memberSolid(mem()).tris));
+    const v = vol(memberSolid(mem({ end: { bottom: { c: 80, d: 30 }, r: 15 } })).tris);
+    let exp = notchBot(30) * (80 - 15);
+    const N = 400;
+    for (let j = 0; j < N; j++) { const x = (15 * (j + 0.5)) / N; exp += notchBot(30 - 15 + Math.sqrt(15 * 15 - x * x)) * (15 / N); }
+    expect(Math.abs(Math.abs(v) - (full - exp))).toBeLessThan(1500);
+  });
+});
+
+import { cachedSolidPure } from '../src/drawing/solidCache';
+describe('COPE מטמון מוצקים', () => {
+  it('COPE-15 מפתח המטמון כולל cope ו-r: אותו אלמנט עם/בלי קיטום/רדיוס מחזיר מוצק שונה (באג: המטמון התעלם מ-cope)', () => {
+    const a = cachedSolidPure(mem()), b = cachedSolidPure(mem({ start: { top: { c: 100, d: 40 } } })), c = cachedSolidPure(mem({ start: { top: { c: 100, d: 40 }, r: 20 } }));
+    expect(b.tris.length).not.toBe(a.tris.length);
+    expect(c.tris.length).not.toBe(b.tris.length);
+    expect(cachedSolidPure(mem()).tris.length).toBe(a.tris.length);
   });
 });

@@ -223,8 +223,19 @@ function copeLoss(m: Member, pr: ReturnType<typeof getProfile>, first: boolean, 
   const vTop = Math.max(...outer.map((p) => p.v)), vBot = Math.min(...outer.map((p) => p.v)), full = area(outer);
   let mm3 = 0;
   for (const e of [first ? m.cope.start : undefined, last ? m.cope.end : undefined]) {
-    if (e?.top) mm3 += (full - area(clipRing(outer, -1e9, vTop - e.top.d))) * e.top.c;
-    if (e?.bottom) mm3 += (full - area(clipRing(outer, vBot + e.bottom.d, 1e9))) * e.bottom.c;
+    if (!e) continue;
+    // שטח הנגרע בעומק red; האינטגרל לאורך הקיטום: חלק שטוח מדויק + קשת (רדיוס r) בדגימה
+    const loss = (n: { c: number; d: number }, top: boolean): number => {
+      const at = (red: number) => full - area(top ? clipRing(outer, -1e9, vTop - red) : clipRing(outer, vBot + red, 1e9));
+      const r = Math.max(0, Math.min(e.r ?? 0, n.c, n.d));
+      if (r <= 0) return at(n.d) * n.c;
+      const N = 64;
+      let a = at(n.d) * (n.c - r);
+      for (let j = 0; j < N; j++) { const x = (r * (j + 0.5)) / N; a += at(n.d - r + Math.sqrt(Math.max(0, r * r - x * x))) * (r / N); }
+      return a;
+    };
+    if (e.top) mm3 += loss(e.top, true);
+    if (e.bottom) mm3 += loss(e.bottom, false);
   }
   return (mm3 * density) / 1e9;
 }

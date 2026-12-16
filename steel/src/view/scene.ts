@@ -20,7 +20,7 @@ export function groupColor(m: Member): number | undefined {
 
 const solidCache = new Map<string, Solid>();
 function solidKey(m: Member) {
-  return JSON.stringify([m.start, m.end, m.profile, m.rollDeg, m.mirror, m.anchor, m.refUp, m.startCut, m.endCut, m.snip]);
+  return JSON.stringify([m.start, m.end, m.profile, m.rollDeg, m.mirror, m.anchor, m.refUp, m.startCut, m.endCut, m.snip, m.cope]);
 }
 export function clearSceneCache() { solidCache.clear(); }
 export function cachedSolid(m: Member): Solid {
