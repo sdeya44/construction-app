@@ -1565,3 +1565,17 @@ span.step-done-b { color: #1f7a45; font-size: 12px; font-weight: 600; }
 .tp-val { font-size: 15px; font-weight: 700; color: var(--brand); direction: ltr; text-align: end; }
 .tp-help, .tp-used { font-size: 12px; color: var(--muted); }
 .tp-used { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+
+/* 1.138.0 */
+.op-refs { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; font-size: 12px; }
+.ss-ops li { border-inline-start: 3px solid transparent; }
+.ss-ops li.k-plate, .ss-ops li.k-endplate { border-inline-start-color: #2f7d5b; }
+.ss-ops li.k-holes, .ss-ops li.k-bolts { border-inline-start-color: #c27a14; }
+.ss-ops li.k-weld { border-inline-start-color: #b4372e; }
+.ss-ops li.k-cut, .ss-ops li.k-shift, .ss-ops li.k-slot, .ss-ops li.k-cope, .ss-ops li.k-vent { border-inline-start-color: #3d6fb4; }
+.ds-steps { display: block !important; background: var(--brand-soft); border-radius: 8px; padding: 8px 10px; cursor: default; }
+.ds-steps ol { margin: 4px 0 0; padding-inline-start: 18px; font-size: 12px; line-height: 1.6; }
+.sl-badge { margin-inline-start: 6px; font-size: 10px; color: var(--brand-ink); background: var(--brand-soft); border-radius: 999px; padding: 0 6px; }
+.vr-kind { font-size: 10px; border-radius: 999px; padding: 0 6px; background: var(--panel-2); border: 1px solid var(--line); }
+.vr-kind.fixed { background: #fff3d6; border-color: #e6c36a; color: #7a5a00; }
+.vr-unused { color: var(--warn, #b4690e); }

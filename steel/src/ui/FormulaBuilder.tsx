@@ -21,13 +21,24 @@ export const FN_HE: Record<string, string> = {
 };
 
 /** שם קריא למשתנה */
+/** הסברים למשתנים שבפרטים המובנים שאין להם `note` בנתונים (השם אחיד בכל הפרטים שמשתמשים בו) */
+export const VAR_NOTE: Record<string, string> = {
+  edge: 'מרחק בורג מקצה (לאורך הציר)', pitch: 'מרחק בין שורות ברגים', endDist: 'מרחק מהבורג האחרון לקצה האלמנט', gauge: 'מרחק בין עמודות ברגים (לרוחב)', rows: 'מספר שורות ברגים',
+  cs: 'קוסינוס זווית הפגיעה', sn: 'סינוס זווית הפגיעה', k: 'מקדם הטיה (sin מוגבל מלמטה, למניעת חלוקה בקטן)', sLast: 'מיקום הבורג האחרון לאורך הציר', tongueL: 'אורך הלשונית',
+  nA: 'מספר ברגים בכיוון א', pA: 'מרחק בין ברגים בכיוון א', nB: 'מספר ברגים בכיוון ב', pB: 'מרחק בין ברגים בכיוון ב',
+  d: 'קוטר בורג', d0: 'קוטר חור (בורג + מרווח)', e: 'מרחק בורג מקצה (לפי קוטר החור)', sb1: 'מיקום שורת ברגים ראשונה לאורך הציר', sb2: 'מיקום שורת ברגים שנייה', sm: 'אמצע בין שתי שורות הברגים',
+  h: 'גובה חתך האלמנט', tw: 'עובי ווב האלמנט', b: 'רוחב חתך האלמנט',
+  wdFT: 'אורך ריתוך — אגף עליון', wdFB: 'אורך ריתוך — אגף תחתון', wdWL: 'אורך ריתוך — ווב שמאל', wdWR: 'אורך ריתוך — ווב ימין', wdSL: 'אורך ריתוך — דופן שמאל', wdSR: 'אורך ריתוך — דופן ימין',
+};
+export const noteOf = (name: string, det?: CustomDetail) => det?.vars.find((x) => x.name === name)?.note || VAR_NOTE[name] || '';
+
 export function varLabel(name: string, det?: CustomDetail): string {
   const lo = name.toLowerCase();
   if (VAR_HE[lo]) return VAR_HE[lo];
   const m = /^([A-Za-z]+\d+)\.(\w+)$/.exec(name);
   if (m) return `${FIELD_HE[m[2]] ?? m[2]} ${m[1].toUpperCase()}`;
   const v = det?.vars.find((x) => x.name.toLowerCase() === lo);
-  if (v) return v.note ? `${v.note} (${v.name})` : v.name;
+  if (v) return noteOf(v.name, det) ? `${noteOf(v.name, det)} (${v.name})` : v.name;
   return name;
 }
 

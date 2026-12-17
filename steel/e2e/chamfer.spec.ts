@@ -15,6 +15,7 @@ test('CHAM-E1: רצף מלא בממשק — יצירה, החלה, שינוי פ�
   await expect(page.getByTestId('ds-checks')).toContainText('אין התנגשויות');
   await page.getByTestId('ds-op-P1').click();
   for (const i of [1, 2, 3, 4]) await expect(page.getByTestId(`ds-P1-c${i}`)).toHaveValue(`k${i}`); // פינות לפי פרמטר
+  await page.getByTestId('ds-adv').click(); // 1.138.0: כרטיס בחירת הפרמטרים — בתצוגה מתקדמת
   await expect(page.getByTestId('ds-params')).toBeVisible();
   await shot(page, 'CHAM_E1_studio');
   // 2. החלה על כל הדומים

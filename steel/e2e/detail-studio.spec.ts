@@ -175,7 +175,9 @@ test('DS-VARS: מידות עיקריות בשמות קריאים, נגזרות �
   const ft = page.getByTestId('ds-var-ft');
   await expect(ft).toContainText('עובי פח');
   await expect(ft).toContainText('משפיע על');
-  // נגזרות — מקופלות; חיפוש פותח אותן
+  // נגזרות — בתצוגה מתקדמת, מקופלות; חיפוש פותח אותן
+  await expect(page.getByTestId('ds-vars-derived')).toHaveCount(0); // תצוגה פשוטה: מוסתרות
+  await page.getByTestId('ds-adv').click();
   await expect(page.getByTestId('ds-vars-derived')).not.toHaveAttribute('open', '');
   await page.getByTestId('ds-var-search').fill('sTip');
   await expect(page.getByTestId('ds-vars-derived')).toHaveAttribute('open', '');
@@ -189,5 +191,41 @@ test('DS-VARS: מידות עיקריות בשמות קריאים, נגזרות �
   await expect(page.getByTestId('ds-tagpop')).toHaveCount(0);
   // תגית של משתנה בפרט: עריכת נוסחה ישירות
   await page.getByTestId('ds-op-F1').click();
+  expect(errors).toEqual([]);
+});
+
+test('DS-SIMPLE: תצוגה פשוטה כברירת מחדל (בלי נגזרות וכרטיס פרמטרים), מתקדמת מציגה הכול; הסברים לכל משתנה; מידות הפעולה; סימון קבוע/מחושב; שלבים בפרט ריק', async ({ page }) => {
+  const errors = await boot(page);
+  await openStudio(page);
+  await expect(page.getByTestId('ds-adv')).toContainText('פשוטה');
+  await expect(page.getByTestId('ds-params')).toHaveCount(0);
+  await expect(page.getByTestId('ds-vars-hidden')).toBeVisible();
+  // קבוע/מחושב
+  await expect(page.getByTestId('ds-var-d')).toContainText('קבוע');
+  // מידות הפעולה הנבחרת — צ'יפים, ולחיצה פותחת חלונית מידה
+  await page.getByTestId('ds-op-F1').click();
+  await expect(page.getByTestId('ds-op-refs')).toBeVisible();
+  await page.getByTestId('ds-op-refs').getByRole('button').first().click();
+  await expect(page.getByTestId('ds-tagpop')).toBeVisible();
+  // מתקדמת: הכול, כולל הסבר למשתנה שלא היה לו (sLast)
+  await page.getByTestId('ds-adv').click();
+  await expect(page.getByTestId('ds-params')).toBeVisible();
+  await expect(page.getByTestId('ds-var-sLast')).toContainText('הבורג האחרון');
+  await expect(page.getByTestId('ds-var-sLast')).toContainText('מחושב');
+  expect(errors).toEqual([]);
+});
+
+test('DS-EMPTY: פרט ריק מציג את שלבי העבודה; פרט מוכן מהספרייה מסומן כפרמטרי', async ({ page }) => {
+  const errors = await boot(page);
+  await openNav(page, 'b:knee');
+  await page.getByTestId('kb-on').check();
+  await page.evaluate(() => (window as any).__ksp.store.select(['KB.F2.L.L.R']));
+  await page.getByTestId('ks-sec-conn').click(); await page.getByTestId('ks-sec-conn').click();
+  await page.getByTestId('studio-start').click();
+  await expect(page.getByTestId('detail-studio')).toBeVisible();
+  await expect(page.getByTestId('ds-preset-preset-fin')).toContainText('פרמטרי');
+  const del = page.getByTestId('ds-ops').getByLabel('מחיקה');
+  for (let i = 0; i < 20 && await del.count(); i++) await del.first().click();
+  await expect(page.getByTestId('ds-steps')).toContainText('איך בונים פרט');
   expect(errors).toEqual([]);
 });
