@@ -57,6 +57,18 @@ const FxCtx = createContext<{ open: (t: FxTarget) => void; det: CustomDetail | n
 interface Tag { k: string; a: Vec3; b: Vec3; c?: Vec3; grp?: string; n?: Vec3; id?: string }
 const fmt = (x: number | undefined) => (x === undefined || !Number.isFinite(x) ? '—' : String(Math.round(x * 10) / 10));
 
+/** הסטודיו נפתח מהאשף: זוכרים את הפרט שנשמר אחרון, כדי לסמן אותו בחזרה לאשף */
+function markPick(id: string) { const r = store.state.studioReturn; if (r) store.set({ studioReturn: { ...r, pick: `custom:${id}` } }); }
+
+/** סגירת הסטודיו; אם נפתח מהאשף — חוזרים לאשף על אותו חיבור, או על החיבור שנבנה עכשיו באותו אתר */
+export function closeStudio(pick?: string) {
+  const r = store.state.studioReturn;
+  if (!r) { store.set({ detailStudio: null, studioConn: null }); return; }
+  const d = store.state.derived;
+  const cid = d.connById.has(r.connId) ? r.connId : d.connections.find((c) => c.custom?.site === r.site)?.id ?? r.connId;
+  store.set({ detailStudio: null, studioConn: null, studioReturn: null, connWizard: cid, wizardPick: pick ?? r.pick ?? null });
+}
+
 function Studio({ siteKey: key }: { siteKey: string }) {
   const project = useStore((s) => s.project);
   const studioConn = useStore((s) => s.studioConn);
@@ -75,7 +87,8 @@ function Studio({ siteKey: key }: { siteKey: string }) {
   const [armed, setArmed] = useState<ToolId | null>(null);
   const [preview, setPreview] = useState<string>(key);
   const [scope, setScope] = useState<'one' | 'similar' | 'any'>('one');
-  const [msg, setMsg] = useState<string>(draft.current ? `נוצר פרט מפלטות שנבחרו במודל: "${draft.current.name}". בדקו, ערכו (⚙ הופך מידה לפרמטר) ושמרו.` : '');
+  const fromWizard = useRef(!!store.state.studioReturn).current;
+  const [msg, setMsg] = useState<string>(fromWizard ? (draft.current && !project.customDetails?.some((x) => x.id === draft.current!.id) ? 'פרט חדש לאתר הזה — בונים, שומרים ומחילים; בסגירה חוזרים לאשף החיבורים.' : 'נפתח מאשף החיבורים — בסגירה או אחרי החלה חוזרים לאשף.') : draft.current ? `נוצר פרט מפלטות שנבחרו במודל: "${draft.current.name}". בדקו, ערכו (⚙ הופך מידה לפרמטר) ושמרו.` : '');
   const [dragState, setDragState] = useState<{ x: number; y: number; lbl: string } | null>(null);
   const [fx, setFx] = useState<FxTarget | null>(null);
   const [fxTokens, setFxTokens] = useState<string[]>([]);
@@ -172,7 +185,7 @@ function Studio({ siteKey: key }: { siteKey: string }) {
     window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k);
   });
   const usedBy = Object.entries(project.detailAssign ?? {}).filter(([k, v]) => v === det.id && k !== key).length;
-  const close = () => store.set({ detailStudio: null, studioConn: null });
+  const close = () => closeStudio();
   const main = base.byId.get(id);
   const live = store.state.derived;
   // אשף הפלטה (חלק מהסטודיו): החיבור הרגיל באתר הזה — לפי בחירה, או החיבור של האלמנט הקרוב לקצה
@@ -277,6 +290,8 @@ function Studio({ siteKey: key }: { siteKey: string }) {
       setDetRaw(d);
     }
     store.exec(assignDetail(keysFor, d));
+    // נפתח מהאשף: אחרי החלה חוזרים לאשף, עם הפרט שהוחל מסומן
+    if (store.state.studioReturn) { closeStudio(`custom:${d.id}`); return; }
     setMsg(`הפרט "${d.name}" ${asNew ? 'נשמר כפרט חדש ו' : ''}הוחל על ${keysFor.length} קצוות${asNew && inLib ? ` — "${inLib.name}" נשאר בספרייה כמו שהיה` : ''}`);
   };
   const loadPreset = (p: CustomDetail, copy: boolean) => { setDet(() => (copy ? { ...structuredClone(p), id: `cd-${Date.now().toString(36)}` } : structuredClone(p))); setSel(null); };
@@ -373,7 +388,7 @@ function Studio({ siteKey: key }: { siteKey: string }) {
                 <button className="btn primary" disabled={!det.ops.length} onClick={() => apply(!!inLib && changed)} data-testid="ds-apply">{inLib && changed ? `שמור כפרט חדש והחל (${keysFor.length})` : `שמור והחל (${keysFor.length})`}</button>
                 {inLib && changed && <button className="btn" onClick={() => apply(false)} data-testid="ds-update">עדכן את "{inLib.name}"{usedBy ? ` (גם ב-${usedBy} קצוות)` : ''}</button>}
               </>}
-              <button className="btn" disabled={!det.ops.length} onClick={() => { if (inLib && changed) { const d = { ...structuredClone(det), id: `cd-${Date.now().toString(36)}`, name: `${det.name} (עותק)` }; setDetRaw(d); store.exec(saveDetail(d)); setMsg(`נשמר בספרייה כפרט חדש "${d.name}"`); } else { store.exec(saveDetail(det)); setMsg('נשמר בספרייה'); } }} data-testid="ds-save">{inLib && changed ? 'שמור כעותק בספרייה' : 'שמור לספרייה'}</button>
+              <button className="btn" disabled={!det.ops.length} onClick={() => { if (inLib && changed) { const d = { ...structuredClone(det), id: `cd-${Date.now().toString(36)}`, name: `${det.name} (עותק)` }; setDetRaw(d); store.exec(saveDetail(d)); markPick(d.id); setMsg(`נשמר בספרייה כפרט חדש "${d.name}"`); } else { store.exec(saveDetail(det)); markPick(det.id); setMsg('נשמר בספרייה'); } }} data-testid="ds-save">{inLib && changed ? 'שמור כעותק בספרייה' : 'שמור לספרייה'}</button>
               {assignedId && <button className="btn" onClick={() => { store.exec(assignDetail([key], null)); setMsg('הקצה חזר לפרט הרגיל'); }}>חזרה לפרט הרגיל</button>}
             </div>
           </section>

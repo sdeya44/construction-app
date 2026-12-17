@@ -2,10 +2,10 @@ import { ConnPreview } from './ConnPreview';
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import { store, useStore } from '../store';
 import { generate } from '../geometry/generate';
-import { detailParamValues } from '../geometry/detail';
+import { blankDetail, detailParamValues } from '../geometry/detail';
 import { uid } from '../core/ids';
-import { applyDetail, candidates, customParamDefs, detailInfo, readCurrent, situationOf, type ConnFamily, type ConnPreset, type ParamDef, type Params } from '../model/connRegistry';
-import type { Project } from '../model/types';
+import { applyDetail, ASSIGN_SOURCE_HE, candidates, customParamDefs, detailInfo, readCurrent, resolveAssignmentFor, situationOf, type ConnFamily, type ConnPreset, type ParamDef, type Params } from '../model/connRegistry';
+import type { CustomDetail, Project } from '../model/types';
 import { Dialog } from './Dialogs';
 import { PIC } from './DetailPicker';
 import { pickFile } from '../persist/files';
@@ -43,7 +43,12 @@ function WizardBody({ connId }: { connId: string }) {
   const [favs, setFavs] = useState<Set<string>>(() => loadFavs());
   const [hov, setHov] = useState<string | null>(null);
   const star = (id: string) => setFavs((f) => { const n = toggleFav(f, id); saveFavs(n); return n; });
-  const [sel, setSel] = useState<string>(() => cands.find((c) => c.detail === cur?.detail && !c.preset)?.id ?? cands[0]?.id);
+  const [sel, setSel] = useState<string>(() => {
+    // חזרה מהסטודיו: הפרט שנשמר/הוחל שם נבחר מראש
+    const wp = store.state.wizardPick;
+    if (wp) { setTimeout(() => store.set({ wizardPick: null }), 0); const c = cands.find((x) => x.id === wp); if (c) return c.id; }
+    return cands.find((c) => c.detail === cur?.detail && !c.preset)?.id ?? cands[0]?.id;
+  });
   const pick = cands.find((c) => c.id === sel) ?? cands[0];
   const [params, setParams] = useState<Params>(() => ({ ...(cur?.params ?? {}) }));
   const [scope, setScope] = useState<'all' | 'one'>(sit?.oneLabel !== null ? 'one' : 'all'); // REV-F07: כניסה מחיבור מסוים — ברירת המחדל היא החיבור הזה בלבד
@@ -73,6 +78,16 @@ function WizardBody({ connId }: { connId: string }) {
     const pr: ConnPreset = { id: uid('CP'), family: sit.family, detail: pick!.detail, name, params: Object.fromEntries(Object.entries(params).filter(([k]) => dt?.params.some((q) => q.key === k))) };
     store.exec({ label: `הגדרה שמורה: ${name}`, run: (pp) => ({ ...pp, connLibrary: [...(pp.connLibrary ?? []), pr] }) });
   };
+  const asg = resolveAssignmentFor(p, sit);
+  const asgPreset = asg.presetId ? (p.connLibrary ?? []).find((x) => x.id === asg.presetId) : undefined;
+  /** פתיחת הסטודיו מהאשף עם הקשר מלא; בסגירה/החלה חוזרים לאשף */
+  const toStudio = (draft: CustomDetail | null) => {
+    if (!sit.site) return;
+    store.set({ connWizard: null, detailStudio: sit.site.key, studioConn: connId, studioDraft: draft, studioReturn: { connId, site: sit.site.key } });
+  };
+  const editInStudio = () => toStudio(pick?.studio && detCustom ? detCustom : null);
+  const newInStudio = () => toStudio({ ...blankDetail(), id: `cd-${Date.now().toString(36)}` });
+  const makeDefault = () => { if (!pick?.preset) return; const id = pick.preset.id; store.exec({ label: `ברירת מחדל: ${pick.title}`, run: (pp) => ({ ...pp, connDefaults: { ...(pp.connDefaults ?? {}), [sit.family]: id } }) }); };
   const TAG: Record<string, string> = { ok: 'מתאים', warn: 'עם הערה', no: 'לא מתאים' };
   return (
     <div className="overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }}>
@@ -84,7 +99,7 @@ function WizardBody({ connId }: { connId: string }) {
           <section className="wiz-col">
             <h3>המצב שזוהה אוטומטית</h3>
             <dl className="kv">{sit.facts.map((f) => <Fragment key={f.k}><dt>{f.k}</dt><dd>{f.v}</dd></Fragment>)}</dl>
-            <div className="sum-pills"><span className="sum-pill muted" data-testid="wiz-same">אותו מצב בפרויקט: {sit.sameCount} חיבורים</span>{cur.local && <span className="sum-pill warn">למיקום הזה יש חריג</span>}</div>
+            <div className="sum-pills"><span className={`sum-pill${asg.source === 'manual' ? ' warn' : ''}`} data-testid="wiz-source" data-source={asg.source} title="מאיפה נקבע הפרט באתר הזה">מקור השיוך: {ASSIGN_SOURCE_HE[asg.source]}{asgPreset ? ` · ${asgPreset.name}` : ''}{asg.source === 'default' && !asgPreset ? ' (הפרט המובנה)' : ''}</span><span className="sum-pill muted" data-testid="wiz-same">אותו מצב בפרויקט: {sit.sameCount} חיבורים</span>{cur.local && <span className="sum-pill warn">למיקום הזה יש חריג</span>}</div>
             <div className="hint">המצב נקבע מהמודל: סוג המארח, האלמנט והזווית — לא בוחרים סוג חיבור ידנית.</div>
             <h3 style={{ marginTop: 10 }}>הפרט כפי שהוא עכשיו</h3>
             <ConnPreview connId={connId} compact />
@@ -154,7 +169,11 @@ function WizardBody({ connId }: { connId: string }) {
           <span className="hint" style={{ margin: 0 }} data-testid="wiz-scope-count"><b>{scope === 'all' ? `יוחלו ${sit.sameCount} חיבורים (חריגים קיימים נשמרים)` : 'יוחל על חיבור זה בלבד'}</b></span>
           <span style={{ marginInlineStart: 'auto' }} />
           <button className="btn" data-testid="wiz-save" disabled={!pick || pick.fit.status === 'no'} onClick={save}>שמור כהגדרה שמורה</button>
-          {sit.site ? <button className="btn" data-testid="wiz-studio" onClick={() => { store.set({ connWizard: null, detailStudio: sit.site!.key }); }}>פתח בסטודיו ✎</button> : <span className="hint" data-testid="wiz-studio-na" style={{ margin: 0 }}>לסוג החיבור הזה אין עריכה בסטודיו (REV-F04: לא פותחים קצה שאינו שלו)</span>}
+          {pick?.preset && (pick.isDefault ? <span className="sum-pill" data-testid="wiz-is-default">ברירת מחדל ★</span> : <button className="btn" data-testid="wiz-make-default" disabled={pick.fit.status === 'no'} onClick={makeDefault} title="ההגדרה השמורה תוצע ראשונה במצבים מהמשפחה הזו. כדי להחיל אותה על החיבורים הקיימים: &quot;כל החיבורים באותו מצב&quot; ואז החל">קבע כברירת מחדל ★</button>)}
+          {sit.site ? <>
+            <button className="btn" data-testid="wiz-studio" onClick={editInStudio} title={pick?.studio ? `עריכת "${pick.title}" בסטודיו. "שמור כפרט חדש" משאיר את המקור כמו שהוא` : 'עריכת הפרט באתר הזה בסטודיו'}>ערוך בסטודיו ✎</button>
+            <button className="btn" data-testid="wiz-studio-new" onClick={newInStudio} title="אין פרט מתאים? בונים פרט חדש לאתר הזה, ובסיום חוזרים לאשף">＋ צור פרט חדש</button>
+          </> : <span className="hint" data-testid="wiz-studio-na" style={{ margin: 0 }}>לסוג החיבור הזה אין עריכה בסטודיו (REV-F04: לא פותחים קצה שאינו שלו)</span>}
           <button className="btn primary" data-testid="wiz-apply" disabled={!next} onClick={apply}>החל</button>
         </footer>
       </div>

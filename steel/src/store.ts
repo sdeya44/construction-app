@@ -51,6 +51,10 @@ export interface AppState {
   studioDraft?: import('./model/types').CustomDetail | null;
   /** אשף החיבורים פתוח על חיבור (1.42) */
   connWizard?: string | null;
+  /** הסטודיו נפתח מהאשף: בסגירה חוזרים לאשף על החיבור (או על החיבור החדש באותו אתר); `pick` = הפרט שנשמר/הוחל אחרון */
+  studioReturn?: { connId: string; site: string; pick?: string } | null;
+  /** מועמד לבחירה מראש כשהאשף נפתח (חזרה מהסטודיו) — נקרא פעם אחת */
+  wizardPick?: string | null;
   /** ספריית החיבורים פתוחה */
   connLibraryOpen?: boolean;
   /** היקף העבודה בלחיצה על אלמנט (1.45): one / asm / line / frame / similar */
