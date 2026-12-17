@@ -46,3 +46,39 @@ describe('נעילה אופקית — מסבך + סיב רציף (תוכנית 1
     }, 60000); // ~5 שניות: ברירת המחדל של vitest 4 (5 שניות) אינה מספיקה
   }
 });
+
+describe('מסבך נעילה אופקית — גיליון תוכנית מסבך', () => {
+  it('trussUnits כולל מסבך נעילה: 2 חגורות, אלכסונים, קצוות, ובלי גיליון פרט שטוח', async () => {
+    const { trussUnits } = await import('../src/drawing/truss');
+    const { drawingCatalog } = await import('../src/drawing/views');
+    const b = defaultBuilding();
+    b.bracing.walls = { ...b.bracing.walls, enabled: true, type: 'truss', truss: { ...defaultLockTruss() } };
+    const p = numberParts().run(newProject('lt', b));
+    const d = generate(p);
+    const fab = computeFabrication(p, d);
+    const us = trussUnits(p, d).filter((u) => u.id.startsWith('C.LT.'));
+    expect(us.length).toBeGreaterThan(0);
+    for (const u of us) {
+      expect(u.chords.length).toBe(2);
+      expect(u.webs.length).toBeGreaterThanOrEqual(4);
+      expect(u.ax).toBe('y');
+      expect(u.ends.length).toBeGreaterThan(0);
+    }
+    const cat = drawingCatalog(p, d, fab);
+    expect(cat.some((x) => x.type === 'truss-unit' && x.ref!.startsWith('C.LT.'))).toBe(true);
+    expect(cat.some((x) => x.id.includes('lt-truss'))).toBe(false);
+  });
+
+  it('גיליון פרט סיב לעמוד: מבט לאורך X (במישור המסבך), לא חתך בניצב', async () => {
+    const { buildSheet, drawingCatalog } = await import('../src/drawing/views');
+    const { computeBom } = await import('../src/fab/bom');
+    const b = defaultBuilding();
+    b.bracing.walls = { ...b.bracing.walls, enabled: true, type: 'truss', truss: { ...defaultLockTruss() } };
+    const p = numberParts().run(newProject('lt', b));
+    const d = generate(p);
+    const fab = computeFabrication(p, d);
+    const def = drawingCatalog(p, d, fab).find((x) => x.type === 'connection' && (x.ref ?? '').startsWith('C.LT.'))!;
+    const sh = buildSheet(def, p, d, fab, computeBom(d, fab));
+    expect(sh.ents.some((e) => e.k === 'text' && e.s.includes('לאורך X'))).toBe(true);
+  });
+});

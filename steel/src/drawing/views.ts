@@ -109,7 +109,6 @@ export function drawingCatalog(p: Project, d: DerivedModel, fab: Fabrication): D
   {
     const firstIds = new Set(out.filter((x) => x.type === 'connection').map((x) => x.ref));
     const fam = (c: Connection): [string, string] | null => {
-      if (c.id.startsWith('C.LT.') && c.type === 'truss') return ['lt-truss', 'פרט מסבך נעילה אופקית (צמתים מרותכים)'];
       if (c.id.startsWith('C.LT.')) return ['lt-joint', 'פרט נעילה אופקית — סיב לעמוד'];
       if (c.id.startsWith('C.HN.')) return ['haunch', 'פרט מכפל בראש העמוד'];
       if (c.id.startsWith('C.BB.')) return ['portal', 'פרט אגד B'];
@@ -1124,6 +1123,9 @@ function buildSheetOn(def: DrawingDef, p: Project, d: DerivedModel, fab: Fabrica
       const R = c.type === 'purlin-cleat' ? 300 : planar ? 220 : c.type === 'eave' || c.type === 'ridge' || c.type === 'base' || c.type === 'beam-splice' ? 420 : 600;
       let pr: Proj = (q) => ({ x: q.x, y: q.z });
       let Cp = { x: C.x, y: C.z };
+      // נעילה אופקית: המסבך שוכב במישור Y–Z (לאורך הקיר) — מבט לאורך X
+      const lockJ = c.id.startsWith('C.LT.');
+      if (lockJ) { pr = (q) => ({ x: q.y, y: q.z }); Cp = { x: C.y, y: C.z }; }
       if (planar) {
         const lf = localFrame(first);
         const e1 = lf.ex, e2 = lf.u; // בסיס במישור הפלטה (v = נורמל הפלטה)
@@ -1154,7 +1156,7 @@ function buildSheetOn(def: DrawingDef, p: Project, d: DerivedModel, fab: Fabrica
         return [L(t0), L(t1)];
       };
       for (const m of ms) {
-        const poly = planar ? null : cutAtY(m, C.y);
+        const poly = planar || lockJ ? null : cutAtY(m, C.y);
         if (poly && (m.kind === 'purlin' || m.kind === 'cleat')) { v.poly(poly, true, 'CUT', true); continue; }
         edges(m, pr, v, m.kind === 'bolt' || m.kind === 'anchor' ? 'THIN' : 'OUTLINE', clipBox);
       }
@@ -1184,7 +1186,7 @@ function buildSheetOn(def: DrawingDef, p: Project, d: DerivedModel, fab: Fabrica
         renderIso(sh, isoMs.map((m) => (c.members.includes(m.id) ? trimNear(m, C, R * 1.6) : m)), isoMs.map((m) => fab.parts.find((x) => x.memberId === m.id)?.mark ?? ''),
           { x0: area.x1 - 125, x1: area.x1 - 4, y0: area.y0 + 4, y1: y - 16 }, null, () => ({ t: 0, u: 0, v: 0 }), 'תלת־ממד (ללא קנ"מ)', [], isoRot(c, d, C), true);
       }
-      T(planar ? 'מבט: בניצב למישור הפלטה.' : 'מבט: חתך במישור המסגרת (לאורך Y). חלקים חתוכים – ממולאים.');
+      T(planar ? 'מבט: בניצב למישור הפלטה.' : lockJ ? 'מבט: לאורך X — במישור המסבך (לאורך הקיר).' : 'מבט: חתך במישור המסגרת (לאורך Y). חלקים חתוכים – ממולאים.');
       if (c.type === 'purlin-cleat') {
         const st = c.parts.some((x) => x.endsWith('.ST')) ? 'plate' : d.byId.get(c.parts[0])?.partDesc?.includes('עומד') ? 'stand' : 'run';
         T(st === 'run' ? 'כיוון: רגל הזוויתן עם החורים צמודה לווב הפטה; רגל הבסיס מרותכת לקורה, בצד הרחוק מהאגף התחתון של הפטה.'

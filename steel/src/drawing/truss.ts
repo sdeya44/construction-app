@@ -26,19 +26,20 @@ const sigOf = (ms: Member[]) => ms.map((m) => `${m.profile}:${Math.round(Math.hy
 export function trussUnits(_p: Project, d: DerivedModel): TrussUnit[] {
   const raw: (TrussUnit & { sig: string })[] = [];
   for (const c of d.connections) {
-    const roof = c.id.startsWith('C.TR.'), carry = c.id.startsWith('C.TBT.');
-    if (c.type !== 'truss' || !(roof || carry)) continue;
-    const key = c.id.slice(roof ? 5 : 6);
+    const roof = c.id.startsWith('C.TR.'), carry = c.id.startsWith('C.TBT.'), lock = c.id.startsWith('C.LT.') && c.id.endsWith('.TR');
+    if (c.type !== 'truss' || !(roof || carry || lock)) continue;
+    const key = c.id.slice(roof ? 5 : carry ? 6 : 5, lock ? -3 : undefined);
     const pm = c.parts.map((id) => d.byId.get(id)).filter((m): m is Member => !!m);
     const webs = pm.filter((m) => m.kind !== 'plate'), cheeks = pm.filter((m) => m.kind === 'plate');
     const chords = [...new Set(c.members)].map((id) => d.byId.get(id)).filter((m): m is Member => !!m);
     const all = [...webs, ...chords, ...cheeks];
     if (!webs.length || !chords.length) continue;
-    const ends = d.connections.filter((x) => (roof ? x.id.startsWith(`C.TRE.${key}.`) : x.id.startsWith(`C.TBS.${key}.`)));
+    const chIds = new Set(chords.map((m) => m.id));
+    const ends = lock ? d.connections.filter((x) => x.id.startsWith('C.LT.') && x !== c && x.type === 'knee' && x.members.some((id) => chIds.has(id))) : d.connections.filter((x) => (roof ? x.id.startsWith(`C.TRE.${key}.`) : x.id.startsWith(`C.TBS.${key}.`)));
     const splices = roof ? d.connections.filter((x) => x.id.startsWith(`C.TRS.${key}.`)) : [];
     const hosts = [...new Set(ends.flatMap((x) => x.members))].filter((id) => d.byId.get(id)?.kind === 'column');
     const spread = (k: 'x' | 'y') => { const v = all.flatMap((m) => [m.start[k], m.end[k]]); return Math.max(...v) - Math.min(...v); };
-    raw.push({ id: c.id, title: c.label, ax: spread('x') >= spread('y') ? 'x' : 'y', conn: c, chords, webs, cheeks, ends, splices, hosts, refs: [c.label], sig: `${roof ? 'R' : 'T'}|${sigOf(all)}|${ends.map((e) => e.bolts.length).join(',')}` });
+    raw.push({ id: c.id, title: c.label, ax: spread('x') >= spread('y') ? 'x' : 'y', conn: c, chords, webs, cheeks, ends, splices, hosts, refs: [c.label], sig: `${roof ? 'R' : lock ? 'L' : 'T'}|${sigOf(all)}|${ends.map((e) => e.bolts.length).join(',')}` });
   }
   const out = new Map<string, TrussUnit>();
   for (const u of raw) { const e = out.get(u.sig); if (e) e.refs.push(...u.refs); else out.set(u.sig, u); }
@@ -89,7 +90,10 @@ export function trussUnitSheet(sh: Sheet, def: { ref?: string }, d: DerivedModel
   const E = sh.ents;
   const pr = (q: V3): P => (u.ax === 'x' ? { x: q.x, y: q.z } : { x: q.y, y: q.z });
   const markOf = (id: string) => fab.parts.find((x) => x.memberId === id)?.mark ?? '';
-  const isBottom = (m: Member) => /\.BC(\.|$)/.test(m.id);
+  const zMid = (m: Member) => (m.start.z + m.end.z) / 2;
+  const lockU = u.id.startsWith('C.LT.');
+  const zMin = Math.min(...u.chords.map(zMid));
+  const isBottom = (m: Member) => (lockU ? zMid(m) < zMin + 1 : /\.BC(\.|$)/.test(m.id));
   const topCh = u.chords.filter((m) => !isBottom(m)), botCh = u.chords.filter(isBottom);
   const inW = (m: Member, web: boolean) => { const pf = tryProfile(m.profile); return pf ? (web ? pf.props.b : pf.props.h) : 80; };
   const tblW = 128, H = area.y1 - area.y0;
