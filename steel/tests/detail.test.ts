@@ -345,3 +345,29 @@ describe('סככת L — כנף', () => {
     expect(d.issues.some((i) => i.code === 'WING_HIGH')).toBe(true);
   });
 });
+
+describe('פלטה חתוכה לפי המארח (טרפז) — clipHost בסטודיו', () => {
+  it('CD-07: clipHost על פלטה מלבנית חותך את הקצה בזווית; clipOff מזיז את מישור החיתוך; בלי הדגל — אין חיתוך', async () => {
+    const { kneeFinRecipe } = await import('../src/geometry/convRecipes');
+    const d = generate(kneeProject());
+    const m = d.members.filter((x) => x.id.startsWith('KB.'))[0]!;
+    const s = findSite(d.members, m, 'start')!;
+    const build = (clip: boolean, off?: string, noClash = clip && !off) => {
+      const det: CustomDetail = JSON.parse(JSON.stringify(kneeFinRecipe()));
+      for (const o of det.ops) if (o.k === 'plate' && o.id === 'F1') { if (clip) { o.clipHost = true; if (off) o.clipOff = off; } else delete o.clipHost; }
+      const r = buildDetail(s, det);
+      // בלי חיתוך הפח חודר למארח (CLASH); עם חיתוך — אין שגיאות
+      if (noClash) expect(bad(r.issues)).toEqual([]); else if (!clip) expect(bad(r.issues).some((x) => x.startsWith('CLASH'))).toBe(true);
+      return r.members.find((x) => x.id.endsWith('.F1'))!;
+    };
+    const none = build(false), on = build(true), deep = build(true, '20');
+    expect(none.startCut || none.endCut).toBeFalsy();
+    const c = (on.startCut ?? on.endCut)!;
+    expect(c).toBeTruthy();
+    expect(on.partDesc ?? '').toContain('קצה חתוך בזווית');
+    const c2 = (deep.startCut ?? deep.endCut)!;
+    // מישור החיתוך זז 20 מ"מ לאורך נורמל המארח
+    const dist = Math.abs((c2.point.x - c.point.x) * s.n.x + (c2.point.y - c.point.y) * s.n.y + (c2.point.z - c.point.z) * s.n.z);
+    expect(dist).toBeCloseTo(20, 3);
+  });
+});

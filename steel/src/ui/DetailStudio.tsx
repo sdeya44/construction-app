@@ -554,6 +554,8 @@ function OpProps({ op, det, res, patch, mate }: { op: DetailOp; det: CustomDetai
         <EF label="סיבוב (°)" value={op.spin} onChange={(v) => patch({ spin: v })} vkey={k('spin')} res={res} />
         <div className="ss-row">{[-90, -15, 15, 90].map((a) => <button key={a} className="btn small" onClick={() => { const cur = Number(op.spin); patch({ spin: Number.isFinite(cur) ? String((cur + a) % 360) : `${op.spin} + ${a}` }); }}>{a > 0 ? `+${a}` : a}</button>)}</div>
         <EF label="היסט מהפנים" value={op.off} onChange={(v) => patch({ off: v })} vkey={k('off')} res={res} hint="שלילי = שקוע לתוך הפנים (לשונית בחריץ)" />
+        <div className="ss-row"><label title="קצה הפלטה שליד המארח נחתך במישור פני המארח בזווית האלמנט — פח אלכסון נהיה טרפז; הזווית נגזרת מהאלמנט" style={{ display: 'flex', gap: 6, alignItems: 'center' }}><input type="checkbox" data-testid={`ds-${op.id}-clipHost`} checked={!!op.clipHost} onChange={(e) => patch({ clipHost: e.target.checked || undefined, clipOff: e.target.checked ? op.clipOff : undefined })} />חתוך קצה לפי המארח (טרפז)</label></div>
+        {op.clipHost && <EF label="עומק חיתוך לתוך המארח" value={op.clipOff ?? '0'} onChange={(v) => patch({ clipOff: v })} vkey={k('clipOff')} res={res} testId={`ds-${op.id}-clipOff`} hint="0 = פני המארח; חיובי = לתוך המארח (למשל פני הווב)" />}
         {refEditor(op.ref)}
       </>}
       {op.k === 'endplate' && <>

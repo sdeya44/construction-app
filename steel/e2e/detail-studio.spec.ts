@@ -134,3 +134,19 @@ test('DS-05 (1.70): מידות בסטודיו לפי המבט — כל תגית 
   await t.hover();
   await expect(page.locator(`.dim-svg g[data-k="${k}"]`)).toHaveClass(/hot/);
 });
+
+test('DS-CLIP: תיבת "חתוך קצה לפי המארח (טרפז)" בפלטה — מופיעה ומפעילה שדה עומק', async ({ page }) => {
+  const errors = await boot(page);
+  await openStudio(page);
+  await page.getByTestId('ds-preset-preset-fin').click();
+  await page.getByTestId('ds-op-T1').click();
+  const box = page.getByTestId('ds-T1-clipHost');
+  await expect(box).toBeVisible();
+  await expect(page.getByTestId('ds-T1-clipOff')).toHaveCount(0);
+  await box.check();
+  await expect(page.getByTestId('ds-T1-clipOff')).toBeVisible();
+  await expect(page.getByTestId('ds-op-T1')).toBeVisible();
+  await box.uncheck();
+  await expect(page.getByTestId('ds-T1-clipOff')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
