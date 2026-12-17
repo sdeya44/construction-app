@@ -496,7 +496,10 @@ export function situationOf(p: Project, d: DerivedModel, connId: string, prefSit
   const dd = (q: { x: number; y: number; z: number }) => Math.hypot(q.x - P.x, q.y - P.y, q.z - P.z);
   // קצה שכבר יש בו פרט סטודיו — מועדף (אחרי ההחלה הפלטות זזות ומרכז החיבור משתנה)
   const asg = (e: 'start' | 'end') => !!p.detailAssign?.[`${m.id}|${e}`];
-  const end = pm ? (prefSite!.endsWith('|start') ? 'start' : 'end') : asg('start') !== asg('end') ? (asg('start') ? 'start' : 'end') : dd(m.start) <= dd(m.end) ? 'start' : 'end';
+  // אלכסון עמוד-קורה: ברירת המחדל היא הקצה שעל העמוד (ברור יותר; הקצה שבקורה נבחר מכרטיס הקצה)
+  const col = m.kind === 'brace' && s.family === 'knee' ? c.members.map((x) => d.byId.get(x)).find((x): x is Member => !!x && x.kind === 'column') : undefined;
+  const dCol = (q: { x: number; y: number; z: number }) => { const a = col!.start, b = col!.end, abx = b.x - a.x, aby = b.y - a.y, abz = b.z - a.z, t = Math.max(0, Math.min(1, ((q.x - a.x) * abx + (q.y - a.y) * aby + (q.z - a.z) * abz) / (abx * abx + aby * aby + abz * abz || 1))); return Math.hypot(q.x - a.x - t * abx, q.y - a.y - t * aby, q.z - a.z - t * abz); };
+  const end = pm ? (prefSite!.endsWith('|start') ? 'start' : 'end') : asg('start') !== asg('end') ? (asg('start') ? 'start' : 'end') : col ? (dCol(m.start) <= dCol(m.end) ? 'start' : 'end') : dd(m.start) <= dd(m.end) ? 'start' : 'end';
   const site = findSite(d.members, m, end);
   if (!site) return s;
   return { ...s, libFits: detailPresets().filter((x) => x.family !== 'cleat' && presetFits(x, site)).map((x) => x.id), site: { key: site.key, ang: site.ang, mainFam: fam(m.profile), hostFam: fam(site.host?.profile), similar: similarSites(d.members, site.key, true, d.connections) } };

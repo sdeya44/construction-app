@@ -75,7 +75,7 @@ function WizardBody({ connId }: { connId: string }) {
   useEffect(() => {
     if (!sit) return;
     let dead = false; setThumbs({});
-    const todo = cands.filter((c) => c.fit.status !== 'no');
+    const todo = cands.filter((c) => c.fit.status !== 'no' || c.detail === 'knee.angle');
     const run = (i: number) => {
       if (dead || i >= todo.length) return;
       const c = todo[i]!;
@@ -128,7 +128,7 @@ function WizardBody({ connId }: { connId: string }) {
               <div className="wiz-hover-pic">{thumbs[hc.id] ? <img className="wiz-big" src={thumbs[hc.id]!} alt={`פרט: ${hc.title}`} /> : PIC[hc.pic as keyof typeof PIC]}</div>
               <small>{hc.desc}</small>
               <small className={`fit-${hc.fit.status}`}>{hc.fit.status === 'ok' ? '✓' : hc.fit.status === 'warn' ? '⚠' : '✗'} {hc.fit.reason}</small>
-              <div className="hint">{thumbs[hc.id] ? 'תמונת הפרט האמיתי על החיבור הזה (ערכי ברירת מחדל של הפרט).' : 'איור סכמטי של סוג הפרט — לא של החיבור הזה.'} התוצאה בפועל נבדקת בבדיקה שבעמודה השמאלית אחרי הבחירה.</div>
+              <div className="hint">{thumbs[hc.id] ? (hc.detail === 'knee.angle' ? 'תצוגה לדוגמה עם אלכסון זוויתן (L70×7) — הפרט תקף רק לאלכסון מזוויתן, לא לאלכסון הנוכחי.' : 'תמונת הפרט האמיתי על החיבור הזה (ערכי ברירת מחדל של הפרט).') : 'איור סכמטי של סוג הפרט — לא של החיבור הזה.'} התוצאה בפועל נבדקת בבדיקה שבעמודה השמאלית אחרי הבחירה.</div>
             </div>}
           </section>
           <section className="wiz-col mid">

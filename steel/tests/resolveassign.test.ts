@@ -155,3 +155,15 @@ describe('שלב 5 — ברירות מחדל לפי משפחה', () => {
     expect(r.project.building.kneeBraces).toEqual(p.building.kneeBraces);
   });
 });
+
+describe('knee default site', () => {
+  it('RA-06: באלכסון עמוד-קורה ברירת המחדל של האתר היא הקצה שעל העמוד; prefSite גובר', () => {
+    const p = proj('RHS60x60x4'), d = generate(p), id = kneeConn(p);
+    const col = d.byId.get(d.connById.get(id)!.members.find((x) => d.byId.get(x)?.kind === 'column')!)!;
+    const near = (key: string) => { const [mid, e] = key.split('|'); const m = d.byId.get(mid!)!; const q = e === 'start' ? m.start : m.end; return Math.hypot(q.x - col.start.x, q.y - col.start.y); };
+    const k0 = situationOf(p, d, id)!.site!.key;
+    expect(near(k0)).toBeLessThan(500); // הקצה שליד העמוד (x≈0), לא זה שבקורה
+    const other = k0.endsWith('|start') ? k0.replace('|start', '|end') : k0.replace('|end', '|start');
+    expect(situationOf(p, d, id, other)!.site!.key).toBe(other);
+  });
+});

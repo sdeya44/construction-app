@@ -1,8 +1,12 @@
 import { generate } from '../geometry/generate';
+import { tryProfile } from '../profiles/library';
 import { detailPresets } from '../geometry/detail';
 import { applyDetail, type Situation } from '../model/connRegistry';
 import type { Project } from '../model/types';
 import { connShot } from '../view/connShot';
+
+/** פרופיל זוויתן לתצוגת "זוויתן מוברג לפח" */
+export const KNEE_L = 'L70x70x7';
 
 /**
  * תמונת פרט אמיתית של מועמד באשף: מחילים את הפרט על עותק של הפרויקט, מחשבים את הגיאומטריה
@@ -15,6 +19,8 @@ export function candidateImage(p: Project, sit: Situation, c: { detail: string; 
       const lib = detailPresets().find((x) => `custom:${x.id}` === c.detail);
       if (lib) base = { ...p, customDetails: [...(p.customDetails ?? []), lib] };
     }
+    // "זוויתן מוברג לפח" תקף רק לאלכסון מזוויתן (L): לתצוגה מחליפים זמנית את פרופיל האלכסון (לא משנה את הפרויקט)
+    if (c.detail === 'knee.angle' && sit.family === 'knee' && tryProfile(KNEE_L)) base = { ...base, building: { ...base.building, kneeBraces: { ...base.building.kneeBraces!, profile: KNEE_L } } };
     const next = applyDetail(base, sit, c.detail, { ...(c.preset?.params ?? {}) }, sit.oneLabel !== null ? 'one' : 'all');
     const d = generate(next);
     const conn = (siteKey ? d.connections.find((x) => x.custom?.site === siteKey) : undefined) ?? d.connById.get(connId); // פרט סטודיו: החיבור המותאם של האתר (המקורי נשאר עם הקצה השני)
