@@ -19,6 +19,11 @@ export function candidateImage(p: Project, sit: Situation, c: { detail: string; 
     const d = generate(next);
     const conn = d.connById.get(connId) ?? (siteKey ? d.connections.find((x) => x.custom?.site === siteKey) : undefined);
     if (!conn) return null;
-    return connShot(conn, new Map(d.members.map((m) => [m.id, m])));
+    const byId = new Map(d.members.map((m) => [m.id, m]));
+    // נקודת האתר (קצה האלמנט שבמפתח האתר) — לבחירת הקצה שמצלמים בחיבור דו-קצוות
+    const [mid, end] = (siteKey ?? '').split('|');
+    const sm = mid ? byId.get(mid) : undefined;
+    const near = sm ? (end === 'end' ? sm.end : sm.start) : null;
+    return connShot(conn, byId, near);
   } catch { return null; }
 }

@@ -9,7 +9,7 @@ import type { Connection, Member } from '../model/types';
 let R: THREE.WebGLRenderer | null = null;
 const W = 360, H = 240;
 
-export function connShot(conn: Connection, byId: Map<string, Member>): string | null {
+export function connShot(conn: Connection, byId: Map<string, Member>, near?: { x: number; y: number; z: number } | null): string | null {
   try {
     const parts = conn.parts.map((i) => byId.get(i)).filter((m): m is Member => !!m);
     const hosts = conn.members.map((i) => byId.get(i)).filter((m): m is Member => !!m);
@@ -25,12 +25,23 @@ export function connShot(conn: Connection, byId: Map<string, Member>): string | 
     const mb = buildModel([...hosts, ...parts], mat, edgeMat, colorOf);
     // מסגור על החלקים בלבד (האלמנטים הארוכים נחתכים ע"י גבולות התמונה)
     const focus = new THREE.Box3();
-    if (parts.length) {
-      const pb = buildModel(parts, mat, edgeMat, colorOf); focus.copy(pb.box);
+    // מסגור על החומרה בלבד (פלטות, ברגים, עוגנים) — לא על אלכסון/אלמנט ארוך שנכלל בחלקי החיבור
+    const hw = parts.filter((m) => m.kind === 'plate' || m.kind === 'cleat' || m.kind === 'bolt' || m.kind === 'anchor');
+    let fp = hw.length ? hw : parts;
+    // חיבור עם שני קצוות (אלכסון: עמוד + קורה) — מצלמים קצה אחד: זה שליד האתר, או הראשון
+    if (fp.length > 1) {
+      const mid = (m: Member) => new THREE.Vector3((m.start.x + m.end.x) / 2, (m.start.y + m.end.y) / 2, (m.start.z + m.end.z) / 2);
+      const nv = near ? new THREE.Vector3(near.x, near.y, near.z) : null;
+      const seed = nv ? fp.reduce((a, c) => (mid(c).distanceTo(nv) < mid(a).distanceTo(nv) ? c : a), fp[0]!) : fp[0]!;
+      const sc = mid(seed);
+      fp = fp.filter((m) => mid(m).distanceTo(sc) <= 450);
+    }
+    if (fp.length) {
+      const pb = buildModel(fp, mat, edgeMat, colorOf); focus.copy(pb.box);
       pb.mesh.geometry.dispose(); pb.edges.geometry.dispose();
     } else focus.copy(mb.box);
     const ctr = focus.getCenter(new THREE.Vector3()), size = focus.getSize(new THREE.Vector3());
-    const rad = Math.max(size.length() * 1.0, 200);
+    const rad = Math.max(size.length() * 0.85, 120);
     const scene = new THREE.Scene();
     scene.add(mb.mesh, mb.edges);
     scene.add(new THREE.AmbientLight(0xffffff, 1.1));
