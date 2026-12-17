@@ -75,6 +75,20 @@ const FxCtx = createContext<{ open: (t: FxTarget) => void; det: CustomDetail | n
 /** `n` = פתקית על דופן: נורמל הדופן (החוצה) ו-`c` נקודת העוגן עליה; מוצגת רק כשהדופן פונה למצלמה. `id` = מפתח ייחודי כשאותה מידה על כמה דפנות. */
 interface Tag { k: string; a: Vec3; b: Vec3; c?: Vec3; grp?: string; n?: Vec3; id?: string }
 const fmt = (x: number | undefined) => (x === undefined || !Number.isFinite(x) ? '—' : String(Math.round(x * 10) / 10));
+/** פעולות (לפי מזהה) שמשתמשות במשתנה — ישירות או דרך משתנים אחרים שנשענים עליו. סורק רק שדות ביטוי (לא שם/צורה/מצב וכד'). */
+const NON_EXPR = new Set(['id', 'k', 'name', 'shape', 'mode', 'kind', 'dir', 'grade', 'std', 'site', 'to', 'part', 'holes', 'suffix', 'face', 'on']);
+const idents = (x: string) => x.match(/[A-Za-z_][A-Za-z0-9_]*/g) ?? [];
+function opsUsing(det: CustomDetail, name: string): string[] {
+  const dep = new Set([name]);
+  for (let ch = true; ch;) { ch = false; for (const v of det.vars) if (!dep.has(v.name) && idents(v.expr).some((t) => dep.has(t))) { dep.add(v.name); ch = true; } }
+  const hit = (o: unknown): boolean => {
+    if (typeof o === 'string') return idents(o).some((t) => dep.has(t));
+    if (Array.isArray(o)) return o.some(hit);
+    if (o && typeof o === 'object') return Object.entries(o as Record<string, unknown>).some(([k, v]) => !NON_EXPR.has(k) && hit(v));
+    return false;
+  };
+  return det.ops.filter((o) => hit(o)).map((o) => o.id);
+}
 
 /** הסטודיו נפתח מהאשף: זוכרים את הפרט שנשמר אחרון, כדי לסמן אותו בחזרה לאשף */
 function markPick(id: string) { const r = store.state.studioReturn; if (r) store.set({ studioReturn: { ...r, pick: `custom:${id}` } }); }
@@ -116,6 +130,8 @@ function Studio({ siteKey: key }: { siteKey: string }) {
     return fromWizard ? `נפתח מאשף החיבורים —${back}` : '';
   });
   const [dragState, setDragState] = useState<{ x: number; y: number; lbl: string } | null>(null);
+  const [hl, setHl] = useState<string[]>([]);
+  const [tagInfo, setTagInfo] = useState<string | null>(null);
   const [fx, setFx] = useState<FxTarget | null>(null);
   const [fxTokens, setFxTokens] = useState<string[]>([]);
   const [showDims, setShowDims] = useState(true);
@@ -199,7 +215,7 @@ function Studio({ siteKey: key }: { siteKey: string }) {
     { title: 'משתנים שלי', items: det.vars.map((v) => v.name) },
   ], [det, site]);
   const openFx = (t: FxTarget) => { setFx(t); setFxTokens(toTokens(t.value)); };
-  const onTag = (k: string) => { if (fx) setFxTokens((t) => appendValue(t, k)); else setMsg(`${varLabel(k, det)} — בשם "${k}". כדי להשתמש בו: לחצו ƒ ליד שדה ואז על המידה`); };
+  const onTag = (k: string) => { if (fx) setFxTokens((t) => appendValue(t, k)); else { setTagInfo(k); setHl(opsUsing(det, k)); } };
   curOps.current = det.ops;
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
@@ -366,9 +382,10 @@ function Studio({ siteKey: key }: { siteKey: string }) {
           </div>}
         </aside>
         <section className="studio-stage">
-          <Viewer res={res} site={site} others={others} sel={sel} armed={armed} onSelect={setSel} onPlace={(h) => { if (armed && place(armed, h)) setArmed(null); }} onMove={moveSel}
+          <Viewer hl={hl} res={res} site={site} others={others} sel={sel} armed={armed} onSelect={setSel} onPlace={(h) => { if (armed && place(armed, h)) setArmed(null); }} onMove={moveSel}
             tags={showDims || fx ? (() => { const base = dimMode === 'stick' && stickTags.length ? stickTags : tags; return sel && !fx ? base.filter((t) => t.grp === sel || t.grp === 'site') : base; })() : []} tagLabel={(k) => `${varLabel(k, det)} = ${fmt(res.values[k])}`} onTag={onTag} pickMode={!!fx} />
           <button className={`btn small studio-dims${showDims ? ' on' : ''}`} onClick={() => setShowDims(!showDims)} data-testid="ds-dims">שמות מידות</button>
+          {tagInfo && !fx && <TagPop k={tagInfo} det={det} res={res} setDet={setDet} onClose={() => { setTagInfo(null); setHl([]); }} onSel={(id) => setSel(id)} />}
           {<SectionCards mainProfile={main.profile} hostProfile={site.host?.profile} values={res.values} det={det} onTag={onTag} />}
           <button className={`btn small studio-dims2${dimMode === 'stick' ? ' on' : ''}`} onClick={() => setDimMode(dimMode === 'stick' ? 'lines' : 'stick')} data-testid="ds-dimmode" title="פתקיות על הדפנות / קווי מידה">{dimMode === 'stick' ? 'פתקיות על דפנות' : 'קווי מידה'}</button>
           <div className="studio-status" data-testid="ds-status">{msg || (fx ? 'בונה נוסחה: לחצו על תגית מידה בשרטוט כדי להוסיף אותה לנוסחה' : armed ? `כלי: ${TOOLS.flatMap((x) => x[1]).find((t) => t[0] === armed)?.[1]} — ${HINT[armed.split(':')[0]]} · לחיצה = הנחה, גרירה = סיבוב · Esc לביטול` : 'גררו כלי מהמחסן אל המודל, או לחצו על כלי ואז על המודל. גרירה על הרקע = סיבוב, גלגלת = זום')}</div>
@@ -389,7 +406,7 @@ function Studio({ siteKey: key }: { siteKey: string }) {
             </ol>
           </section>
           {sel && det.ops.find((o) => o.id === sel) && <OpProps desc={opDesc(det.ops.find((o) => o.id === sel)!, res, main.label, site.host?.label ?? 'קצה חופשי')} op={det.ops.find((o) => o.id === sel)!} det={det} res={res} patch={(p) => patchOp(sel, p)} mate={(fn) => { const r = fn(det); if ('error' in r) setMsg(r.error); else { setDet(() => r.det); setSel(r.sel); setMsg(''); } }} />}
-          <VarsCard det={det} res={res} setDet={setDet} />
+          <VarsCard det={det} res={res} setDet={setDet} onHover={(n) => setHl(n ? opsUsing(det, n) : [])} />
           <ParamsCard det={det} res={res} setDet={setDet} />
           <section className="ss-card"><h4>בדיקות</h4>
             <ul className="ss-checks" data-testid="ds-checks">
@@ -682,25 +699,54 @@ function ParamsCard({ det, res, setDet }: { det: CustomDetail; res: DetailResult
   );
 }
 
-function VarsCard({ det, res, setDet }: { det: CustomDetail; res: DetailResult; setDet: (fn: (d: CustomDetail) => CustomDetail) => void }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <section className="ss-card"><h4>משתנים ונוסחאות</h4>
-      <div className="ss-vars">
-        {det.vars.map((v, i) => (
-          <div className={`ss-var${res.errors[`var.${v.name}`] ? ' bad' : ''}`} key={i}>
-            <input className="inp mono" value={v.name} aria-label="שם משתנה" onChange={(e) => { const x = e.target.value.replace(/[^A-Za-z0-9_]/g, ''); setDet((d) => { const was = d.vars[i].name; d.vars[i].name = x; const q = d.params?.find((y) => y.name === was); if (q) q.name = x; return d; }); }} />
-            <span>=</span>
-            <span className="ef-in"><input className="inp mono" value={v.expr} aria-label="נוסחה" title={v.note} onChange={(e) => { const x = e.target.value; setDet((d) => { d.vars[i].expr = x; return d; }); }} />
-              <FxBtn title={v.note || v.name} value={v.expr} apply={(x) => setDet((d) => { d.vars[i].expr = x; return d; })} /></span>
-            <span className="ef-v">{res.errors[`var.${v.name}`] ?? fmt(res.values[v.name])}</span>
-            <button className="icon-btn" onClick={() => setDet((d) => { const [gone] = d.vars.splice(i, 1); if (d.params) d.params = d.params.filter((y) => y.name !== gone.name); return d; })} aria-label="מחיקת משתנה">✕</button>
-          </div>
-        ))}
+function VarsCard({ det, res, setDet, onHover }: { det: CustomDetail; res: DetailResult; setDet: (fn: (d: CustomDetail) => CustomDetail) => void; onHover: (n: string | null) => void }) {
+  const [help, setHelp] = useState(false);
+  const [openRow, setOpenRow] = useState<string | null>(null);
+  const [q, setQ] = useState('');
+  const paramSet = new Set((det.params ?? []).map((x) => x.name));
+  const label = (n: string) => det.params?.find((x) => x.name === n)?.label || det.vars.find((x) => x.name === n)?.note || '';
+  const match = (n: string) => !q.trim() || `${n} ${label(n)}`.toLowerCase().includes(q.trim().toLowerCase());
+  const editor = (v: { name: string; expr: string; note?: string }, i: number) => (
+    <div className={`ss-var${res.errors[`var.${v.name}`] ? ' bad' : ''}`}>
+      <input className="inp mono" value={v.name} aria-label="שם משתנה" onChange={(e) => { const x = e.target.value.replace(/[^A-Za-z0-9_]/g, ''); setDet((d) => { const was = d.vars[i].name; d.vars[i].name = x; const q = d.params?.find((y) => y.name === was); if (q) q.name = x; return d; }); }} />
+      <span>=</span>
+      <span className="ef-in"><input className="inp mono" value={v.expr} aria-label="נוסחה" title={v.note} onChange={(e) => { const x = e.target.value; setDet((d) => { d.vars[i].expr = x; return d; }); }} />
+        <FxBtn title={v.note || v.name} value={v.expr} apply={(x) => setDet((d) => { d.vars[i].expr = x; return d; })} /></span>
+      <span className="ef-v">{res.errors[`var.${v.name}`] ?? fmt(res.values[v.name])}</span>
+      <button className="icon-btn" onClick={() => setDet((d) => { const [gone] = d.vars.splice(i, 1); if (d.params) d.params = d.params.filter((y) => y.name !== gone.name); return d; })} aria-label="מחיקת משתנה">✕</button>
+    </div>
+  );
+  /** שורה: שם קריא + ערך; ריחוף מדגיש בשרטוט את מה שהמשתנה משפיע עליו; לחיצה פותחת עריכת נוסחה */
+  const line = (v: { name: string; expr: string; note?: string }, i: number, always: boolean) => {
+    const err = res.errors[`var.${v.name}`];
+    const open = always || openRow === v.name || !!err;
+    const used = opsUsing(det, v.name);
+    return (
+      <div key={v.name + i} className={`vr${err ? ' bad' : ''}${openRow === v.name ? ' on' : ''}`} onMouseEnter={() => onHover(v.name)} onMouseLeave={() => onHover(null)} data-testid={`ds-var-${v.name}`}>
+        <button className="vr-sum" onClick={() => setOpenRow(openRow === v.name ? null : v.name)} aria-expanded={open}>
+          <span className="vr-name">{label(v.name) || <span className="mono">{v.name}</span>}{label(v.name) && <small className="mono"> {v.name}</small>}</span>
+          <span className="vr-val mono">{err ? '⚠' : fmt(res.values[v.name])}</span>
+        </button>
+        {used.length > 0 && <div className="vr-used">משפיע על: {used.join(' · ')}</div>}
+        {always && !err && openRow !== v.name
+          ? <span className="ef-in" onMouseEnter={() => onHover(v.name)}><input className="inp mono" value={v.expr} aria-label="נוסחה" title={v.note} onChange={(e) => { const x = e.target.value; setDet((d) => { d.vars[i].expr = x; return d; }); }} />
+            <FxBtn title={v.note || v.name} value={v.expr} apply={(x) => setDet((d) => { d.vars[i].expr = x; return d; })} /></span>
+          : open && editor(v, i)}
       </div>
+    );
+  };
+  const idx = det.vars.map((v, i) => ({ v, i })).filter(({ v }) => match(v.name));
+  const main = idx.filter(({ v }) => paramSet.has(v.name)), rest = idx.filter(({ v }) => !paramSet.has(v.name));
+  return (
+    <section className="ss-card"><h4>מידות ונוסחאות</h4>
+      <input className="inp" placeholder="חיפוש מידה…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="חיפוש משתנה" data-testid="ds-var-search" />
+      {main.length > 0 && <div className="vr-grp"><div className="vr-h">מידות עיקריות — אלה שמופיעות באשף ({main.length})</div>{main.map(({ v, i }) => line(v, i, true))}</div>}
+      <details className="vr-grp" open={!!q.trim() || main.length === 0} data-testid="ds-vars-derived"><summary className="vr-h">נגזר אוטומטית מהמידות ומהאלמנטים ({rest.length}) — לחיצה על שורה פותחת את הנוסחה</summary>
+        <div className="ss-vars">{rest.map(({ v, i }) => line(v, i, false))}</div>
+      </details>
       <div className="ss-row"><button className="btn small" onClick={() => setDet((d) => { let n = 1; while (d.vars.some((x) => x.name === `v${n}`)) n++; d.vars.push({ name: `v${n}`, expr: '0' }); return d; })}>+ משתנה</button>
-        <button className="btn small" onClick={() => setOpen(!open)}>{open ? 'הסתר' : 'מה אפשר לכתוב?'}</button></div>
-      {open && <div className="ss-help">
+        <button className="btn small" onClick={() => setHelp(!help)}>{help ? 'הסתר' : 'מה אפשר לכתוב?'}</button></div>
+      {help && <div className="ss-help">
         <div>מידות האתר:</div>
         {VAR_HELP.map(([n, l]) => <div key={n}><span className="mono">{n}</span> = {fmt(res.values[n])} — {l}</div>)}
         <div>תוצאות פעולות: <span className="mono">P1.w P1.h P1.t H1.px B1.d send</span></div>
@@ -711,7 +757,7 @@ function VarsCard({ det, res, setDet }: { det: CustomDetail; res: DetailResult; 
 }
 
 // ---------------------------------------------------------------
-function Viewer({ res, site, others, sel, armed, onSelect, onPlace, onMove, tags, tagLabel, onTag, pickMode }: { res: DetailResult; site: Site; others: Member[]; sel: string | null; armed: ToolId | null; onSelect: (id: string | null) => void; onPlace: (h: Hit) => void; onMove: (op: string, along: number, across: number) => void; tags: Tag[]; tagLabel: (k: string) => string; onTag: (k: string) => void; pickMode: boolean }) {
+function Viewer({ hl, res, site, others, sel, armed, onSelect, onPlace, onMove, tags, tagLabel, onTag, pickMode }: { hl: string[]; res: DetailResult; site: Site; others: Member[]; sel: string | null; armed: ToolId | null; onSelect: (id: string | null) => void; onPlace: (h: Hit) => void; onMove: (op: string, along: number, across: number) => void; tags: Tag[]; tagLabel: (k: string) => string; onTag: (k: string) => void; pickMode: boolean }) {
   const tagBox = useRef<HTMLDivElement>(null);
   const tagsRef = useRef<Tag[]>(tags);
   tagsRef.current = tags;
@@ -849,8 +895,8 @@ function Viewer({ res, site, others, sel, armed, onSelect, onPlace, onMove, tags
     add3(crop(res.main), mats.main, { role: 'main' });
     for (const m of res.members) {
       const op = m.id.slice(res.conn.id.length + 1).split('.')[0];
-      if (m.kind === 'bolt') { const bop = op; add3(m, sel && res.conn.bolts.some((b) => b.id.startsWith(`${res.conn.id}.${sel}.`) && m.id.startsWith(b.id)) ? mats.sel : mats.bolt, { role: 'bolt', op: bop }, false); continue; }
-      add3(m, clashIds.has(m.id) ? mats.clash : sel === op ? mats.sel : mats.plate, { role: m.kind === 'anchor' ? 'rod' : 'plate', op });
+      if (m.kind === 'bolt') { const bop = op; add3(m, [sel, ...hl].some((q) => q && res.conn.bolts.some((b) => b.id.startsWith(`${res.conn.id}.${q}.`) && m.id.startsWith(b.id))) ? mats.sel : mats.bolt, { role: 'bolt', op: bop }, false); continue; }
+      add3(m, clashIds.has(m.id) ? mats.clash : sel === op || hl.includes(op) ? mats.sel : mats.plate, { role: m.kind === 'anchor' ? 'rod' : 'plate', op });
     }
     for (const o of others) add3(crop(o), mats.other, { role: 'other' }, false);
     // ריתוכים
@@ -861,7 +907,7 @@ function Viewer({ res, site, others, sel, armed, onSelect, onPlace, onMove, tags
     }
     // קווי המידות מצוירים במסך (שכבת SVG) — לפי המבט
     c.dirty = true;
-  }, [res, sel, site, others, tags]);
+  }, [res, sel, hl, site, others, tags]);
 
   const pick = (x: number, y: number): Hit | null => {
     const c = ctx.current, cv = cvRef.current; if (!c || !cv) return null;
@@ -947,3 +993,21 @@ function Viewer({ res, site, others, sel, armed, onSelect, onPlace, onMove, tags
   );
 }
 const curOps: { current: DetailOp[] } = { current: [] };
+
+/** חלונית מידה: נפתחת בלחיצה על תגית מידה בשרטוט — שם קריא, ערך, הסבר, מה היא משפיעה עליו, ועריכה ישירה אם היא משתנה של הפרט */
+function TagPop({ k, det, res, setDet, onClose, onSel }: { k: string; det: CustomDetail; res: DetailResult; setDet: (fn: (d: CustomDetail) => CustomDetail) => void; onClose: () => void; onSel: (id: string) => void }) {
+  const vi = det.vars.findIndex((v) => v.name === k);
+  const v = vi >= 0 ? det.vars[vi] : undefined;
+  const help = VAR_HELP.find(([n]) => n === k)?.[1] ?? v?.note ?? '';
+  const used = opsUsing(det, k);
+  return (
+    <div className="tag-pop" data-testid="ds-tagpop" role="dialog" aria-label="פרטי מידה">
+      <div className="tp-h"><b>{varLabel(k, det)}</b><button className="icon-btn" onClick={onClose} aria-label="סגירה" data-testid="ds-tagpop-x"><Icon name="x" /></button></div>
+      <div className="tp-val mono">{k} = {fmt(res.values[k])}</div>
+      {help && <div className="tp-help">{help}</div>}
+      {v ? <label className="ef"><span className="ef-l">נוסחה</span><input className="inp mono" value={v.expr} data-testid="ds-tagpop-expr" onChange={(e) => { const x = e.target.value; setDet((d) => { d.vars[vi].expr = x; return d; }); }} /></label>
+        : <div className="tp-help">{k.includes('.') ? 'תוצאה של פעולה בפרט — משתנה דרך שדות הפעולה.' : 'מידה של האלמנט או המארח במודל — לא משתנה כאן.'}</div>}
+      <div className="tp-used">{used.length ? <>משפיע על: {used.map((id) => <button key={id} className="btn small" onClick={() => onSel(id)}>{id}</button>)}</> : 'אף פעולה בפרט לא משתמשת בה כרגע.'}</div>
+    </div>
+  );
+}

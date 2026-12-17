@@ -110,7 +110,10 @@ test('SEC-E1: סטודיו — כרטיסי חתך עם שם המשתנה והע
   await expect(main).toContainText('רוחב חתך האלמנט');
   await expect(host).toContainText('עובי אגף המארח');
   await page.getByTestId('sec-tag-m-mb').click();
-  await expect(page.getByTestId('ds-status')).toContainText('mb');
+  // 1.137.1: לחיצה על תגית מידה פותחת חלונית מידה (שם, ערך, הסבר, "משפיע על") — לא רק הודעת סטטוס
+  await expect(page.getByTestId('ds-tagpop')).toContainText('mb');
+  await expect(page.getByTestId('ds-tagpop')).toContainText('mb = 80');
+  await expect(page.getByTestId('ds-tagpop')).toContainText('אף פעולה בפרט לא משתמשת'); // בפח האלכסון רוחב הפח נגזר מ-mh, לא מ-mb
   await shot(page, 'SEC_E1');
   await page.getByTestId('sec-toggle').click();
   await expect(page.getByTestId('sec-card-main')).toHaveCount(0);

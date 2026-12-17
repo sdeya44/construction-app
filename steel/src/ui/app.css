@@ -1549,3 +1549,19 @@ span.step-done-b { color: #1f7a45; font-size: 12px; font-weight: 600; }
 .ds-match[open] { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .ss-ops li.sel .ss-on { color: #fff; opacity: .9; }
 .studio-side .fxb, .studio-side .ss-save { flex-shrink: 0; }
+
+/* מידות ונוסחאות — שמות קריאים, שלוש רמות, הדגשה בשרטוט (1.137.1) */
+.vr { border-radius: 8px; padding: 2px 4px; }
+.vr:hover, .vr.on { background: var(--brand-soft); }
+.vr.bad { box-shadow: inset 3px 0 0 var(--err); }
+.vr-sum { all: unset; cursor: pointer; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; width: 100%; box-sizing: border-box; font-size: 13px; }
+.vr-name small { color: var(--muted); font-size: 10px; }
+.vr-val { font-weight: 700; color: var(--brand-ink); }
+.vr-used { font-size: 10.5px; color: var(--muted); padding-inline-start: 2px; }
+.vr-grp { display: flex; flex-direction: column; gap: 2px; }
+.vr-h { font-size: 11px; color: var(--muted); letter-spacing: .03em; cursor: pointer; margin: 4px 0 2px; }
+.tag-pop { position: absolute; z-index: 8; inset-inline-end: 12px; top: 54px; width: 270px; background: var(--panel); border: 2px solid var(--brand); border-radius: 12px; padding: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.25); display: flex; flex-direction: column; gap: 6px; }
+.tp-h { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+.tp-val { font-size: 15px; font-weight: 700; color: var(--brand); direction: ltr; text-align: end; }
+.tp-help, .tp-used { font-size: 12px; color: var(--muted); }
+.tp-used { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }

@@ -167,3 +167,27 @@ test('DS-START: "סטודיו" מקצה אלכסון עם חיבור מובנה 
   expect((await fx.evaluate((el) => getComputedStyle(el).position))).toBe('sticky');
   expect(errors).toEqual([]);
 });
+
+test('DS-VARS: מידות עיקריות בשמות קריאים, נגזרות מקופלות, "משפיע על", וחלונית מידה בלחיצה על תגית בשרטוט', async ({ page }) => {
+  const errors = await boot(page);
+  await openStudio(page);
+  // מידות עיקריות: שם בעברית (לא רק קוד), עם "משפיע על"
+  const ft = page.getByTestId('ds-var-ft');
+  await expect(ft).toContainText('עובי פח');
+  await expect(ft).toContainText('משפיע על');
+  // נגזרות — מקופלות; חיפוש פותח אותן
+  await expect(page.getByTestId('ds-vars-derived')).not.toHaveAttribute('open', '');
+  await page.getByTestId('ds-var-search').fill('sTip');
+  await expect(page.getByTestId('ds-vars-derived')).toHaveAttribute('open', '');
+  await expect(page.getByTestId('ds-var-sTip')).toBeVisible();
+  await page.getByTestId('ds-var-search').fill('');
+  // לחיצה על תגית מידה בשרטוט פותחת חלונית עם הסבר
+  await page.getByTestId('tag-mh').click();
+  await expect(page.getByTestId('ds-tagpop')).toContainText('mh');
+  await expect(page.getByTestId('ds-tagpop')).toContainText('לא משתנה כאן');
+  await page.getByTestId('ds-tagpop-x').click();
+  await expect(page.getByTestId('ds-tagpop')).toHaveCount(0);
+  // תגית של משתנה בפרט: עריכת נוסחה ישירות
+  await page.getByTestId('ds-op-F1').click();
+  expect(errors).toEqual([]);
+});
