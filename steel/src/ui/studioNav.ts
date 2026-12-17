@@ -1,5 +1,6 @@
 import { store } from '../store';
-import { familyOf, situationOf } from '../model/connRegistry';
+import { detailInfo, familyOf, readCurrent, situationOf } from '../model/connRegistry';
+import { builtinStartDraft } from './studioStart';
 import type { CustomDetail, DerivedModel, Project } from '../model/types';
 
 /**
@@ -28,5 +29,13 @@ export function openWizard(connId: string, siteKey?: string | null) { store.set(
 export function openStudio(siteKey: string, opts: { connId?: string | null; draft?: CustomDetail | null; plateConn?: string | null } = {}) {
   const { project: p, derived: d } = store.state;
   const cid = opts.connId && situationOf(p, d, opts.connId, siteKey)?.site?.key === siteKey ? opts.connId : connForSite(p, d, siteKey);
-  store.set({ connWizard: null, detailStudio: siteKey, studioConn: opts.plateConn ?? null, studioDraft: opts.draft ?? null, studioReturn: cid ? { connId: cid, site: siteKey } : null });
+  // בלי פרט מפורש ובלי פרט מותאם מוחל באתר: נקודת פתיחה מהפרט המובנה הנוכחי (כמו "עריכה בסטודיו" באשף) — לא סטודיו ריק
+  let draft = opts.draft ?? null;
+  if (!draft && cid && !p.detailAssign?.[siteKey]) {
+    const sit = situationOf(p, d, cid, siteKey);
+    const cur = sit ? readCurrent(p, sit) : null;
+    const info = cur ? detailInfo(p, cur.detail) : undefined;
+    if (cur && info?.builtin) draft = builtinStartDraft(cur.detail, info.title);
+  }
+  store.set({ connWizard: null, detailStudio: siteKey, studioConn: opts.plateConn ?? null, studioDraft: draft, studioReturn: cid ? { connId: cid, site: siteKey } : null });
 }

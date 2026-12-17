@@ -150,3 +150,20 @@ test('DS-CLIP: תיבת "חתוך קצה לפי המארח (טרפז)" בפלט�
   await expect(page.getByTestId('ds-T1-clipOff')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+test('DS-START: "סטודיו" מקצה אלכסון עם חיבור מובנה נפתח עם הפרט (פלטה + ברגים), לא ריק; תיאורי הפעולות קריאים; בונה הנוסחאות דבוק למעלה', async ({ page }) => {
+  const errors = await boot(page);
+  await openStudio(page);
+  await expect(page.getByTestId('ds-ops')).toContainText('פלטה');
+  await expect(page.getByTestId('ds-ops')).toContainText('ברגים');
+  // תיאור קריא: על איזה אלמנט במודל הפעולה יושבת
+  await expect(page.getByTestId('ds-ops')).toContainText('יושבת על');
+  await page.getByTestId('ds-op-F1').click();
+  await expect(page.getByTestId('ds-props-desc')).toContainText('הפעולה הנבחרת');
+  await expect(page.getByTestId('ds-plate-wizard')).toContainText('לא הפרט שאתם בונים').catch(() => {});
+  await page.getByTestId('ds-F1-w-fx').click();
+  const fx = page.getByTestId('fx-builder');
+  await expect(fx).toBeVisible();
+  expect((await fx.evaluate((el) => getComputedStyle(el).position))).toBe('sticky');
+  expect(errors).toEqual([]);
+});

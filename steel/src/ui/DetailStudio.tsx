@@ -49,6 +49,25 @@ const HINT: Record<string, string> = {
 const OPNAME: Record<DetailOp['k'], string> = { plate: 'פלטה', endplate: 'פלטת קצה', cut: 'חיתוך', shift: 'הסטת קצה', slot: 'חריץ', vent: 'אוורור', cope: 'קיטום קצה', holes: 'חורים', bolts: 'ברגים', rod: 'מוט הברגה', weld: 'ריתוך', angle: 'זוויתן' };
 const PREFIX: Record<DetailOp['k'], string> = { plate: 'P', endplate: 'E', cut: 'C', shift: 'M', slot: 'S', vent: 'V', cope: 'K', holes: 'H', bolts: 'B', rod: 'R', weld: 'W', angle: 'L' };
 const FACE_NAME: Record<string, string> = { end: 'קצה', 'a+': 'דופן במישור +', 'a-': 'דופן במישור −', 'w+': 'דופן צד +', 'w-': 'דופן צד −', hit: 'פני המגע', opp: 'פנים נגדיות', web: 'ווב', 'z+': 'פנים +', 'z-': 'פנים −' };
+const SHAPE_NAME: Record<string, string> = { rect: 'מלבנית', cham: 'עם קיטום', tri: 'משולש', rtri: 'משולש ישר-זווית', round: 'עגולה', stiff: 'צלע חיזוק', rib: 'צלע בסיס' };
+const r0 = (n: number | undefined) => (n === undefined || !Number.isFinite(n) ? '?' : String(Math.round(n * 10) / 10));
+/** תיאור קריא של פעולה ברשימה: מה זה, מידות, ועל איזה אלמנט במודל הוא יושב (שמות האלמנטים האמיתיים) */
+function opDesc(o: DetailOp, res: { plates: Map<string, { w: number; h: number; t: number }>; values: Record<string, number> } | null, mainLabel: string, hostLabel: string): string {
+  const on = (r: DetailRef) => (r.on === 'main' ? `האלמנט (${mainLabel})` : r.on === 'host' ? `המארח (${hostLabel})` : `פלטה ${r.on}`);
+  const g = res?.plates.get(o.id);
+  switch (o.k) {
+    case 'plate': return `${SHAPE_NAME[o.shape] ?? 'פלטה'}${g ? ` ${r0(g.w)}×${r0(g.h)}×${r0(g.t)}` : ''} · יושבת על ${on(o.ref)}, ${FACE_NAME[o.ref.face] ?? o.ref.face}`;
+    case 'endplate': return `פלטת קצה על קצה ${mainLabel}`;
+    case 'holes': return `חורים בפלטה/פנים: ${on(o.ref)}`;
+    case 'bolts': return `ברגים לפי החורים ${o.holes}`;
+    case 'weld': return `ריתוך הפלטה ${o.part} אל ${o.to === 'host' ? `המארח (${hostLabel})` : `האלמנט (${mainLabel})`}`;
+    case 'cut': return `חיתוך קצה ${mainLabel}`;
+    case 'shift': return `הסטת ציר ${mainLabel}`;
+    case 'slot': return `חריץ בקצה ${mainLabel}`;
+    case 'cope': return `קיטום קצה ${mainLabel}`;
+    default: return 'ref' in o ? `על ${on((o as { ref: DetailRef }).ref)}` : '';
+  }
+}
 const r5 = (x: number) => Math.round(x / 5) * 5;
 /** פתיחת בונה הנוסחאות משדה כלשהו */
 const FxCtx = createContext<{ open: (t: FxTarget) => void; det: CustomDetail | null }>({ open: () => {}, det: null });
@@ -313,14 +332,14 @@ function Studio({ siteKey: key }: { siteKey: string }) {
           <input className="inp" value={det.name} onChange={(e) => { const v = e.target.value; setDet((d) => ({ ...d, name: v })); }} aria-label="שם הפרט" data-testid="ds-name" />
           <select className="inp" value={key} onChange={(e) => store.set({ detailStudio: e.target.value })} aria-label="קצה">{ends.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
           <span className="muted">{main.label} · {main.profile}{site.host ? ` → ${site.host.profile}` : ''} · {Math.round(site.ang)}°</span>
-          <div className="ds-match" data-testid="ds-match">
+          <details className="ds-match" data-testid="ds-match"><summary title="באילו חתכים וזוויות הפרט יוצע אוטומטית">התאמה אוטומטית לחתכים{det.match ? ' (פעילה)' : ''}</summary>
           <label className="row" style={{ gap: 5 }}><input type="checkbox" data-testid="ds-match-on" checked={!!det.match} onChange={(e) => { const on = e.target.checked; setDet((d0) => ({ ...d0, match: on ? { member: [tryProfile(main.profile)?.family ?? ''].filter(Boolean), host: site.host ? [tryProfile(site.host.profile)?.family ?? ''].filter(Boolean) : [], angMin: Math.max(0, Math.round(site.ang) - 15), angMax: Math.min(90, Math.round(site.ang) + 15) } : undefined })); }} />להציע באשף החיבורים במצבים דומים</label>
           {det.match && <span className="ds-match-f">
             אלמנט <input className="inp" style={{ width: 80 }} data-testid="ds-match-member" value={(det.match.member ?? []).join(',')} onChange={(e) => { const v = e.target.value.split(/[,\s]+/).filter(Boolean); setDet((d0) => ({ ...d0, match: { ...d0.match, member: v } })); }} />
             מארח <input className="inp" style={{ width: 80 }} data-testid="ds-match-host" value={(det.match.host ?? []).join(',')} onChange={(e) => { const v = e.target.value.split(/[,\s]+/).filter(Boolean); setDet((d0) => ({ ...d0, match: { ...d0.match, host: v } })); }} />
             זווית <input className="inp num" style={{ width: 52 }} type="number" data-testid="ds-match-a0" value={det.match.angMin ?? 0} onChange={(e) => { const v = Number(e.target.value); setDet((d0) => ({ ...d0, match: { ...d0.match, angMin: v } })); }} />–<input className="inp num" style={{ width: 52 }} type="number" data-testid="ds-match-a1" value={det.match.angMax ?? 90} onChange={(e) => { const v = Number(e.target.value); setDet((d0) => ({ ...d0, match: { ...d0.match, angMax: v } })); }} />°
           </span>}
-        </div>
+        </details>
         </div>
         <div className="studio-actions">
           <button className="btn" onClick={undo} title="ביטול פעולה אחרונה"><Icon name="undo" /> בטל</button>
@@ -356,21 +375,20 @@ function Studio({ siteKey: key }: { siteKey: string }) {
           {preview !== key && <div className="studio-preview">תצוגה על קצה אחר: {base.byId.get(pKey.id)?.label} <button className="btn small" onClick={() => setPreview(key)}>חזרה</button></div>}
         </section>
         <aside className="studio-side">
-          {stdConn && <details className="ss-card" open={!!studioConn} data-testid="ds-plate-wizard"><summary><h4 style={{ display: 'inline' }}>פלטות החיבור הקיים — {stdConn.label}</h4></summary><PlateWizard c={stdConn} /></details>}
           {fx && <FormulaBuilder target={fx} tokens={fxTokens} setTokens={setFxTokens} vars={res.values} det={det} groups={fxGroups} onClose={() => setFx(null)} />}
           <section className="ss-card"><h4>פעולות הפרט</h4>
             <ol className="ss-ops" data-testid="ds-ops">
               {det.ops.map((o) => (
-                <li key={o.id} className={`${sel === o.id ? 'sel' : ''}${res.errors[o.id] || Object.keys(res.errors).some((k) => k.startsWith(`${o.id}.`)) ? ' bad' : ''}`} onClick={() => setSel(o.id)} data-testid={`ds-op-${o.id}`}>
-                  <span className="mono">{o.id}</span> {OPNAME[o.k]}{o.k === 'plate' && o.name ? ` · ${o.name}` : ''}
-                  <span className="ss-on">{'ref' in o ? `${o.ref.on === 'main' ? 'אלמנט' : o.ref.on === 'host' ? 'מארח' : o.ref.on} · ${FACE_NAME[o.ref.face] ?? o.ref.face}` : o.k === 'bolts' ? o.holes : o.k === 'weld' ? o.part : ''}</span>
+                <li key={o.id} className={`${sel === o.id ? 'sel' : ''}${res.errors[o.id] || Object.keys(res.errors).some((k) => k.startsWith(`${o.id}.`)) ? ' bad' : ''}`} onClick={() => setSel(o.id)} data-testid={`ds-op-${o.id}`} title={opDesc(o, res, main.label, site.host?.label ?? 'קצה חופשי')}>
+                  <span className="mono">{o.id}</span> <b>{OPNAME[o.k]}{o.k === 'plate' && o.name ? ` · ${o.name}` : ''}</b>
+                  <span className="ss-on">{opDesc(o, res, main.label, site.host?.label ?? 'קצה חופשי')}</span>
                   <span className="ss-btns"><button onClick={(e) => { e.stopPropagation(); moveOp(o.id, -1); }} aria-label="למעלה">▲</button><button onClick={(e) => { e.stopPropagation(); moveOp(o.id, 1); }} aria-label="למטה">▼</button><button onClick={(e) => { e.stopPropagation(); delOp(o.id); if (sel === o.id) setSel(null); }} aria-label="מחיקה">✕</button></span>
                 </li>
               ))}
               {!det.ops.length && <li className="muted">ריק — גררו כלי, או בחרו פרט מוכן.</li>}
             </ol>
           </section>
-          {sel && det.ops.find((o) => o.id === sel) && <OpProps op={det.ops.find((o) => o.id === sel)!} det={det} res={res} patch={(p) => patchOp(sel, p)} mate={(fn) => { const r = fn(det); if ('error' in r) setMsg(r.error); else { setDet(() => r.det); setSel(r.sel); setMsg(''); } }} />}
+          {sel && det.ops.find((o) => o.id === sel) && <OpProps desc={opDesc(det.ops.find((o) => o.id === sel)!, res, main.label, site.host?.label ?? 'קצה חופשי')} op={det.ops.find((o) => o.id === sel)!} det={det} res={res} patch={(p) => patchOp(sel, p)} mate={(fn) => { const r = fn(det); if ('error' in r) setMsg(r.error); else { setDet(() => r.det); setSel(r.sel); setMsg(''); } }} />}
           <VarsCard det={det} res={res} setDet={setDet} />
           <ParamsCard det={det} res={res} setDet={setDet} />
           <section className="ss-card"><h4>בדיקות</h4>
@@ -385,7 +403,10 @@ function Studio({ siteKey: key }: { siteKey: string }) {
             </select>
             <div className="hint">הפרט נבנה מחדש על הקצה שנבחר — בודקים שהנוסחאות עובדות גם בחתך/זווית אחרים.</div>
           </section>
-          <section className="ss-card"><h4>שמירה והחלה</h4>
+          {stdConn && <details className="ss-card" open={!!studioConn} data-testid="ds-plate-wizard"><summary><h4 style={{ display: 'inline' }}>מידות הפלטות של החיבור המובנה — {stdConn.label}</h4></summary>
+            <Help>זה לא הפרט שאתם בונים כאן: אלו הפלטות של החיבור הקיים בקצה הזה (לפני הפרט המותאם), לעריכת מידות מהירה. שינוי כאן חל על כל הפלטות מאותו סוג בפרויקט.</Help>
+            <PlateWizard c={stdConn} /></details>}
+          <section className="ss-card ss-save"><h4>שמירה והחלה</h4>
             <label className="ss-radio"><input type="radio" checked={scope === 'one'} onChange={() => setScope('one')} /> רק הקצה הזה</label>
             <label className="ss-radio"><input type="radio" checked={scope === 'similar'} onChange={() => setScope('similar')} data-testid="ds-scope-similar" /> כל הקצוות הדומים, אותו חתך ({similar.similar.length})</label>
             <label className="ss-radio"><input type="radio" checked={scope === 'any'} onChange={() => setScope('any')} /> כל הקצוות הדומים, כל החתכים ({similar.any.length})</label>
@@ -501,7 +522,7 @@ function ConstraintsCard({ op, det, res, mate, plates }: { op: DetailOp; det: Cu
   );
 }
 
-function OpProps({ op, det, res, patch, mate }: { op: DetailOp; det: CustomDetail; res: DetailResult; patch: (p: Record<string, unknown>) => void; mate: (fn: (d: CustomDetail) => MateResult) => void }) {
+function OpProps({ desc, op, det, res, patch, mate }: { desc?: string; op: DetailOp; det: CustomDetail; res: DetailResult; patch: (p: Record<string, unknown>) => void; mate: (fn: (d: CustomDetail) => MateResult) => void }) {
   const k = (f: string) => `${op.id}.${f}`;
   const plates = det.ops.filter((o) => o.k === 'plate' || o.k === 'endplate' || o.k === 'angle').map((o) => o.id);
   const refEditor = (ref: DetailRef) => (
@@ -521,6 +542,7 @@ function OpProps({ op, det, res, patch, mate }: { op: DetailOp; det: CustomDetai
   );
   return (
     <section className="ss-card" data-testid="ds-props"><h4>{OPNAME[op.k]} <span className="mono">{op.id}</span></h4>
+      {desc && <div className="ss-desc" data-testid="ds-props-desc">הפעולה הנבחרת: {desc} · חלקים שלה מודגשים בשרטוט</div>}
       {op.k === 'plate' && <>
         <div className="ss-row" data-testid="ds-mates" title="הצמדות — מתרגמות לפעולות קיימות (פלטה על פלטה, חיתוך מקביל למארח)">
           <button className="btn small" data-testid="ds-mate-stack" onClick={() => mate((d) => stackPlate(d, op.id))}>פלטה זהה מעליה</button>

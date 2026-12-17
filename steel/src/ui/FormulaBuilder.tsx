@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { lex, tryExpr, type Vars } from '../core/expr';
 import type { CustomDetail } from '../model/types';
 
@@ -78,8 +78,11 @@ export function FormulaBuilder({ target, tokens, setTokens, vars, det, groups, o
   const addValue = (v: string) => setTokens(appendValue(tokens, v));
   const addNum = () => { const x = num.trim().replace(',', '.'); if (!x || !Number.isFinite(Number(x))) return; addValue(x); setNum(''); };
   const ok = () => { target.apply(src); onClose(); };
+  const box = useRef<HTMLElement>(null);
+  // נפתח בראש הלוח ונשאר דבוק אליו (sticky) — לא צריך לחפש אותו בגלילה
+  useEffect(() => { box.current?.scrollIntoView({ block: 'nearest' }); }, []);
   return (
-    <section className="ss-card fxb" data-testid="fx-builder">
+    <section className="ss-card fxb" data-testid="fx-builder" ref={box}>
       <h4>בניית נוסחה — {target.title}</h4>
       {text ? (
         <input className="inp mono" value={fromTokens(tokens)} onChange={(e) => setTokens(toTokens(e.target.value))} aria-label="נוסחה כטקסט" />
@@ -98,6 +101,12 @@ export function FormulaBuilder({ target, tokens, setTokens, vars, det, groups, o
         </div>
       )}
       <div className={`fx-res${r.err ? ' bad' : ''}`} data-testid="fx-res">{r.err ? (tokens.length ? `לא שלם: ${r.err}` : '') : `= ${Math.round(r.v * 10) / 10}`}</div>
+      <div className="ss-row">
+        <button className="btn primary" onClick={ok} disabled={!!r.err && tokens.length > 0} data-testid="fx-ok">אישור</button>
+        <button className="btn" onClick={onClose}>ביטול</button>
+        <button className="btn small" onClick={() => setText(!text)}>{text ? 'תצוגת לחצנים' : 'עריכה כטקסט'}</button>
+      </div>
+      <h5 className="fx-sec">פונקציות ופעולות</h5>
       <div className="fx-pad">
         <button className="btn small fn" onClick={() => push(...(needOp ? [opens > 0 ? ',' : '+'] : []), 'max', '(')} data-testid="fx-max" title="max — הערך הגדול מבין כמה ערכים">הגדול מבין</button>
         <button className="btn small fn" onClick={() => push(...(needOp ? [opens > 0 ? ',' : '+'] : []), 'min', '(')} data-testid="fx-min" title="min — הערך הקטן מבין כמה ערכים">הקטן מבין</button>
@@ -113,6 +122,7 @@ export function FormulaBuilder({ target, tokens, setTokens, vars, det, groups, o
         <button className="btn small" onClick={() => setTokens(tokens.slice(0, -1))} title="מחיקת החלק האחרון" data-testid="fx-back">⌫</button>
         <button className="btn small" onClick={() => setTokens([])}>נקה</button>
       </div>
+      <h5 className="fx-sec">מידות מהמודל</h5>
       <div className="hint" style={{ margin: 0 }}>לחצו על מידה בשרטוט (התגיות הירוקות) או ברשימה:</div>
       <div className="fx-vars">
         {groups.filter((g) => g.items.length).map((g) => (
@@ -120,11 +130,6 @@ export function FormulaBuilder({ target, tokens, setTokens, vars, det, groups, o
             {g.items.map((n) => <button key={n} className="fx-var" onClick={() => addValue(n)} data-testid={`fx-var-${n}`} title={n}>{varLabel(n, det)} <small className="mono">{vars[n] !== undefined ? Math.round(vars[n] * 10) / 10 : ''}</small></button>)}
           </div>
         ))}
-      </div>
-      <div className="ss-row">
-        <button className="btn primary" onClick={ok} disabled={!!r.err && tokens.length > 0} data-testid="fx-ok">אישור</button>
-        <button className="btn" onClick={onClose}>ביטול</button>
-        <button className="btn small" onClick={() => setText(!text)}>{text ? 'תצוגת לחצנים' : 'עריכה כטקסט'}</button>
       </div>
       {!r.err && <div className="hint" style={{ margin: 0 }}>{readable(src, det)}</div>}
     </section>
