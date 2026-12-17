@@ -149,7 +149,7 @@ export function findSite(members: Member[], m: Member, end: End, ctx?: SiteCtx):
   const E = end === 'start' ? m.start : m.end, O = end === 'start' ? m.end : m.start;
   const L = len(sub(E, O)); if (L < 1) return null;
   const dOut = norm(sub(E, O));
-  const o = sub(E, scale(dOut, Math.min(250, L / 2)));
+  let o = sub(E, scale(dOut, Math.min(250, L / 2)));
   let best: { m: Member; t: number; n: Vec3; depth: number; webOff: number | null } | null = null;
   for (const x of members) {
     if (x === m || !STRUCT.has(x.kind) || !tryProfile(x.profile)) continue;
@@ -157,6 +157,22 @@ export function findSite(members: Member[], m: Member, end: End, ctx?: SiteCtx):
     const h = rayHit(o, dOut, x);
     if (!h || h.t < 0 || h.t > Math.min(250, L / 2) + 600) continue;
     if (!best || h.t < best.t) best = { m: x, ...h };
+  }
+  // קצה שנחתך במישור (ראש עמוד שנחתך לתחתית הקורה): הקצה הנומינלי נמצא בתוך הקורה — קרן מנקודת החיתוך בפועל
+  const endCut = end === 'start' ? m.startCut : m.endCut;
+  if (!best && endCut) {
+    const den = dot(endCut.normal, dOut);
+    if (Math.abs(den) > 1e-6) {
+      const Ec = add(E, scale(dOut, dot(endCut.normal, sub(endCut.point, E)) / den));
+      const o2 = sub(Ec, scale(dOut, Math.min(250, L / 2)));
+      for (const x of members) {
+        if (x === m || !STRUCT.has(x.kind) || !tryProfile(x.profile)) continue;
+        const h = rayHit(o2, dOut, x);
+        if (!h || h.t < 0 || h.t > Math.min(250, L / 2) + 600) continue;
+        if (!best || h.t < best.t) best = { m: x, ...h };
+      }
+      if (best) o = o2;
+    }
   }
   const u = scale(dOut, -1);
   const P = best ? add(o, scale(dOut, best.t)) : E;

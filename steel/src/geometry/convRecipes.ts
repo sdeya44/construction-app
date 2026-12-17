@@ -22,15 +22,16 @@ export const KNEE_FIN_LTCHORD_RECIPE_ID = 'conv-knee-fin-lt-chord';
 export const KNEE_FIN_LTTRUSS_RECIPE_ID = 'conv-knee-fin-lt-truss';
 export const LOCK_PLATE_RECIPE_ID = 'conv-lock-plate';
 export const SIDE_RECIPE_ID = 'conv-side';
+export const EAVE_RECIPE_ID = 'conv-eave';
 export const BASE_EMBEDDED_RECIPE_ID = 'conv-base-embedded';
 export const BASE_BOLTED_RECIPE_ID = 'conv-base-bolted';
 export const BASE_BOLTED_B500_RECIPE_ID = 'conv-base-bolted-b500';
 
 /** סוג החיבור המובנה שהמתכון מחליף — לחתימות שמבוססות על סוגי חיבורים (קיבוץ מסגרות זהות בשרטוטים) */
-export const RECIPE_CONN_TYPE: Record<string, 'knee' | 'brace' | 'purlin-cleat' | 'base' | 'rafter-side' | 'purlin-splice' | 'brace-cross' | 'beam-splice'> = { [BEAM_SPLICE_BOLTED_RECIPE_ID]: 'beam-splice', [BEAM_SPLICE_FLANGE_RECIPE_ID]: 'beam-splice', [BEAM_SPLICE_WELDED_I_RECIPE_ID]: 'beam-splice', [BEAM_SPLICE_WELDED_BOX_RECIPE_ID]: 'beam-splice', [PURLIN_SPLICE_RECIPE_ID]: 'purlin-splice', [BRACE_CROSS_GUSSET_RECIPE_ID]: 'brace-cross', [BRACE_CROSS_ROD_RECIPE_ID]: 'brace-cross', [KNEE_FIN_RECIPE_ID]: 'knee', [STRUT_FIN_RECIPE_ID]: 'brace', [STRUT_END_RECIPE_ID]: 'brace', [STRUT_WELD_RECIPE_ID]: 'brace', [CLEAT_RUN_RECIPE_ID]: 'purlin-cleat', [CLEAT_PLATE_RECIPE_ID]: 'purlin-cleat', [CLEAT_SEAM_RECIPE_ID]: 'purlin-cleat', [CLEAT_STAND_RECIPE_ID]: 'purlin-cleat', [KNEE_FIN_BEAM_RECIPE_ID]: 'knee', [KNEE_FIN_BBDIAG_RECIPE_ID]: 'knee', [KNEE_FIN_LTCHORD_RECIPE_ID]: 'knee', [KNEE_FIN_LTTRUSS_RECIPE_ID]: 'knee', [LOCK_PLATE_RECIPE_ID]: 'knee', [SIDE_RECIPE_ID]: 'rafter-side', [BASE_EMBEDDED_RECIPE_ID]: 'base', [BASE_BOLTED_RECIPE_ID]: 'base', [BASE_BOLTED_B500_RECIPE_ID]: 'base' };
+export const RECIPE_CONN_TYPE: Record<string, 'eave' | 'knee' | 'brace' | 'purlin-cleat' | 'base' | 'rafter-side' | 'purlin-splice' | 'brace-cross' | 'beam-splice'> = { [BEAM_SPLICE_BOLTED_RECIPE_ID]: 'beam-splice', [BEAM_SPLICE_FLANGE_RECIPE_ID]: 'beam-splice', [BEAM_SPLICE_WELDED_I_RECIPE_ID]: 'beam-splice', [BEAM_SPLICE_WELDED_BOX_RECIPE_ID]: 'beam-splice', [PURLIN_SPLICE_RECIPE_ID]: 'purlin-splice', [BRACE_CROSS_GUSSET_RECIPE_ID]: 'brace-cross', [BRACE_CROSS_ROD_RECIPE_ID]: 'brace-cross', [KNEE_FIN_RECIPE_ID]: 'knee', [STRUT_FIN_RECIPE_ID]: 'brace', [STRUT_END_RECIPE_ID]: 'brace', [STRUT_WELD_RECIPE_ID]: 'brace', [CLEAT_RUN_RECIPE_ID]: 'purlin-cleat', [CLEAT_PLATE_RECIPE_ID]: 'purlin-cleat', [CLEAT_SEAM_RECIPE_ID]: 'purlin-cleat', [CLEAT_STAND_RECIPE_ID]: 'purlin-cleat', [KNEE_FIN_BEAM_RECIPE_ID]: 'knee', [KNEE_FIN_BBDIAG_RECIPE_ID]: 'knee', [KNEE_FIN_LTCHORD_RECIPE_ID]: 'knee', [KNEE_FIN_LTTRUSS_RECIPE_ID]: 'knee', [LOCK_PLATE_RECIPE_ID]: 'knee', [SIDE_RECIPE_ID]: 'rafter-side', [EAVE_RECIPE_ID]: 'eave', [BASE_EMBEDDED_RECIPE_ID]: 'base', [BASE_BOLTED_RECIPE_ID]: 'base', [BASE_BOLTED_B500_RECIPE_ID]: 'base' };
 
 /** מתכונים מובנים לפי מזהה (מחוץ ל-`project.customDetails`): מחולים אוטומטית לפי `Connection.recipe` */
-export const BUILTIN_RECIPES: Record<string, () => CustomDetail> = { [BEAM_SPLICE_BOLTED_RECIPE_ID]: () => beamSpliceBoltedRecipe(), [BEAM_SPLICE_FLANGE_RECIPE_ID]: () => beamSpliceFlangeRecipe(), [BEAM_SPLICE_WELDED_I_RECIPE_ID]: () => beamSpliceWeldedIRecipe(), [BEAM_SPLICE_WELDED_BOX_RECIPE_ID]: () => beamSpliceWeldedBoxRecipe(), [PURLIN_SPLICE_RECIPE_ID]: () => purlinSpliceRecipe(), [BRACE_CROSS_GUSSET_RECIPE_ID]: () => braceCrossGussetRecipe(), [BRACE_CROSS_ROD_RECIPE_ID]: () => braceCrossRodRecipe(), [KNEE_FIN_RECIPE_ID]: () => kneeFinRecipe(), [STRUT_FIN_RECIPE_ID]: () => strutFinRecipe(), [STRUT_END_RECIPE_ID]: () => strutEndRecipe(), [STRUT_WELD_RECIPE_ID]: () => strutWeldRecipe(), [CLEAT_RUN_RECIPE_ID]: () => cleatRunRecipe(), [CLEAT_PLATE_RECIPE_ID]: () => cleatPlateRecipe(), [CLEAT_SEAM_RECIPE_ID]: () => cleatSeamRecipe(), [CLEAT_STAND_RECIPE_ID]: () => cleatStandRecipe(), [KNEE_FIN_BEAM_RECIPE_ID]: () => kneeFinRecipe('קורת אגד', KNEE_FIN_BEAM_RECIPE_ID), [KNEE_FIN_BBDIAG_RECIPE_ID]: () => kneeFinRecipe('אלכסון אגד', KNEE_FIN_BBDIAG_RECIPE_ID), [KNEE_FIN_LTCHORD_RECIPE_ID]: () => kneeFinRecipe('סיב נעילה', KNEE_FIN_LTCHORD_RECIPE_ID), [KNEE_FIN_LTTRUSS_RECIPE_ID]: () => kneeFinRecipe('חגורת מסבך', KNEE_FIN_LTTRUSS_RECIPE_ID), [LOCK_PLATE_RECIPE_ID]: () => lockPlateRecipe(), [SIDE_RECIPE_ID]: () => sideRecipe(), [BASE_EMBEDDED_RECIPE_ID]: () => baseEmbeddedRecipe(), [BASE_BOLTED_RECIPE_ID]: () => baseBoltedRecipe('8.8', 'ISO 4017'), [BASE_BOLTED_B500_RECIPE_ID]: () => baseBoltedRecipe('B500', 'מוט מצולע') };
+export const BUILTIN_RECIPES: Record<string, () => CustomDetail> = { [BEAM_SPLICE_BOLTED_RECIPE_ID]: () => beamSpliceBoltedRecipe(), [BEAM_SPLICE_FLANGE_RECIPE_ID]: () => beamSpliceFlangeRecipe(), [BEAM_SPLICE_WELDED_I_RECIPE_ID]: () => beamSpliceWeldedIRecipe(), [BEAM_SPLICE_WELDED_BOX_RECIPE_ID]: () => beamSpliceWeldedBoxRecipe(), [PURLIN_SPLICE_RECIPE_ID]: () => purlinSpliceRecipe(), [BRACE_CROSS_GUSSET_RECIPE_ID]: () => braceCrossGussetRecipe(), [BRACE_CROSS_ROD_RECIPE_ID]: () => braceCrossRodRecipe(), [KNEE_FIN_RECIPE_ID]: () => kneeFinRecipe(), [STRUT_FIN_RECIPE_ID]: () => strutFinRecipe(), [STRUT_END_RECIPE_ID]: () => strutEndRecipe(), [STRUT_WELD_RECIPE_ID]: () => strutWeldRecipe(), [CLEAT_RUN_RECIPE_ID]: () => cleatRunRecipe(), [CLEAT_PLATE_RECIPE_ID]: () => cleatPlateRecipe(), [CLEAT_SEAM_RECIPE_ID]: () => cleatSeamRecipe(), [CLEAT_STAND_RECIPE_ID]: () => cleatStandRecipe(), [KNEE_FIN_BEAM_RECIPE_ID]: () => kneeFinRecipe('קורת אגד', KNEE_FIN_BEAM_RECIPE_ID), [KNEE_FIN_BBDIAG_RECIPE_ID]: () => kneeFinRecipe('אלכסון אגד', KNEE_FIN_BBDIAG_RECIPE_ID), [KNEE_FIN_LTCHORD_RECIPE_ID]: () => kneeFinRecipe('סיב נעילה', KNEE_FIN_LTCHORD_RECIPE_ID), [KNEE_FIN_LTTRUSS_RECIPE_ID]: () => kneeFinRecipe('חגורת מסבך', KNEE_FIN_LTTRUSS_RECIPE_ID), [LOCK_PLATE_RECIPE_ID]: () => lockPlateRecipe(), [SIDE_RECIPE_ID]: () => sideRecipe(), [EAVE_RECIPE_ID]: () => eaveRecipe(), [BASE_EMBEDDED_RECIPE_ID]: () => baseEmbeddedRecipe(), [BASE_BOLTED_RECIPE_ID]: () => baseBoltedRecipe('8.8', 'ISO 4017'), [BASE_BOLTED_B500_RECIPE_ID]: () => baseBoltedRecipe('B500', 'מוט מצולע') };
 
 /**
  * אלכסון עמוד-קורה, פח + לשונית בחריץ — שקול ל-`finJoint` ב-`geometry/finJoint.ts` (פרט הלקוח 15.11.2026).
@@ -349,6 +350,33 @@ export function lockPlateRecipe(): CustomDetail {
       { k: 'holes', id: 'H1', ref: R('P1', 'z-'), rows: '2', cols: '2', px: 'pv', py: 'g', d0: 'd + cl', rev: 'hiS' },
       { k: 'bolts', id: 'B1', holes: 'H1', d: 'd', grade: '8.8', site: true, grip: 'ctw + t*(1 + prt)', when: 'bld', noMain: true, headUp: 'Z', reach: 'ctw' },
       { k: 'weld', id: 'W1', part: 'P1', a: 'a', site: false, to: 'main', len: 'wl', exact: true },
+    ],
+  };
+}
+
+
+/**
+ * חיבור ראש עמוד (eave), מצב split: פלטה מרותכת לתחתית הקורה (מסגריה) ופלטה מרותכת לראש העמוד (מסגריה), מוברגות זו לזו בשטח; העמוד נחתך בעובי שתי הפלטות.
+ * אתר: קצה העמוד העליון, המארח = הקורה (פני התחתון). הפרמטרים מהחיבור: t, w (רוחב, לרוחב הקורה), l (אורך, לאורך הקורה), cols/gauge, rows/pitch, d/cl, a (ריתוך), wlc (היקף חתך העמוד), wlr (אורך ריתוך הקורה).
+ */
+export function eaveRecipe(): CustomDetail {
+  return {
+    id: EAVE_RECIPE_ID, name: 'ראש עמוד: פלטה על העמוד + פלטה על הקורה (הסבה)', family: 'eave', category: 'support',
+    note: 'שקול לחיבור ראש עמוד (split): פלטה מרותכת לתחתית הקורה ופלטה מרותכת לראש העמוד, מוברגות זו לזו.',
+    vars: [
+      { name: 't', expr: '15', note: 'עובי כל פלטה' }, { name: 'w', expr: '200', note: 'רוחב הפלטות (לרוחב הקורה)' }, { name: 'l', expr: '300', note: 'אורך הפלטות (לאורך הקורה)' },
+      { name: 'cols', expr: '2', note: 'עמודות ברגים (לרוחב)' }, { name: 'gauge', expr: '120', note: 'מרווח בין עמודות' }, { name: 'rows', expr: '2', note: 'שורות ברגים (לאורך הקורה)' }, { name: 'pitch', expr: '120', note: 'מרווח בין שורות' },
+      { name: 'd', expr: '16', note: 'קוטר בורג' }, { name: 'cl', expr: '2', note: 'תוספת קוטר חור' }, { name: 'a', expr: '6', note: 'גודל ריתוך' },
+      { name: 'wlc', expr: '0', note: 'היקף חתך העמוד' }, { name: 'wlr', expr: '0', note: 'אורך ריתוך פלטת הקורה' },
+    ],
+    ops: [
+      { k: 'plate', id: 'P1', name: 'פלטת קורה', ref: R('host', 'hit'), mode: 'flat', spin: '90', off: '0', shape: 'rect', w: 'l', h: 'w', t: 't', ch: '0', corners: [false, false, false, false] },
+      { k: 'plate', id: 'P2', name: 'פלטת ראש עמוד', ref: R('P1', 'z+'), mode: 'flat', spin: '0', off: '0', shape: 'rect', w: 'l', h: 'w', t: 't', ch: '0', corners: [false, false, false, false] },
+      { k: 'cut', id: 'C1', kind: 'host', at: 'P1.t + P2.t' },
+      { k: 'holes', id: 'H1', ref: R('P2', 'z-'), rows: 'cols', cols: 'rows', px: 'pitch', py: 'gauge', d0: 'd + cl' },
+      { k: 'bolts', id: 'B1', holes: 'H1', d: 'd', grade: '8.8', site: true, noMain: true, noHost: true },
+      { k: 'weld', id: 'W1', part: 'P1', a: 'a', site: false, to: 'host', len: 'wlr', exact: true },
+      { k: 'weld', id: 'W2', part: 'P2', a: 'a', site: false, to: 'main', len: 'wlc', exact: true },
     ],
   };
 }

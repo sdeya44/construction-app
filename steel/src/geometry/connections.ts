@@ -10,7 +10,7 @@ import { checkEavePlate } from './eavePlate';
 import { zAt, type SectionTopology } from '../model/section';
 import { defaultSideConn } from '../model/defaults';
 import { buildKneeBraces } from './knee';
-import { CLEAT_PLATE_RECIPE_ID, CLEAT_RUN_RECIPE_ID, CLEAT_SEAM_RECIPE_ID, CLEAT_STAND_RECIPE_ID, BASE_EMBEDDED_RECIPE_ID, BASE_BOLTED_RECIPE_ID, BASE_BOLTED_B500_RECIPE_ID, SIDE_RECIPE_ID } from './convRecipes';
+import { EAVE_RECIPE_ID, CLEAT_PLATE_RECIPE_ID, CLEAT_RUN_RECIPE_ID, CLEAT_SEAM_RECIPE_ID, CLEAT_STAND_RECIPE_ID, BASE_EMBEDDED_RECIPE_ID, BASE_BOLTED_RECIPE_ID, BASE_BOLTED_B500_RECIPE_ID, SIDE_RECIPE_ID } from './convRecipes';
 import { PURLIN_SPLICE_RECIPE_ID } from './spliceRecipes';
 import { purlinParams } from './purlins';
 
@@ -186,7 +186,10 @@ export function buildConnections(project: Project, members: Member[], byId: Map<
       }
       const welds: WeldInfo[] = [{ id: `${id}.W1`, connId: id, type: 'fillet', a: prm.weldSize, length: outlinePerimeter(col!.profile), location: 'shop', between: [col!.id, pid], from: sub(P0, scale(n, T)), to: sub(P0, scale(n, T)) }];
       if (split) welds.push({ id: `${id}.W2`, connId: id, type: 'fillet', a: prm.weldSize, length: 2 * Math.min(prm.l, prm.l) + 2 * rp.props.b, location: 'shop', between: [raf!.id, pid2], from: P0, to: P0 });
-      res.connections.push({ id, type: 'eave', label, members: [col!.id, raf!.id], parts: [pid, ...(split ? [pid2] : []), ...bolts.map((x) => x.id)], bolts, welds, status: statusOf(project, id), fixity: project.connectionOverrides[id]?.fixity ?? 'rigid', overridden: !!project.connectionOverrides[id] });
+      // מתכון מובנה: ראש עמוד split עם בורג מוכר — פלטה על הקורה + פלטה על העמוד (אתר: קצה העמוד העליון, מארח = הקורה)
+      const eaveRcp = b.eaveEngine === 'recipe' && split && prm.bolt.grade === '8.8' && prm.bolt.standard === 'ISO 4017'
+        ? { recipe: { id: EAVE_RECIPE_ID, own: true, params: { t: prm.t, w: prm.w, l: prm.l, cols: prm.cols, gauge: prm.gauge, rows: prm.rows, pitch: prm.pitch, d: prm.bolt.d, cl: prm.bolt.clearance, a: prm.weldSize, wlc: outlinePerimeter(col!.profile), wlr: 2 * prm.l + 2 * rp.props.b }, sites: [`${col!.id}|end`] } } : {};
+      res.connections.push({ id, type: 'eave', label, members: [col!.id, raf!.id], parts: [pid, ...(split ? [pid2] : []), ...bolts.map((x) => x.id)], bolts, welds, status: statusOf(project, id), fixity: project.connectionOverrides[id]?.fixity ?? 'rigid', overridden: !!project.connectionOverrides[id], ...eaveRcp });
     }
 
     // ---- רכס: פלטות קצה מרותכות לקורות (מסגריה), מוברגות זו לזו (שטח)

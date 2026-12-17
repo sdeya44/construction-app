@@ -12,7 +12,8 @@ test('MT-E1: פלטת ראש עמוד נבחרת ← הפוך לתבנית ← �
   await expect(page.getByTestId('ds-status')).toContainText('נוצר פרט מפלטות שנבחרו במודל');
   const ops = page.getByTestId('ds-ops').locator('li');
   expect(await ops.count()).toBeGreaterThanOrEqual(2); // פלטה + קבוצת חורים
-  await expect(ops.first()).toContainText('פלטה');
+  // אתר ראש העמוד נפתר עכשיו על קצה העמוד (מארח = הקורה): הפרט כולל גם חיתוך העמוד, ולכן הפלטה לא בהכרח הפעולה הראשונה
+  await expect(page.getByTestId('ds-ops')).toContainText('פלטה');
   await expect(page.getByTestId('ds-ops')).toContainText('חורים');
   await expect(page.getByTestId('ds-ops')).toContainText('ברגים'); // שלב 2: bolts מתוך החורים
   // הטיוטה נוקתה מה-store (לא נטענת שוב בפתיחה הבאה)

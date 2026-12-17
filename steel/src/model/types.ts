@@ -340,6 +340,8 @@ export interface BuildingParams {
   baseEngine?: 'legacy' | 'recipe';
   /** מנוע חיבור הצד (קורה לצד עמוד, שלב D): 'recipe' = `sideRecipe` מחליף את הקוד הישן בפלטת קצה מוברגת לאגף העמוד; סככה צמודה לקיר (עוגנים כימיים) תמיד בקוד הישן; חסר/'legacy' = הקוד הישן */
   sideEngine?: 'legacy' | 'recipe';
+  /** מנוע חיבור ראש עמוד (eave): 'recipe' = `eaveRecipe` (פלטה על העמוד + פלטה על הקורה, מוברגות) מחליף את הקוד הישן; רק במצב split ובורג 8.8 ISO 4017. ברירת מחדל: הקוד הישן */
+  eaveEngine?: 'legacy' | 'recipe';
   purlins: PurlinSystem;
   bracing: BracingParams;
   /** חתך מודולרי (שורות עמודים ומישורי גג). חסר = מצב קלאסי לפי roofType/width/eave/ridge */

@@ -203,3 +203,17 @@ test('ARCH-E9: פרט מובנה בלי מתכון שקול (אלכסון: פל�
   await expect(page.getByTestId('ds-name')).toHaveValue(/לא שקול למובנה/);
   expect(errors).toEqual([]);
 });
+
+test('ARCH-E10: ראש עמוד — "ערוך בסטודיו" פותח את מתכון הפלטה-על-פלטה (פלטה, חיתוך, חורים, ברגים)', async ({ page }) => {
+  test.setTimeout(120000);
+  const errors = await boot(page);
+  const cid = await page.evaluate(() => (window as any).__ksp.store.state.derived.connections.find((c: any) => c.id.startsWith('C.EAVE.')).id as string);
+  await page.evaluate((i) => (window as any).__ksp.store.set({ connWizard: i }), cid);
+  await expect(page.getByTestId('conn-wizard')).toBeVisible();
+  await page.getByTestId('wiz-studio').click();
+  await expect(page.getByTestId('detail-studio')).toBeVisible();
+  await expect(page.getByTestId('ds-name')).toHaveValue(/מבוסס על המובנה/);
+  await expect(page.getByTestId('ds-ops')).toContainText('פלטה');
+  await expect(page.getByTestId('ds-ops')).toContainText('ברגים');
+  expect(errors).toEqual([]);
+});

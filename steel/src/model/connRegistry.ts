@@ -487,6 +487,8 @@ export function situationOf(p: Project, d: DerivedModel, connId: string, prefSit
   const c = d.connById.get(connId)!;
   // האלמנט המחובר: אלכסון ← קורה ← קורת גג ← עמוד; הקצה הקרוב למרכז החיבור
   const RANK: Record<string, number> = { brace: 0, beam: 1, rafter: 2, purlin: 3, column: 4 };
+  // ראש עמוד (eave): האתר הוא קצה העמוד העליון (מארח = הקורה) — הקורה מונחת על העמוד, הקרן לאורכה לא פוגעת בעמוד
+  if (s.family === 'eave') { RANK.column = -1; }
   const ms = [...c.parts, ...c.members].map((x) => d.byId.get(x)).filter((x): x is Member => !!x && x.kind in RANK).sort((a, b2) => RANK[a.kind] - RANK[b2.kind]);
   const pm = prefSite && !prefSite.includes('|x:') ? ms.find((x) => prefSite === `${x.id}|start` || prefSite === `${x.id}|end`) : undefined;
   const m = pm ?? ms[0];

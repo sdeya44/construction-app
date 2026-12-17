@@ -4,7 +4,7 @@ import {
   applyIssueFixes, applyTemplate, resetCleat, resetConnection, saveTemplate, setBuilding, setCleat, setCleatAll, setConnection, setConnectionDefault,
 } from '../commands/commands';
 import { effCleat } from '../geometry/connections';
-import { RECIPE_CONN_TYPE, SIDE_RECIPE_ID } from '../geometry/convRecipes';
+import { RECIPE_CONN_TYPE, SIDE_RECIPE_ID, EAVE_RECIPE_ID } from '../geometry/convRecipes';
 import type { Vec3 } from '../core/vec';
 import type { ApprovalStatus, CleatParams, Connection, PlateConnParams, ValidationIssue } from '../model/types';
 import { store, useStore } from '../store';
@@ -62,7 +62,7 @@ export function ConnectionEditor() {
     <div className="panel-body"><div className="hint">החיבור {id0} אינו קיים במודל הנוכחי.</div><button className="btn" onClick={() => store.set({ activeConn: null })}>סגירה</button></div>
   );
   // בסיס שנבנה ממתכון: נערך כמו בסיס רגיל (הגדרות וחריגים לפי מזהה החיבור הישן)
-  const id = baseIdOf(c0), isSideRcp = c0.custom?.detailId === SIDE_RECIPE_ID, c: Connection = id !== c0.id ? { ...c0, type: 'base' } : isSideRcp ? { ...c0, type: 'rafter-side' } : c0;
+  const id = baseIdOf(c0), isSideRcp = c0.custom?.detailId === SIDE_RECIPE_ID, isEaveRcp = c0.custom?.detailId === EAVE_RECIPE_ID, c: Connection = id !== c0.id ? { ...c0, type: 'base' } : isSideRcp ? { ...c0, type: 'rafter-side' } : isEaveRcp ? { ...c0, type: 'eave' } : c0;
   const issues = d.issues.filter((i) => i.elementId === id0 || i.elementId === id || c.parts.includes(i.elementId ?? '') || (i.code === 'CLASH' && c.parts.some((x) => i.message.includes(x))));
   const isCleat = c.type === 'purlin-cleat';
   const cleatId = isCleat ? c.parts[0] : '';
@@ -131,6 +131,11 @@ export function ConnectionEditor() {
       {(isSideRcp || (c.type === 'rafter-side' && c.id.startsWith('C.SIDE.'))) && (
         <label className="field" style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }} title="חיבור קורה לצד עמוד (גג מדורג / עמוד ברכס) נבנה ממתכון במקום מהקוד הישן. סככה צמודה לקיר (עוגנים כימיים) תמיד בקוד הישן. השוואה אוטומטית מול הקוד הישן ירוקה; כבוי = הקוד הישן (ברירת מחדל, גיבוי). חל על כל חיבורי הצד במבנה.">
           <input type="checkbox" data-testid="side-recipe" checked={p.building.sideEngine === 'recipe'} onChange={(e) => store.exec(setBuilding({ sideEngine: e.target.checked ? 'recipe' : 'legacy' }))} />
+          <span>בנה ממתכון (מנוע חדש) — כבוי: הקוד הישן</span></label>
+      )}
+      {(isEaveRcp || (c.type === 'eave' && c.id.startsWith('C.EAVE.'))) && (
+        <label className="field" style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }} title="חיבור ראש עמוד (פלטה על העמוד + פלטה על הקורה, בורג 8.8) נבנה ממתכון במקום מהקוד הישן. מצב split בלבד.">
+          <input type="checkbox" data-testid="eave-recipe" checked={p.building.eaveEngine === 'recipe'} onChange={(e) => store.exec(setBuilding({ eaveEngine: e.target.checked ? 'recipe' : 'legacy' }))} />
           <span>בנה ממתכון (מנוע חדש) — כבוי: הקוד הישן</span></label>
       )}
       {eff && c.type === 'base' && <>
