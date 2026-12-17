@@ -65,7 +65,6 @@ test('DPAR-E2: טופס פרמטרים חי — רק בקצה הזה / עדכן 
   const form = page.getByTestId('dpf');
   if (!(await form.count())) {
     await page.getByTestId('ks-sec-conn').click().catch(() => {});
-    await page.getByTestId('cb-lib').click().catch(() => {});
   }
   await expect(form).toBeVisible();
   await form.getByTestId('dpf-d').selectOption('24');

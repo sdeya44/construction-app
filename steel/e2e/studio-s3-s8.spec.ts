@@ -6,7 +6,7 @@ test('STUDIO-S: כלי קיטום/צלעות ושדות סירוגין והסר�
   const errors = await boot(page);
   await openNav(page, 'b:knee'); await page.getByTestId('kb-on').check();
   await page.evaluate(() => (window as any).__ksp.store.select(['KB.F2.L.L.R']));
-  await page.getByTestId('ks-sec-conn').click(); await page.getByTestId('ks-sec-conn').click(); await page.getByTestId('cb-lib').click(); await page.getByTestId('studio-start').click();
+  await page.getByTestId('ks-sec-conn').click(); await page.getByTestId('ks-sec-conn').click(); await page.getByTestId('studio-start').click();
   await expect(page.getByTestId('detail-studio')).toBeVisible();
   await page.getByTestId('ds-preset-preset-plate-plate').click();
   await expect(page.getByTestId('ds-op-P1')).toBeVisible();

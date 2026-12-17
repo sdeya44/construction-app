@@ -1,4 +1,6 @@
 import React, { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { openStudio } from './studioNav';
+import { blankDetail } from '../geometry/detail';
 import { store, useStore } from '../store';
 import type { Connection, DerivedModel, Member } from '../model/types';
 import { kneeSet, KNEE_RE, wallSet, WALL_RE } from '../view/realView';
@@ -51,7 +53,7 @@ export function openConnStudio(c: Connection, d: DerivedModel) {
   const P = pts.length ? { x: pts.reduce((a, q) => a + q.x, 0) / pts.length, y: pts.reduce((a, q) => a + q.y, 0) / pts.length, z: pts.reduce((a, q) => a + q.z, 0) / pts.length } : null;
   let best: [string, 'start' | 'end', number] | null = null;
   for (const id of c.members) { const mm = d.byId.get(id); if (!mm || !P) continue; for (const e of ['start', 'end'] as const) { const q = mm[e]; const dd = Math.hypot(q.x - P.x, q.y - P.y, q.z - P.z); if (!best || dd < best[2]) best = [id, e, dd]; } }
-  store.set({ detailStudio: best ? `${best[0]}|${best[1]}` : `${c.members[0]}|start`, studioConn: c.id });
+  openStudio(best ? `${best[0]}|${best[1]}` : `${c.members[0]}|start`, { connId: c.id, plateConn: c.id });
 }
 
 /** סוגי החיבורים של הרכיב, מקובצים לפי תיאור (בלי מספר המסגרת/הציר) */
@@ -140,12 +142,12 @@ export function ComponentWindow({ kind, memberId, onClose, children, studio, ste
               <div key={g.label} className="cc-card" data-testid={`cwin-conn-${i}`}>
                 <div className="cc-t"><b>{g.label}</b><small>{g.cs.length} חיבורים{g.spec ? ` · ${g.spec}` : ''}{g.custom ? ' · פרט מותאם' : ''}</small></div>
                 <div className="cc-a">
-                  <button className="btn small" data-testid={`cwin-conn-wiz-${i}`} onClick={() => store.set({ connWizard: g.cs[0].id })}>אשף</button>
+                  <button className="btn small" data-testid={`cwin-conn-wiz-${i}`} onClick={() => store.set({ wizardSite: null, connWizard: g.cs[0].id })}>אשף</button>
                   <button className="btn small" data-testid={`cwin-conn-studio-${i}`} onClick={() => openConnStudio(g.cs[0], d)}>סטודיו ✎</button>
                 </div>
               </div>
             ))}
-            {mainEnd && <button className="cc-add" data-testid="cwin-conn-add" onClick={() => store.set({ detailStudio: mainEnd })}>+ הוספת מחבר / פרט מותאם — בסטודיו</button>}
+            {mainEnd && <button className="cc-add" data-testid="cwin-conn-add" onClick={() => openStudio(mainEnd, { draft: { ...blankDetail(), id: `cd-${Date.now().toString(36)}` } })}>+ הוספת מחבר / פרט מותאם — בסטודיו</button>}
           </div>
         </aside>
       </div>

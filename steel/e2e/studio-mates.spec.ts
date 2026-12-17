@@ -5,7 +5,7 @@ test('MATE-E1: סטודיו — "פלטה זהה מעליה" ו"הצמד את ק
   const errors = await boot(page);
   await openNav(page, 'b:knee'); await page.getByTestId('kb-on').check();
   await page.evaluate(() => (window as any).__ksp.store.select(['KB.F2.L.L.R']));
-  await page.getByTestId('ks-sec-conn').click(); await page.getByTestId('ks-sec-conn').click(); await page.getByTestId('cb-lib').click(); await page.getByTestId('studio-start').click();
+  await page.getByTestId('ks-sec-conn').click(); await page.getByTestId('ks-sec-conn').click(); await page.getByTestId('studio-start').click();
   await expect(page.getByTestId('detail-studio')).toBeVisible();
   const site = await page.evaluate(() => { const S = (window as any).__kspStudio; return S.screenOf(S.site()); });
   // פלטה על המארח (ברירת מחדל מהחתך: הגדול מבין + 20)
@@ -29,7 +29,7 @@ test('FIX-E1: סטודיו — אזהרת מרחק שפה עם כפתור "תק�
   const errors = await boot(page);
   await openNav(page, 'b:knee'); await page.getByTestId('kb-on').check();
   await page.evaluate(() => (window as any).__ksp.store.select(['KB.F2.L.L.R']));
-  await page.getByTestId('ks-sec-conn').click(); await page.getByTestId('ks-sec-conn').click(); await page.getByTestId('cb-lib').click(); await page.getByTestId('studio-start').click();
+  await page.getByTestId('ks-sec-conn').click(); await page.getByTestId('ks-sec-conn').click(); await page.getByTestId('studio-start').click();
   const site = await page.evaluate(() => { const S = (window as any).__kspStudio; return S.screenOf(S.site()); });
   await page.getByTestId('ds-tool-plate:rect').click(); await page.mouse.click(site.x - 25, site.y + 40);
   await expect(page.getByTestId('ds-op-P1')).toBeVisible();
@@ -55,7 +55,7 @@ test('ANGLE-E1: סטודיו — כלי זוויתן: נוסף בלחיצה על
   const errors = await boot(page);
   await openNav(page, 'b:knee'); await page.getByTestId('kb-on').check();
   await page.evaluate(() => (window as any).__ksp.store.select(['KB.F2.L.L.R']));
-  await page.getByTestId('ks-sec-conn').click(); await page.getByTestId('ks-sec-conn').click(); await page.getByTestId('cb-lib').click(); await page.getByTestId('studio-start').click();
+  await page.getByTestId('ks-sec-conn').click(); await page.getByTestId('ks-sec-conn').click(); await page.getByTestId('studio-start').click();
   const site = await page.evaluate(() => { const S = (window as any).__kspStudio; return S.screenOf(S.site()); });
   await page.getByTestId('ds-tool-angle').click(); await page.mouse.click(site.x - 25, site.y + 40);
   await expect(page.getByTestId('ds-op-L1')).toBeVisible();
@@ -69,7 +69,7 @@ test('STK-E1: סטודיו — פתקיות מידה על דפנות (ברירת
   const errors = await boot(page);
   await openNav(page, 'b:knee'); await page.getByTestId('kb-on').check();
   await page.evaluate(() => (window as any).__ksp.store.select(['KB.F2.L.L.R']));
-  await page.getByTestId('ks-sec-conn').click(); await page.getByTestId('ks-sec-conn').click(); await page.getByTestId('cb-lib').click(); await page.getByTestId('studio-start').click();
+  await page.getByTestId('ks-sec-conn').click(); await page.getByTestId('ks-sec-conn').click(); await page.getByTestId('studio-start').click();
   await expect(page.getByTestId('detail-studio')).toBeVisible();
   await page.waitForTimeout(900);
   const vis = () => page.evaluate(() => [...document.querySelectorAll<HTMLElement>('button.dim-tag.sticker')].filter((e) => e.style.display !== 'none' && e.style.visibility === 'visible').map((e) => { const r = e.getBoundingClientRect(); return { t: e.innerText.replace(/\s+/g, ' '), x0: r.left, x1: r.right, y0: r.top, y1: r.bottom }; }));
@@ -98,7 +98,7 @@ test('SEC-E1: סטודיו — כרטיסי חתך עם שם המשתנה והע
   const errors = await boot(page);
   await openNav(page, 'b:knee'); await page.getByTestId('kb-on').check();
   await page.evaluate(() => (window as any).__ksp.store.select(['KB.F2.L.L.R']));
-  await page.getByTestId('ks-sec-conn').click(); await page.getByTestId('ks-sec-conn').click(); await page.getByTestId('cb-lib').click(); await page.getByTestId('studio-start').click();
+  await page.getByTestId('ks-sec-conn').click(); await page.getByTestId('ks-sec-conn').click(); await page.getByTestId('studio-start').click();
   await expect(page.getByTestId('sec-cards')).toBeVisible();
   const main = page.getByTestId('sec-card-main'), host = page.getByTestId('sec-card-host');
   await expect(main).toContainText('RHS80x80x4');
@@ -121,7 +121,7 @@ test('SEC-E2: כרטיס החתך משמש כמקור לבחירת משתנה ב
   const errors = await boot(page);
   await openNav(page, 'b:knee'); await page.getByTestId('kb-on').check();
   await page.evaluate(() => (window as any).__ksp.store.select(['KB.F2.L.L.R']));
-  await page.getByTestId('ks-sec-conn').click(); await page.getByTestId('ks-sec-conn').click(); await page.getByTestId('cb-lib').click(); await page.getByTestId('studio-start').click();
+  await page.getByTestId('ks-sec-conn').click(); await page.getByTestId('ks-sec-conn').click(); await page.getByTestId('studio-start').click();
   const site = await page.evaluate(() => { const S = (window as any).__kspStudio; return S.screenOf(S.site()); });
   await page.getByTestId('ds-tool-plate:rect').click(); await page.mouse.click(site.x - 25, site.y + 40);
   await expect(page.getByTestId('ds-op-P1')).toBeVisible();
@@ -138,7 +138,7 @@ test('CONSTR-E1: סטודיו — כרטיס אילוצים: רשימה, שחר�
   const errors = await boot(page);
   await openNav(page, 'b:knee'); await page.getByTestId('kb-on').check();
   await page.evaluate(() => (window as any).__ksp.store.select(['KB.F2.L.L.R']));
-  await page.getByTestId('ks-sec-conn').click(); await page.getByTestId('ks-sec-conn').click(); await page.getByTestId('cb-lib').click(); await page.getByTestId('studio-start').click();
+  await page.getByTestId('ks-sec-conn').click(); await page.getByTestId('ks-sec-conn').click(); await page.getByTestId('studio-start').click();
   await expect(page.getByTestId('detail-studio')).toBeVisible();
   const site = await page.evaluate(() => { const S = (window as any).__kspStudio; return S.screenOf(S.site()); });
   await page.getByTestId('ds-tool-plate:rect').click();

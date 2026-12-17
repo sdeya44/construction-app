@@ -1,5 +1,5 @@
 import type { Connection, CustomDetail, DerivedModel, Member, Project } from './types';
-import { findSite, shownParams, similarSites } from '../geometry/detail';
+import { detailPresets, findSite, presetFits, shownParams, similarSites } from '../geometry/detail';
 import { rankStudioFit } from '../connector/appBridge';
 import { assignDetail, resetDetailParams, setDetailParam } from '../commands/commands';
 import { tryProfile } from '../profiles/library';
@@ -34,6 +34,10 @@ export interface Situation {
   site?: { key: string; ang: number; mainFam: string; hostFam: string; similar: string[] };
   /** תושבת פטה (REV-F06): מפתח השיוך של פרט סטודיו לתושבת (`פטה|x:מסגרת`) — לתושבות אין `site`, והאשף קורא/מבטל שיוך דרכו */
   assignKey?: string;
+  /** שלב 4: פרטים (מוכנים מהספרייה המובנית, ופרטי תושבת בפרויקט) שמתאימים לאתר לפי `presetFits` — מחושב ב-`situationOf` */
+  libFits?: string[];
+  /** תושבת: כל אתרי התושבות (להחלת פרט סטודיו על "כל החיבורים באותו מצב") */
+  assignSimilar?: string[];
 }
 export interface DetailType {
   id: string; family: ConnFamily; title: string; desc: string; pic: string;
@@ -315,8 +319,19 @@ export function applyDetail(p: Project, s: Situation, detail: string, params: Pa
   // תושבת: אין אתר דומים — רק השיוך של התושבת הזו (REV-F06); שאר התושבות שהוקצו להן פרטים נשארות כחריגים
   const keys = s.site ? (scope === 'one' ? [s.site.key] : s.site.similar) : s.assignKey ? [s.assignKey] : [];
   if (detail.startsWith('custom:')) {
-    const det = (p.customDetails ?? []).find((x) => x.id === detail.slice(7));
-    if (!det || !keys.length) return p;
+    let det = (p.customDetails ?? []).find((x) => x.id === detail.slice(7));
+    // שלב 4: פרט מוכן מהספרייה המובנית (לא בפרויקט עדיין) — מתווסף לפרויקט באותו מזהה, ואז משויך
+    if (!det) { const pr = detailPresets().find((x) => x.id === detail.slice(7)); if (pr) { det = structuredClone(pr); p = { ...p, customDetails: [...(p.customDetails ?? []), det] }; } }
+    // תושבת: פרט סטודיו על "כל החיבורים באותו מצב" ⇒ כל התושבות (כמו "כל התושבות" בבורר הישן)
+    const ck = !s.site && s.assignKey && scope === 'all' && s.assignSimilar?.length ? s.assignSimilar : keys;
+    if (!det || !ck.length) return p;
+    return applyCustom(p, ck, det, params);
+  }
+  return applyBuiltin(p, s, detail, params, scope, keys);
+}
+
+function applyCustom(p: Project, keys: string[], det: CustomDetail, params: Params): Project {
+  {
     // ערכי מופע (מתכון v2): רק פרמטרים שהפרט מגדיר; מה שלא נשלח חוזר לברירת המחדל של הפרט
     let n = assignDetail(keys, det).run(p);
     n = resetDetailParams(keys).run(n);
@@ -327,6 +342,9 @@ export function applyDetail(p: Project, s: Situation, detail: string, params: Pa
     }
     return n;
   }
+}
+
+function applyBuiltin(p: Project, s: Situation, detail: string, params: Params, scope: 'all' | 'one', keys: string[]): Project {
   if (keys.some((k) => p.detailAssign?.[k])) p = assignDetail(keys.filter((k) => p.detailAssign?.[k]), null).run(p);
   const n: Project = structuredClone(p);
   const kind = detail.split('.')[1];
@@ -402,9 +420,10 @@ export function applyDetail(p: Project, s: Situation, detail: string, params: Pa
 }
 
 /** פרטים מוצעים: סוגי הפרט של המשפחה + הגדרות שמורות בספרייה, מדורגים (מתאים ← עם הערה ← לא מתאים) */
-export function candidates(p: Project, s: Situation): { id: string; detail: string; title: string; desc: string; pic: string; fit: Fit; preset?: ConnPreset; isDefault?: boolean; studio?: boolean }[] {
+export function candidates(p: Project, s: Situation): { id: string; detail: string; title: string; desc: string; pic: string; fit: Fit; preset?: ConnPreset; isDefault?: boolean; studio?: boolean; fromLib?: boolean }[] {
   const lib = (p.connLibrary ?? []).filter((x) => x.family === s.family);
-  type Cand = { id: string; detail: string; title: string; desc: string; pic: string; fit: Fit; preset?: ConnPreset; isDefault?: boolean; studio?: boolean };
+  /** fromLib: פרט מוכן מהספרייה המובנית שעוד לא בפרויקט — מדורג אחרי הפרטים של הפרויקט */
+  type Cand = { id: string; detail: string; title: string; desc: string; pic: string; fit: Fit; preset?: ConnPreset; isDefault?: boolean; studio?: boolean; fromLib?: boolean };
   const out: Cand[] = [
     ...DETAIL_TYPES.filter((t) => t.family === s.family).map((t) => ({ id: t.id, detail: t.id, title: t.title, desc: t.desc, pic: t.pic, fit: t.fit(s) })),
     // הגדרה שמורה: של פרט מובנה או של פרט מהסטודיו (`custom:`); פרט שנמחק — מוצגת כ"לא מתאים" עם הסבר, בלי לקרוס
@@ -416,6 +435,9 @@ export function candidates(p: Project, s: Situation): { id: string; detail: stri
       return { id: x.id, detail: x.detail, title: x.name, desc: `הגדרה שמורה של "${info.title}"`, pic: info.pic, fit: detailById(x.detail)!.fit(s), preset: x, isDefault };
     }),
     // תושבת שכבר שויך לה פרט סטודיו: הפרט הנוכחי מופיע ברשימה (אחרת הבחירה נופלת על המובנה הראשון — מטעה)
+    // שלב 4: פרטי תושבת מהספרייה ופרטים מוכנים — מה שהיה בבורר התושבת בכרטיס
+    ...(!s.site && s.assignKey ? (p.customDetails ?? []).filter((x) => isCleatDetail(p, x) && x.id !== p.detailAssign?.[s.assignKey!]).map((x): Cand => ({ id: `custom:${x.id}`, detail: `custom:${x.id}`, title: x.name, desc: x.note || 'פרט תושבת מהספרייה', pic: 'flange', fit: s.libFits?.includes(x.id) ? { status: 'ok', reason: 'מתאים לתושבת הזו' } : { status: 'no', reason: 'לא מתאים לתושבת הזו (חתך / זווית)' }, studio: true })) : []),
+    ...presetCands(p, s),
     ...(s.assignKey && p.detailAssign?.[s.assignKey] ? (p.customDetails ?? []).filter((x) => x.id === p.detailAssign![s.assignKey!]).map((x) => ({ id: `custom:${x.id}`, detail: `custom:${x.id}`, title: x.name, desc: x.note || 'פרט תושבת מהסטודיו — מוחל כעת', pic: 'flange', fit: { status: 'ok' as const, reason: 'מוחל כעת על התושבת הזו' }, studio: true })) : []),
     ...(s.site ? (p.customDetails ?? []).filter((x) => x.family !== 'cleat').map((x) => ({ id: `custom:${x.id}`, detail: `custom:${x.id}`, title: x.name, desc: x.note || 'פרט שנבנה בסטודיו', pic: 'flange', fit: studioFit(x, s), studio: true })) : []),
   ];
@@ -423,7 +445,17 @@ export function candidates(p: Project, s: Situation): { id: string; detail: stri
   // S10: בתוך אותה רמת התאמה, פרטי סטודיו מדורגים לפי קרבת הזווית לאמצע טווח ההתאמה שלהם (יוריסטיקה — לא תקן)
   const scores = s.site ? rankStudioFit({ mainFam: s.site.mainFam, hostFam: s.site.hostFam, ang: s.site.ang }, (p.customDetails ?? []).filter((x) => x.family !== 'cleat').map((x) => ({ id: `custom:${x.id}`, match: x.match }))) : null;
   const sc = (c: Cand) => scores?.get(c.id)?.score;
-  return out.sort((a, c) => rank[a.fit.status] - rank[c.fit.status] || (c.isDefault ? 1 : 0) - (a.isDefault ? 1 : 0) || (a.preset ? 1 : 0) - (c.preset ? 1 : 0) || (sc(a) !== undefined && sc(c) !== undefined ? sc(c)! - sc(a)! : 0));
+  return out.sort((a, c) => rank[a.fit.status] - rank[c.fit.status] || (c.isDefault ? 1 : 0) - (a.isDefault ? 1 : 0) || (a.fromLib ? 1 : 0) - (c.fromLib ? 1 : 0) || (a.preset ? 1 : 0) - (c.preset ? 1 : 0) || (sc(a) !== undefined && sc(c) !== undefined ? sc(c)! - sc(a)! : 0));
+}
+
+/** פרט תושבת: משפחת cleat, או פרט שמשויך לתושבת כלשהי (`…|x:…`) — כמו בבורר התושבת הישן */
+const isCleatDetail = (p: Project, x: CustomDetail) => x.family === 'cleat' || Object.entries(p.detailAssign ?? {}).some(([k, v]) => v === x.id && k.includes('|x:'));
+
+/** פרטים מוכנים מהספרייה המובנית שמתאימים לאתר ועדיין לא בפרויקט (לפי מזהה או שם) */
+function presetCands(p: Project, s: Situation) {
+  const have = p.customDetails ?? [];
+  return detailPresets().filter((x) => s.libFits?.includes(x.id) && !have.some((h) => h.id === x.id || h.name === x.name))
+    .map((x) => ({ id: `custom:${x.id}`, detail: `custom:${x.id}`, title: x.name, desc: `פרט מוכן${x.note ? ` — ${x.note}` : ''} (יתווסף לספריית הפרויקט)`, pic: 'flange', fit: s.site ? studioFit(x, s) : { status: 'ok' as const, reason: 'פרט תושבת מוכן — מתאים לתושבת הזו' }, studio: true, fromLib: true }));
 }
 
 /** חיבור המשך: קורה או עמוד (לפי משפחת האלמנט במצב) */
@@ -431,24 +463,33 @@ function d0kind(s: Situation): 'beams' | 'columns' { return /עמוד/.test(s.fa
 const CONN_HE: Partial<Record<Connection['type'], string>> = { 'brace-end': 'פח חיבור קושרת', 'brace-cross': 'הצטלבות קושרות', brace: 'קושרות' };
 
 /** זיהוי המצב + אתר הקצה לפרטי סטודיו */
-export function situationOf(p: Project, d: DerivedModel, connId: string): Situation | null {
+/** `prefSite` (שלב 4): קצה מבוקש (`אלמנט|start/end`) — כשחיבור אחד מכסה שני קצוות (למשל אלכסון: עמוד וקורה), הכרטיס של הקצה פותח את האשף עליו */
+export function situationOf(p: Project, d: DerivedModel, connId: string, prefSite?: string | null): Situation | null {
   const s = situationBase(p, d, connId);
-  if (!s || s.family === 'cleat') return s;
+  if (!s) return s;
+  if (s.family === 'cleat') {
+    if (!s.assignKey) return s;
+    const ak = s.assignKey, pur = d.byId.get(ak.slice(0, ak.lastIndexOf('|')));
+    const cs = pur ? findSite(d.members, pur, ak.slice(ak.lastIndexOf('|') + 1) as `x:${string}`) : null;
+    const pool = [...detailPresets().filter((x) => x.family === 'cleat'), ...(p.customDetails ?? []).filter((x) => isCleatDetail(p, x))];
+    return { ...s, libFits: cs ? pool.filter((x) => presetFits(x, cs)).map((x) => x.id) : [], assignSimilar: similarSites(d.members, ak, false, d.connections) };
+  }
   const c = d.connById.get(connId)!;
   // האלמנט המחובר: אלכסון ← קורה ← קורת גג ← עמוד; הקצה הקרוב למרכז החיבור
   const RANK: Record<string, number> = { brace: 0, beam: 1, rafter: 2, purlin: 3, column: 4 };
   const ms = [...c.parts, ...c.members].map((x) => d.byId.get(x)).filter((x): x is Member => !!x && x.kind in RANK).sort((a, b2) => RANK[a.kind] - RANK[b2.kind]);
-  const m = ms[0];
+  const pm = prefSite && !prefSite.includes('|x:') ? ms.find((x) => prefSite === `${x.id}|start` || prefSite === `${x.id}|end`) : undefined;
+  const m = pm ?? ms[0];
   if (!m) return s;
   const pts = [...c.parts, ...c.bolts.map((b2) => b2.id)].map((x) => d.byId.get(x)).filter((x): x is Member => !!x && (x.kind === 'plate' || x.kind === 'bolt'));
   const P = pts.length ? { x: pts.reduce((a, q) => a + q.start.x, 0) / pts.length, y: pts.reduce((a, q) => a + q.start.y, 0) / pts.length, z: pts.reduce((a, q) => a + q.start.z, 0) / pts.length } : m.end;
   const dd = (q: { x: number; y: number; z: number }) => Math.hypot(q.x - P.x, q.y - P.y, q.z - P.z);
   // קצה שכבר יש בו פרט סטודיו — מועדף (אחרי ההחלה הפלטות זזות ומרכז החיבור משתנה)
   const asg = (e: 'start' | 'end') => !!p.detailAssign?.[`${m.id}|${e}`];
-  const end = asg('start') !== asg('end') ? (asg('start') ? 'start' : 'end') : dd(m.start) <= dd(m.end) ? 'start' : 'end';
+  const end = pm ? (prefSite!.endsWith('|start') ? 'start' : 'end') : asg('start') !== asg('end') ? (asg('start') ? 'start' : 'end') : dd(m.start) <= dd(m.end) ? 'start' : 'end';
   const site = findSite(d.members, m, end);
   if (!site) return s;
-  return { ...s, site: { key: site.key, ang: site.ang, mainFam: fam(m.profile), hostFam: fam(site.host?.profile), similar: similarSites(d.members, site.key, true, d.connections) } };
+  return { ...s, libFits: detailPresets().filter((x) => x.family !== 'cleat' && presetFits(x, site)).map((x) => x.id), site: { key: site.key, ang: site.ang, mainFam: fam(m.profile), hostFam: fam(site.host?.profile), similar: similarSites(d.members, site.key, true, d.connections) } };
 }
 
 /** התאמת פרט סטודיו למצב לפי תנאי ההתאמה שלו */
@@ -499,8 +540,8 @@ export function resolveAssignmentFor(p: Project, s: Situation): Assignment {
   return { situation: s, detail: cur.detail, params: cur.params, source, presetId: m?.id, familyDefaultId, local: cur.local };
 }
 
-export function resolveAssignment(p: Project, d: DerivedModel, connId: string): Assignment | null {
-  const s = situationOf(p, d, connId);
+export function resolveAssignment(p: Project, d: DerivedModel, connId: string, prefSite?: string | null): Assignment | null {
+  const s = situationOf(p, d, connId, prefSite);
   return s ? resolveAssignmentFor(p, s) : null;
 }
 

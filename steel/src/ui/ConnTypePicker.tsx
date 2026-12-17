@@ -1,10 +1,12 @@
-import { createContext, useContext, useState, type ReactNode } from 'react';
+import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
 import { assignDetail, setCleat, setCleatEverywhere, withDetailCleared } from '../commands/commands';
 import { effCleat } from '../geometry/connections';
 import { detailPresets, findSite, presetFits, similarSites } from '../geometry/detail';
-import type { CleatParams, CustomDetail } from '../model/types';
+import type { CleatParams } from '../model/types';
 import { store, useStore } from '../store';
 import { DetailParamsForm } from './wizard/DetailParams';
+import { connForSite, openStudio, openWizard } from './studioNav';
+import { ASSIGN_SOURCE_HE, detailInfo, resolveAssignment } from '../model/connRegistry';
 
 /**
  * בחירת סוג חיבור בכרטיסים: סוגים מובנים + פרטים מהספרייה + "פרט חדש בסטודיו".
@@ -70,12 +72,10 @@ export function CleatTypePicker({ connId: connId0, side: side0 }: { connId?: str
     const inner = scope === 'one' && cleatId ? setCleat(side, { style: st }, cleatId) : scope === 'side' ? setCleat(side, { style: st }) : setCleatEverywhere({ style: st });
     store.exec(withDetailCleared(keys, inner, `סוג תושבת: ${CLEAT_NAME[st][0]}`));
   };
-  const pickDetail = (det: CustomDetail, copy: boolean) => {
-    const dd = copy ? { ...structuredClone(det), id: `cd-${Date.now().toString(36)}` } : det;
-    const keys = keysFor();
-    if (keys.length) store.exec(assignDetail(keys, dd));
-  };
-  const openStudio = () => { const k = siteKeyCur ?? anyKey(); if (k) store.set({ detailStudio: k }); };
+  const studio = () => { const k = siteKeyCur ?? anyKey(); if (k) openStudio(k, { connId: wizConn }); };
+  // שלב 4: פרט מהספרייה / פרט מוכן / פרט חדש — באשף החיבורים (על התושבת הזו, או על תושבת של השיפוע)
+  const wizConn = connId && d.connById.get(connId) ? connId : d.connections.find((x) => x.type === 'purlin-cleat' && (d.byId.get(x.members[0])?.purlin?.paramKey ?? (d.byId.get(x.members[0])?.purlin?.side === 'R' ? 'right' : 'left')) === side)?.id;
+  const libCur = assigned ? (p.customDetails ?? []).find((x) => x.id === assigned) : undefined;
   return (
     <div className="type-pick" data-testid="cleat-type">
       <div className="hub-set-h">סוג התושבת</div>
@@ -86,15 +86,15 @@ export function CleatTypePicker({ connId: connId0, side: side0 }: { connId?: str
       </div>
       <div className="type-grid">
         {(['run', 'stand', 'plate'] as Style[]).map((st) => <TypeCard key={st} on={!assigned && style === st} icon={CLEAT_ICON[st]} title={CLEAT_NAME[st][0]} sub={CLEAT_NAME[st][1]} onClick={() => pickStyle(st)} testId={`ct-${st}`} />)}
-        {lib.map((x) => <TypeCard key={x.id} on={assigned === x.id} title={x.name} sub="פרט מהספרייה" onClick={() => pickDetail(x, false)} testId={`ct-lib-${x.id}`} />)}
-        {presets.filter((x) => !lib.some((l) => l.name === x.name)).map((x) => <TypeCard key={x.id} on={false} title={x.name} sub="פרט מוכן — לעריכה בסטודיו" onClick={() => pickDetail(x, true)} testId={`ct-preset-${x.id}`} />)}
-        <TypeCard on={false} title="＋ פרט חדש בסטודיו…" sub="אין סוג מתאים? בונים ושומרים — והוא יופיע כאן" onClick={openStudio} testId="ct-studio" />
+        {libCur && <TypeCard on title={libCur.name} sub="פרט מהספרייה — מוחל כעת" onClick={() => wizConn && store.set({ wizardSite: null, connWizard: wizConn })} testId={`ct-lib-${libCur.id}`} />}
+        {wizConn && <TypeCard on={false} title="פרט מהספרייה / פרט מוכן…" sub={`באשף החיבורים${lib.length + presets.length ? ` (${lib.length + presets.length} פרטים)` : ''} — וגם פרט חדש בסטודיו`} onClick={() => store.set({ wizardSite: null, connWizard: wizConn })} testId="ct-wizard" />}
+        <TypeCard on={false} title="＋ פרט חדש בסטודיו…" sub="בונים ושומרים; בסגירה חוזרים לאשף החיבורים" onClick={studio} testId="ct-studio" />
       </div>
       <label className="ss-radio" style={{ marginTop: 4 }}>
         <input type="checkbox" checked={!!cl.spliceCleat} data-testid="ct-splice" onChange={(e) => store.exec(scope === 'all' || scope === 'one' ? setCleatEverywhere({ spliceCleat: e.target.checked }, 'תושבת בתפר פטה') : setCleat(side, { spliceCleat: e.target.checked }))} />
         בתפר פטה מעל התומך: פלטה + משולש עם 4 חורים (2 לכל פטה) במקום פלטת המשך
       </label>
-      {assigned && <div className="hint">התושבת הזו מוחלפת בפרט מהספרייה. <button className="btn small" onClick={openStudio}>עריכה בסטודיו</button></div>}
+      {assigned && <div className="hint">התושבת הזו מוחלפת בפרט מהספרייה. <button className="btn small" onClick={studio}>עריכה בסטודיו</button></div>}
       {assigned && siteKeyCur && <DetailParamsForm siteKey={siteKeyCur} testId="dpf-cleat" />}
     </div>
   );
@@ -102,6 +102,33 @@ export function CleatTypePicker({ connId: connId0, side: side0 }: { connId?: str
 
 /** קצה אלמנט: פרט רגיל / פרט מהספרייה / חדש בסטודיו */
 export function EndTypePicker({ memberId, end }: { memberId: string; end: 'start' | 'end' }) {
+  const p = useStore((s) => s.project);
+  const d = useStore((s) => s.derived);
+  const key = `${memberId}|${end}`;
+  // שלב 4: לקצה שיש לו חיבור באשף — שורת סיכום (פרט + מקור השיוך); הבחירה עצמה באשף החיבורים
+  const cid = useMemo(() => connForSite(p, d, key), [p, d, key]);
+  if (cid) return <EndSummary connId={cid} siteKey={key} end={end} />;
+  return <EndTypeGrid memberId={memberId} end={end} />;
+}
+
+function EndSummary({ connId, siteKey, end }: { connId: string; siteKey: string; end: 'start' | 'end' }) {
+  const p = useStore((s) => s.project);
+  const d = useStore((s) => s.derived);
+  const a = useMemo(() => resolveAssignment(p, d, connId, siteKey), [p, d, connId, siteKey]);
+  const assigned = p.detailAssign?.[siteKey];
+  const name = assigned ? (p.customDetails ?? []).find((x) => x.id === assigned)?.name ?? 'פרט מותאם' : a ? detailInfo(p, a.detail)?.title ?? a.detail : 'פרט רגיל';
+  const pr = a?.presetId ? (p.connLibrary ?? []).find((x) => x.id === a.presetId) : undefined;
+  return (
+    <div className="type-pick compact" data-testid={`end-type-${end}`}>
+      <span className={`sum-pill${a?.source === 'manual' ? ' warn' : ''}`} data-testid={`et-${end}-cur`} data-source={a?.source} title="הפרט באתר ומקור השיוך">{name}{a ? ` · ${ASSIGN_SOURCE_HE[a.source]}${pr ? ` (${pr.name})` : ''}` : ''}</span>
+      <button className="btn small" onClick={() => openWizard(connId, siteKey)} data-testid={`et-${end}-open`} title="בחירת פרט אחר / פרט מהספרייה / פרט מוכן — באשף החיבורים">שינוי ▾</button>
+      <button className="btn small" onClick={() => openStudio(siteKey, { connId })} data-testid={`studio-${end}`} title="עריכת הפרט או פרט חדש בסטודיו; בסגירה חוזרים לאשף">{assigned ? '✎ סטודיו' : '＋ סטודיו'}</button>
+    </div>
+  );
+}
+
+/** קצה בלי חיבור באשף (קצה חופשי וכו'): הבורר הישן בכרטיס — שלא תאבד יכולת */
+function EndTypeGrid({ memberId, end }: { memberId: string; end: 'start' | 'end' }) {
   const p = useStore((s) => s.project);
   const d = useStore((s) => s.derived);
   const key = `${memberId}|${end}`;
@@ -120,7 +147,7 @@ export function EndTypePicker({ memberId, end }: { memberId: string; end: 'start
   if (!open) return (
     <div className="type-pick compact" data-testid={`end-type-${end}`}>
       <button className="btn small" onClick={() => setOpen(true)} data-testid={`et-${end}-open`} title="בחירת סוג חיבור אחר / פרט מהספרייה / סטודיו">{cur} · שינוי ▾</button>
-      <button className="btn small" onClick={() => store.set({ detailStudio: key })} data-testid={`studio-${end}`} title="בניית פרט חדש או עריכת הפרט בסטודיו">{assigned ? '✎ סטודיו' : '＋ סטודיו'}</button>
+      <button className="btn small" onClick={() => openStudio(key)} data-testid={`studio-${end}`} title="בניית פרט חדש או עריכת הפרט בסטודיו">{assigned ? '✎ סטודיו' : '＋ סטודיו'}</button>
     </div>
   );
   return (
@@ -130,7 +157,7 @@ export function EndTypePicker({ memberId, end }: { memberId: string; end: 'start
         <TypeCard on={!assigned} title="פרט רגיל" sub={regular ? regular.label.split(' ').slice(0, 3).join(' ') : 'לפי הגדרות התוכנה'} onClick={() => store.exec(withDetailCleared(sim, null, 'חזרה לפרט הרגיל'))} testId={`et-${end}-regular`} />
         {lib.map((x) => <TypeCard key={x.id} on={assigned === x.id} title={x.name} sub="מהספרייה" onClick={() => store.exec(assignDetail(sim, x))} testId={`et-${end}-lib-${x.id}`} />)}
         {presets.filter((x) => !lib.some((l) => l.name === x.name)).map((x) => <TypeCard key={x.id} on={false} title={x.name} sub="פרט מוכן" onClick={() => store.exec(assignDetail(sim, { ...structuredClone(x), id: `cd-${Date.now().toString(36)}` }))} testId={`et-${end}-preset-${x.id}`} />)}
-        <TypeCard on={false} title={assigned ? '✎ עריכה בסטודיו' : '＋ פרט חדש בסטודיו…'} sub="בונים פרט מחלקים ושומרים לספרייה" onClick={() => store.set({ detailStudio: key })} testId={`studio-${end}`} />
+        <TypeCard on={false} title={assigned ? '✎ עריכה בסטודיו' : '＋ פרט חדש בסטודיו…'} sub="בונים פרט מחלקים ושומרים לספרייה" onClick={() => openStudio(key)} testId={`studio-${end}`} />
       </div>
       <label className="ss-radio"><input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} data-testid={`et-${end}-all`} /> להחיל גם על כל הקצוות הדומים{all ? ` (${sim.length})` : ''}</label>
     </div>

@@ -61,7 +61,8 @@
 | חלון רכיב (מעטפת אשף) | `ComponentWindow.tsx`, `wizard/Wizard.tsx` (`wz-ok/cancel/undo`) | ux157, ux158 |
 | אשף משפחות (purlins, ties, ridge, clad, tb, wing, truss, frame, roofx) | `FamilyStudio.tsx` (`FAMILIES`) | ux158 FW-* |
 | אשף אלכסונים / קירות / אלמנט בודד | `KneeStudio.tsx`, `WallsStudio.tsx`, `ElementStudio.tsx` | ux156, ux158 EL-01 |
-| בלוק מחבר אחד | `wizard/ConnectorBlock.tsx` (`cb-*`), `ConnTypePicker.tsx`, `DetailPicker.tsx` | ux158 CB-01 |
+| בלוק מחבר אחד (שורת סיכום + מקור השיוך; הבחירה באשף — שלב 4) | `wizard/ConnectorBlock.tsx` (`cb-*`), `ConnTypePicker.tsx` (`EndSummary`, `et-*-cur`; `EndTypeGrid` רק לקצה בלי חיבור באשף; תושבת: `ct-wizard`), `DetailPicker.tsx` | ux158 CB-01, conn-arch ARCH-E4, cleat-types |
+| ניווט אחיד אשף↔סטודיו: `openStudio` / `openWizard` / `connForSite` (קיצורי סטודיו חוזרים לאשף — `store.studioReturn`, `wizardSite`, `closeStudio` ב-`DetailStudio.tsx`) | `ui/studioNav.ts` | conn-arch ARCH-E1..E4 |
 | טופס פרמטרים דינמי לפרט מהספרייה (מתכון v2) | `wizard/DetailParams.tsx` (`dpf-*`), שדות `wiz-cf-*` ב-`ConnWizard.tsx`, כרטיס "פרמטרים באשף" ב-`DetailStudio.tsx` (`ParamsCard`) | detail-params |
 | מידות נעולות | `wizard/LockedDims.tsx` | — |
 | כרטיס אלמנט (מחולק לחלקי אשף) | `PropertiesPanel.tsx` (**830 שורות**, `CardPartCtx`, `PSEC_PART`) | scope, ux |

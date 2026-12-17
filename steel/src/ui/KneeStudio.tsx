@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { openStudio } from './studioNav';
 import { resetOverrides, setBuilding, setKneeBraces, setMemberProps } from '../commands/commands';
 import { defaultHaunch } from '../geometry/haunch';
 import { defaultKneeBraces, kneeDetail } from '../geometry/knee';
@@ -237,7 +238,7 @@ export function KneeStudio({ memberId }: { memberId?: string }) {
             </>}
             site={ref && d.byId.get(ref) ? { memberId: ref, end: end === 'C' ? 'start' : 'end' } : null}
             connId={conn?.id} wizardConnId={conn?.id}
-            onStudio={ref ? () => store.set({ detailStudio: `${ref}|${end === 'C' ? 'start' : 'end'}`, studioConn: conn?.id ?? null }) : undefined} />
+            onStudio={ref ? () => openStudio(`${ref}|${end === 'C' ? 'start' : 'end'}`, { connId: conn?.id, plateConn: conn?.id ?? null }) : undefined} />
         </WizardSection>}
       </>}
     </div>

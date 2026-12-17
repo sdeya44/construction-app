@@ -1,4 +1,5 @@
 import { settingsOf } from './navIndex';
+import { openStudio } from './studioNav';
 import { ConnectorBlock, type ConnTab } from './wizard/ConnectorBlock';
 import React, { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { resetOverrides, setBuilding, setKneeBraces, setMemberProps, setTransfers, type Command } from '../commands/commands';
@@ -225,7 +226,7 @@ function PropertiesInner() {
       {m.purlin && <div className="hub-set"><CleatTypePicker side={m.purlin.paramKey ?? (m.purlin.side === 'R' ? 'right' : 'left')} /></div>}
       {custom && (
         <div className="hub-set"><div className="hub-set-h">פרט מותאם: {findDetail(p, custom.detailId)?.name}</div>
-          <button className="btn primary" data-testid="open-studio-part" onClick={() => store.set({ detailStudio: custom.site })}>פתח בסטודיו פרטים</button></div>
+          <button className="btn primary" data-testid="open-studio-part" onClick={() => openStudio(custom.site)}>פתח בסטודיו פרטים</button></div>
       )}
       {plateLike && !custom && <HubSettings m={m} />}
       {(!cardPart || plateLike) && <MemberConnections memberId={m.id} />}
@@ -485,7 +486,7 @@ function MakeTemplateButton({ c }: { c: Connection }) {
     const r = templateFromParts(d, ids, { siteMembers: clean.members, id: `cd-${Date.now().toString(36)}` });
     if (!r.detail || !r.siteKey) { store.toast('error', `לא ניתן להפוך לתבנית: ${r.errors[0] ?? 'לא נמצא אתר מתאים'}`); return; }
     if (r.warnings.length) store.toast('info', `${r.warnings[0]}${r.warnings.length > 1 ? ` (ועוד ${r.warnings.length - 1} הערות — בהערות הפרט)` : ''}`);
-    store.set({ studioDraft: r.detail, detailStudio: r.siteKey, studioConn: null });
+    openStudio(r.siteKey, { draft: r.detail });
   };
   return <div className="hub-set-row" style={{ marginTop: 6 }}>
     <button className="btn" data-testid="make-template" onClick={make} title="יוצר פרט (פלטות, חורים, ברגים, ריתוכים, חיתוך קצה) מהפלטות שנבחרו במודל ופותח אותו בסטודיו לעריכה והפיכת מידות לפרמטרים">
@@ -502,7 +503,7 @@ function StudioPlateButton({ c }: { c: Connection }) {
     const P = pts.length ? { x: pts.reduce((a, q) => a + q.x, 0) / pts.length, y: pts.reduce((a, q) => a + q.y, 0) / pts.length, z: pts.reduce((a, q) => a + q.z, 0) / pts.length } : null;
     let best: [string, 'start' | 'end', number] | null = null;
     for (const id of c.members) { const mm = d.byId.get(id); if (!mm || !P) continue; for (const e of ['start', 'end'] as const) { const q = mm[e]; const dd = Math.hypot(q.x - P.x, q.y - P.y, q.z - P.z); if (!best || dd < best[2]) best = [id, e, dd]; } }
-    store.set({ detailStudio: best ? `${best[0]}|${best[1]}` : `${c.members[0]}|start`, studioConn: c.id });
+    openStudio(best ? `${best[0]}|${best[1]}` : `${c.members[0]}|start`, { connId: c.id, plateConn: c.id });
   };
   return <div className="hub-set" data-testid="plate-studio"><div className="hub-set-h">פלטות וברגים: {c.label}</div>
     <button className="btn primary" data-testid="open-plate-studio" onClick={open}>עריכת הפלטה בסטודיו</button>
@@ -778,7 +779,7 @@ export function EndCards({ m, only }: { m: Member; only?: 'start' | 'end' | 'mid
       <div className="end-conn-t"><b>{CONN_TYPE[c.type]}</b><span className={`sum-pill ${c.status === 'approved' ? '' : 'muted'}`}>{c.status === 'approved' ? 'מאושר' : 'לא מאושר'}</span></div>
       <div className="sum-sub">{summary(c) || c.label}</div>
       <div className="row" style={{ gap: 4, marginTop: 4 }}>
-        {familyOf(c) && <button className="btn small primary" data-testid={`endc-wiz-${c.id}`} onClick={() => store.set({ connWizard: c.id })}>החלף פרט ✎</button>}
+        {familyOf(c) && <button className="btn small primary" data-testid={`endc-wiz-${c.id}`} onClick={() => store.set({ wizardSite: null, connWizard: c.id })}>החלף פרט ✎</button>}
         <button className="btn small" data-testid={`endc-open-${c.id}`} onClick={() => store.set({ activeConn: c.id })}>עורך החיבור</button>
         <button className={`btn small${drawOpen === c.id ? ' on' : ''}`} data-testid={`endc-draw-${c.id}`} onClick={() => setDrawOpen(drawOpen === c.id ? null : c.id)}>פרט ▾</button>
       </div>
@@ -856,5 +857,5 @@ function ElementConnector({ m }: { m: Member }) {
   return <ConnectorBlock tabs={tabs} value={tab} onPick={(k) => setTab(k as 'start' | 'end' | 'mid')}
     built={<EndCards m={m} only={tab} />} site={tab === 'mid' ? null : { memberId: m.id, end: tab }}
     wizardConnId={cid && familyOf(d.connById.get(cid)!) ? cid : undefined}
-    onStudio={tab === 'mid' ? undefined : () => store.set({ detailStudio: `${m.id}|${tab}` })} />;
+    onStudio={tab === 'mid' ? undefined : () => openStudio(`${m.id}|${tab}`, { connId: cid })} />;
 }

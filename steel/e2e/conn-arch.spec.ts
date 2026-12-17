@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { boot } from './helpers';
+import { boot, openNav } from './helpers';
 
 /** שלב 3 (ארגון בחירה ושיוך): האשף הוא נקודת הכניסה — מקור השיוך, "ערוך בסטודיו", "צור פרט חדש", חזרה לאשף, ברירת מחדל למשפחה */
 const setup = async (page: import('@playwright/test').Page) => {
@@ -81,5 +81,35 @@ test('ARCH-E3: הגדרה שמורה ← "קבע כברירת מחדל ★" מת
   await page.evaluate((i) => (window as any).__ksp.store.set({ connWizard: i }), cid);
   await expect(page.getByTestId('wiz-source')).toHaveAttribute('data-source', 'default');
   await expect(page.getByTestId('wiz-source')).toContainText('ARCH שמור');
+  expect(errors).toEqual([]);
+});
+
+test('ARCH-E4 (שלב 4): כרטיס הקצה — שורת סיכום עם מקור השיוך; "שינוי" פותח את האשף על הקצה הזה; הסטודיו מהכרטיס חוזר לאשף', async ({ page }) => {
+  const errors = await boot(page);
+  await openNav(page, 'b:knee');
+  await page.getByTestId('kb-on').check();
+  const br = 'KB.F2.L.L.R';
+  await page.evaluate((i) => (window as any).__ksp.store.select([i]), br);
+  await page.getByTestId('cwin-knee').getByTestId('ks-sec-conn').click();
+  await expect(page.getByTestId('cb-src')).toHaveCount(0);
+  for (const e of ['start', 'end'] as const) {
+    if (e === 'end') await page.getByTestId('ks-end-R').click();
+    await expect(page.getByTestId(`et-${e}-cur`)).toHaveAttribute('data-source', 'default');
+    await page.getByTestId(`et-${e}-open`).click();
+    await expect(page.getByTestId('conn-wizard')).toBeVisible();
+    // האשף על הקצה של הכרטיס: "ערוך בסטודיו" פותח את אותו קצה
+    await page.getByTestId('wiz-studio').click();
+    await expect(page.getByTestId('detail-studio')).toBeVisible();
+    expect(await page.evaluate(() => (window as any).__ksp.store.state.detailStudio)).toBe(`${br}|${e}`);
+    await page.getByTestId('ds-close').click();
+    await expect(page.getByTestId('conn-wizard')).toBeVisible();
+    await page.getByTestId('conn-wizard').getByLabel('סגירה').click();
+    // קיצור "סטודיו" בכרטיס — אותו מקום, וחזרה לאשף
+    await page.getByTestId(`studio-${e}`).click();
+    await expect(page.getByTestId('detail-studio')).toBeVisible();
+    await page.getByTestId('ds-close').click();
+    await expect(page.getByTestId('conn-wizard')).toBeVisible();
+    await page.getByTestId('conn-wizard').getByLabel('סגירה').click();
+  }
   expect(errors).toEqual([]);
 });

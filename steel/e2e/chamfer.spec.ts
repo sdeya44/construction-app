@@ -7,7 +7,7 @@ test('CHAM-E1: רצף מלא בממשק — יצירה, החלה, שינוי פ�
   const S = () => page.evaluate(() => (window as any).__ksp.store.state);
   await openNav(page, 'b:knee'); await page.getByTestId('kb-on').check();
   await page.evaluate(() => (window as any).__ksp.store.select(['KB.F2.L.L.R']));
-  await page.getByTestId('ks-sec-conn').click(); await page.getByTestId('ks-sec-conn').click(); await page.getByTestId('cb-lib').click(); await page.getByTestId('studio-start').click();
+  await page.getByTestId('ks-sec-conn').click(); await page.getByTestId('ks-sec-conn').click(); await page.getByTestId('studio-start').click();
   await expect(page.getByTestId('detail-studio')).toBeVisible();
   // 1. בחירת הפרט המוכן, תצוגה ובדיקות
   await page.getByTestId('ds-preset-preset-plate-plate-cham').click();
@@ -20,7 +20,9 @@ test('CHAM-E1: רצף מלא בממשק — יצירה, החלה, שינוי פ�
   // 2. החלה על כל הדומים
   await page.getByTestId('ds-scope-similar').check();
   await page.getByTestId('ds-apply').click();
-  await page.getByTestId('ds-close').click();
+  // 1.131: הסטודיו מהכרטיס נפתח בהקשר האשף — אחרי החלה חוזרים לאשף; סוגרים אותו
+  await expect(page.getByTestId('conn-wizard')).toBeVisible();
+  await page.getByTestId('conn-wizard').getByLabel('סגירה').click();
   let st = await S();
   const assigned = Object.keys(st.project.detailAssign ?? {}).length;
   expect(assigned).toBeGreaterThan(4);

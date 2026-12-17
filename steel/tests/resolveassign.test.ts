@@ -67,3 +67,42 @@ describe('resolveAssignment — מקור השיוך (ברירת מחדל / הג�
     expect(resolveAssignmentFor(withPreset, s)).toMatchObject({ source: 'preset', presetId: 'CP2' });
   });
 });
+
+describe('שלב 4 — האשף מכיל את מה שהיה בבוררי הכרטיסים', () => {
+  it('RA-06: פרט מוכן מהספרייה המובנית מוצע באשף (fromLib), מדורג אחרי פרטי הפרויקט, ובהחלה מתווסף לפרויקט', async () => {
+    const { candidates } = await import('../src/model/connRegistry');
+    const p = proj(), d = generate(p);
+    const s = situationOf(p, d, kneeConn(p))!;
+    const cs = candidates(p, s);
+    const lib = cs.filter((c) => c.fromLib);
+    expect(lib.length).toBeGreaterThan(0);
+    expect(lib.every((c) => s.libFits!.includes(c.detail.slice(7)))).toBe(true);
+    const c = lib.find((x) => x.fit.status !== 'no')!;
+    const n = applyDetail(p, s, c.detail, {}, 'all');
+    expect((n.customDetails ?? []).map((x) => `custom:${x.id}`)).toContain(c.detail);
+    expect(Object.keys(n.detailAssign ?? {}).length).toBe(s.site!.similar.length);
+    // כבר בפרויקט ⇒ לא מוצע שוב כפרט מוכן
+    expect(candidates(n, s).filter((x) => x.fromLib && x.detail === c.detail)).toEqual([]);
+  });
+  it('RA-07: תושבת — פרט תושבת מוכן מוצע, ו"כל החיבורים באותו מצב" משייך לכל התושבות (כמו "כל התושבות" בבורר הישן)', async () => {
+    const { candidates } = await import('../src/model/connRegistry');
+    const p = newProject(), d = generate(p);
+    const cc = d.connections.find((c) => c.type === 'purlin-cleat')!;
+    const s = situationOf(p, d, cc.id)!;
+    expect(s.family).toBe('cleat');
+    expect(s.assignSimilar!.length).toBeGreaterThan(1);
+    const c = candidates(p, s).find((x) => x.detail === 'custom:preset-cleat-plate')!;
+    expect(c).toBeTruthy();
+    const one = applyDetail(p, s, c.detail, {}, 'one');
+    expect(Object.keys(one.detailAssign ?? {})).toEqual([s.assignKey]);
+    const all = applyDetail(p, s, c.detail, {}, 'all');
+    expect(Object.keys(all.detailAssign ?? {}).sort()).toEqual([...s.assignSimilar!].sort());
+    expect(generate(all).issues.filter((i) => i.severity === 'error')).toEqual([]);
+  });
+  it('RA-08: חיבור שמכסה שני קצוות (אלכסון) — situationOf עם קצה מבוקש מחזיר את הקצה הזה; קצה זר מתעלמים ממנו', () => {
+    const p = proj(), d = generate(p);
+    const cid = kneeConn(p), m = d.connById.get(cid)!.parts[0];
+    for (const e of ['start', 'end'] as const) expect(situationOf(p, d, cid, `${m}|${e}`)!.site!.key).toBe(`${m}|${e}`);
+    expect(situationOf(p, d, cid, 'NOPE|start')!.site!.key).toBe(situationOf(p, d, cid)!.site!.key);
+  });
+});

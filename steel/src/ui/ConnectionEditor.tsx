@@ -102,7 +102,7 @@ export function ConnectionEditor() {
       </div>
       {tab === 'plate' && <>
       {c.type === 'truss' && <TrussNodeCard connId={c.id} />}
-      {familyOf(c0) && <button className="btn primary" style={{ width: '100%', margin: '4px 0 8px' }} data-testid="conn-wizard-open" onClick={() => store.set({ connWizard: c.id })}>אשף חיבורים — פרטים מתאימים למצב הזה ✎</button>}
+      {familyOf(c0) && <button className="btn primary" style={{ width: '100%', margin: '4px 0 8px' }} data-testid="conn-wizard-open" onClick={() => store.set({ wizardSite: null, connWizard: c.id })}>אשף חיבורים — פרטים מתאימים למצב הזה ✎</button>}
       <PlateWizard c={c} />
       <SectionSvg c={c} />
       </>}

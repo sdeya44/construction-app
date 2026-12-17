@@ -26,8 +26,13 @@ test('CT-01: תושבת פטה — בחירת סוג בכרטיסים (זווי�
   // פרט מוכן מהספרייה על כל התושבות ← הופך לפרט מותאם; ואז פתיחה בסטודיו
   const cl2 = await page.evaluate(() => (window as any).__ksp.store.state.derived.connections.find((c: any) => c.type === 'purlin-cleat').parts[0]);
   await page.evaluate((i) => (window as any).__ksp.store.select([i]), cl2);
-  await page.getByTestId('ct-scope-all').click();
-  await page.getByTestId('ct-preset-preset-cleat-plate').click();
+  // 1.131: פרט מוכן לתושבת — באשף החיבורים ("כל החיבורים באותו מצב" = כל התושבות)
+  await page.getByTestId('ct-wizard').click();
+  await expect(page.getByTestId('conn-wizard')).toBeVisible();
+  await page.getByTestId('wiz-all').click();
+  await page.getByTestId('wiz-c-custom:preset-cleat-plate').click();
+  await page.getByTestId('wiz-scope-all').check();
+  await page.getByTestId('wiz-apply').click();
   s = await st(page);
   expect(s.custom).toBeGreaterThan(0);
   if (s.err) console.log('ERRS', await page.evaluate(() => (window as any).__ksp.store.state.derived.issues.filter((i: any) => i.severity === 'error').slice(0, 3).map((i: any) => i.message)));
@@ -55,19 +60,24 @@ test('ET-01: קצה אלמנט — בחירת פרט מוכן בכרטיס, וש
   await page.getByTestId('kb-on').check();
   await page.evaluate(() => (window as any).__ksp.store.select(['KB.F2.L.L.R']));
   await page.getByTestId('ks-sec-conn').click();
-  await page.getByTestId('cb-lib').click(); // 1.63: מהספרייה / פרט מוכן — בבלוק המחבר
+  // 1.131: "שינוי" בשורת הסיכום פותח את אשף החיבורים; הפרט המוכן נבחר שם, "כל החיבורים באותו מצב"
   await page.getByTestId('et-start-open').click();
-  await page.getByTestId('et-start-all').check();
-  await page.getByTestId('et-start-preset-preset-fin').click();
+  await expect(page.getByTestId('conn-wizard')).toBeVisible();
+  await page.getByTestId('wiz-all').click();
+  await page.getByTestId('wiz-c-custom:preset-fin').click();
+  await page.getByTestId('wiz-scope-all').check();
+  await page.getByTestId('wiz-apply').click();
   const lib = () => page.evaluate(() => (window as any).__ksp.store.state.project.customDetails.map((x: any) => x.name));
   expect(await lib()).toEqual(['סנפיר על המארח + לשונית בחריץ']);
-  // עריכה בסטודיו: שינוי משתנה ושמירה כפרט חדש — הישן נשאר
+  await expect(page.getByTestId('et-start-cur')).toHaveAttribute('data-source', 'manual');
+  // עריכה בסטודיו: שינוי משתנה ושמירה כפרט חדש — הישן נשאר; אחרי ההחלה חוזרים לאשף
   await page.getByTestId('studio-start').click();
   await expect(page.getByTestId('detail-studio')).toBeVisible();
   await page.getByTestId('ds-name').fill('סנפיר 12');
   await page.getByTestId('ds-apply').click();
   expect(await lib()).toEqual(['סנפיר על המארח + לשונית בחריץ', 'סנפיר 12']);
-  await page.getByTestId('ds-close').click();
+  await expect(page.getByTestId('conn-wizard')).toBeVisible();
+  await expect(page.getByTestId('detail-studio')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 

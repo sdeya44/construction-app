@@ -55,6 +55,8 @@ export interface AppState {
   studioReturn?: { connId: string; site: string; pick?: string } | null;
   /** מועמד לבחירה מראש כשהאשף נפתח (חזרה מהסטודיו) — נקרא פעם אחת */
   wizardPick?: string | null;
+  /** קצה מבוקש לאשף (`אלמנט|start/end`) — כשהחיבור מכסה כמה קצוות */
+  wizardSite?: string | null;
   /** ספריית החיבורים פתוחה */
   connLibraryOpen?: boolean;
   /** היקף העבודה בלחיצה על אלמנט (1.45): one / asm / line / frame / similar */

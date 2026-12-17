@@ -157,7 +157,7 @@ test('FW-04 (1.60/1.63): מצב הוספה לעומת עריכה; בלוק מח�
   await expect(w.getByTestId('conn-view')).toHaveCount(0);
   await expect(w.getByTestId('end-cards')).toHaveCount(0);
   await expect(w.getByTestId('detail-ends')).toHaveCount(0);
-  await w.getByTestId('cb-lib').click();
+  // 1.131: בלי מתג מובנה/ספרייה — ההסבר מוצג כשאין אלמנט נבחר
   await expect(w.getByTestId('cb-lib-nosel')).toBeVisible();
   await w.getByTestId('wz-ok').click();
   expect(errors).toEqual([]);
@@ -196,9 +196,10 @@ test('CB-01 (1.63): מקום אחד לבחירת חיבור — אלכסון ע�
   await expect(w.getByTestId('kb-detail')).toBeVisible(); // פרט מובנה
   await expect(w.getByTestId('end-cards')).toHaveCount(0);
   await expect(w.getByTestId('detail-ends')).toHaveCount(0);
-  await w.getByTestId('cb-lib').click();
-  await expect(w.getByTestId('end-type-start')).toBeVisible(); // מהספרייה — לקצה האלכסון שנבחר
-  await expect(w.getByTestId('kb-detail')).toHaveCount(0);
+  // 1.131: שורת הסיכום של הקצה (פרט + מקור השיוך) מוצגת יחד עם הפרט המובנה; הבחירה מהספרייה — באשף
+  await expect(w.getByTestId('end-type-start')).toBeVisible();
+  await expect(w.getByTestId('et-start-cur')).toHaveAttribute('data-source', 'default');
+  await expect(w.getByTestId('kb-detail')).toBeVisible();
   await w.getByTestId('ks-end-R').click();
   await expect(w.getByTestId('end-type-end')).toBeVisible();
   // פטות: התושבת לא מופיעה ב"מיקום במבנה"

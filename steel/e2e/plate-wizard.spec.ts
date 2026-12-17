@@ -28,6 +28,9 @@ test('PW-02: פלטת בסיס ופח אלכסון — אשף עם שרטוט ו
   await expect(page.getByTestId('plate-wizard')).toBeVisible();
   await shot(page, 'PW_02_base');
   await page.getByTestId('ds-close').first().click();
+  // 1.131: הסטודיו נפתח בהקשר של אשף החיבורים — בסגירה חוזרים לאשף; סוגרים גם אותו
+  await expect(page.getByTestId('conn-wizard')).toBeVisible();
+  await page.getByTestId('conn-wizard').getByLabel('סגירה').click();
   await page.evaluate(() => { const k = (window as any).__ksp; const m = k.store.state.derived.members.find((x: any) => x.kind === 'plate' && x.connId?.includes('.BR.') ); k.store.select([m.id]); });
   await page.getByTestId('open-plate-studio').click();
   await expect(page.getByTestId('pw-br-t')).toBeVisible();

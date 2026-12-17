@@ -57,7 +57,7 @@ export function DetailLibrary() {
                     onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} /></td>
                   <td className="num">{u.length}{d.family === 'cleat' || u.some((k) => k.includes('|x:')) ? ' תושבות' : ' קצוות'}</td>
                   <td style={{ whiteSpace: 'nowrap' }}>
-                    <button className="btn small" disabled={!u.length} title={u.length ? 'פתיחה בסטודיו על אחד הקצוות' : 'הפרט לא בשימוש — החילו אותו על קצה כדי לערוך בסטודיו'} onClick={() => store.set({ detailStudio: u[0] })} data-testid={`lib-edit-${d.id}`}>עריכה</button>
+                    <button className="btn small" disabled={!u.length} title={u.length ? 'פתיחה בסטודיו על אחד הקצוות' : 'הפרט לא בשימוש — החילו אותו על קצה כדי לערוך בסטודיו'} onClick={() => store.set({ detailStudio: u[0], studioReturn: null })} data-testid={`lib-edit-${d.id}`}>עריכה</button>
                     <button className="btn small" onClick={() => store.exec(saveDetail({ ...structuredClone(d), id: `cd-${Date.now().toString(36)}`, name: `${d.name} (עותק)` }))} data-testid={`lib-dup-${d.id}`}>שכפול</button>
                     {confirm === d.id
                       ? <button className="btn small danger" onClick={() => { store.exec(deleteDetail(d.id)); setConfirm(null); }} data-testid={`lib-del-ok-${d.id}`}>{u.length ? `מחק ושחרר ${u.length}` : 'מחק'}</button>

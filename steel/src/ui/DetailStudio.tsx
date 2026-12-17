@@ -65,8 +65,8 @@ export function closeStudio(pick?: string) {
   const r = store.state.studioReturn;
   if (!r) { store.set({ detailStudio: null, studioConn: null }); return; }
   const d = store.state.derived;
-  const cid = d.connById.has(r.connId) ? r.connId : d.connections.find((c) => c.custom?.site === r.site)?.id ?? r.connId;
-  store.set({ detailStudio: null, studioConn: null, studioReturn: null, connWizard: cid, wizardPick: pick ?? r.pick ?? null });
+  const cid = d.connections.find((c) => c.custom?.site === r.site)?.id ?? (d.connById.has(r.connId) ? r.connId : r.connId);
+  store.set({ detailStudio: null, studioConn: null, studioReturn: null, connWizard: cid, wizardSite: r.site.includes('|x:') ? null : r.site, wizardPick: pick ?? r.pick ?? null });
 }
 
 function Studio({ siteKey: key }: { siteKey: string }) {
@@ -88,7 +88,14 @@ function Studio({ siteKey: key }: { siteKey: string }) {
   const [preview, setPreview] = useState<string>(key);
   const [scope, setScope] = useState<'one' | 'similar' | 'any'>('one');
   const fromWizard = useRef(!!store.state.studioReturn).current;
-  const [msg, setMsg] = useState<string>(fromWizard ? (draft.current && !project.customDetails?.some((x) => x.id === draft.current!.id) ? 'פרט חדש לאתר הזה — בונים, שומרים ומחילים; בסגירה חוזרים לאשף החיבורים.' : 'נפתח מאשף החיבורים — בסגירה או אחרי החלה חוזרים לאשף.') : draft.current ? `נוצר פרט מפלטות שנבחרו במודל: "${draft.current.name}". בדקו, ערכו (⚙ הופך מידה לפרמטר) ושמרו.` : '');
+  const [msg, setMsg] = useState<string>(() => {
+    const back = fromWizard ? ' בסגירה או אחרי החלה חוזרים לאשף החיבורים.' : '';
+    const fresh = draft.current && !project.customDetails?.some((x) => x.id === draft.current!.id);
+    if (fresh && !draft.current!.ops.length) return `פרט חדש לאתר הזה — בונים, שומרים ומחילים.${back}`;
+    if (fresh && detailPresets().some((x) => x.id === draft.current!.id)) return `פרט מוכן מהספרייה המובנית: "${draft.current!.name}" — יתווסף לספריית הפרויקט בשמירה או בהחלה.${back}`;
+    if (fresh) return `נוצר פרט מפלטות שנבחרו במודל: "${draft.current!.name}". בדקו, ערכו (⚙ הופך מידה לפרמטר) ושמרו.${back}`;
+    return fromWizard ? `נפתח מאשף החיבורים —${back}` : '';
+  });
   const [dragState, setDragState] = useState<{ x: number; y: number; lbl: string } | null>(null);
   const [fx, setFx] = useState<FxTarget | null>(null);
   const [fxTokens, setFxTokens] = useState<string[]>([]);

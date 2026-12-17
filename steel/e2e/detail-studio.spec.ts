@@ -6,7 +6,7 @@ const openStudio = async (page: import('@playwright/test').Page) => {
   await page.getByTestId('kb-on').check();
   await page.evaluate(() => (window as any).__ksp.store.select(['KB.F2.L.L.R']));
   await page.getByTestId('ks-sec-conn').click(); // 1.56: חתך ומחברים — קצוות האלכסון
-  await page.getByTestId('ks-sec-conn').click(); await page.getByTestId('cb-lib').click(); // 1.63: פרט מהספרייה / סטודיו — בבלוק המחבר
+  await page.getByTestId('ks-sec-conn').click(); // 1.63: פרט מהספרייה / סטודיו — בבלוק המחבר
   await page.getByTestId('studio-start').click();
   await expect(page.getByTestId('detail-studio')).toBeVisible();
   // ברירת המחדל מ-1.92: פתקיות על דפנות. בדיקות הסטודיו הקיימות בודקות את מצב "קווי מידה" (DS-03/DS-05) ולכן עוברות אליו; פתקיות — e2e/studio-mates.spec.ts STK-E1
@@ -30,7 +30,9 @@ test('DS-01: סטודיו פרטים — פרט מוכן, בדיקות ירוק�
   expect(r.assign).toBeGreaterThan(4);
   expect(r.custom).toBe(r.assign);
   expect(r.clash).toBe(0);
-  await page.getByTestId('ds-close').click();
+  // 1.131: הסטודיו מהכרטיס נפתח בהקשר האשף — אחרי החלה חוזרים לאשף; סוגרים אותו
+  await expect(page.getByTestId('conn-wizard')).toBeVisible();
+  await page.getByTestId('conn-wizard').getByLabel('סגירה').click();
   await expect(page.getByTestId('end-type-start')).toContainText('סנפיר'); // 1.63: הפרט שנבחר — בבלוק המחבר (מהספרייה)
   expect(errors).toEqual([]);
 });

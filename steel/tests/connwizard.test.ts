@@ -71,7 +71,8 @@ describe('אשף חיבורים — כל סוגי החיבורים (1.46)', () =
         expect(cs.length, f).toBeGreaterThan(0);
         const cur = readCurrent(p, s);
         expect(DETAIL_TYPES.some((t) => t.id === cur.detail), `${f}: ${cur.detail}`).toBe(true);
-        const alt = cs.find((c) => c.detail !== cur.detail && c.fit.status !== 'no') ?? cs[0];
+        // שלב 4: פרטים מוכנים מהספרייה המובנית (fromLib) מוצעים עכשיו גם באשף — הבדיקה הזו עוסקת בפרטים המובנים של כל משפחה
+        const alt = cs.find((c) => !c.fromLib && c.detail !== cur.detail && c.fit.status !== 'no') ?? cs[0];
         for (const scope of (s.oneLabel === null ? ['all'] : ['all', 'one']) as ('all' | 'one')[]) {
           const n = applyDetail(p, s, alt.detail, { ...cur.params }, scope);
           const dn = generate(n);
@@ -120,7 +121,7 @@ describe('אשף חיבורים — קורה נושאת, נעילה, פרטי ס
     const cid = d0.connections.find((x) => x.id.startsWith('C.KB.'))!.id;
     const s = situationOf(p, d0, cid)!;
     expect(s.site).toBeTruthy();
-    const c = candidates(p, s).find((x) => x.studio)!;
+    const c = candidates(p, s).find((x) => x.id === 'custom:cd-t')!;
     expect(c.fit.status).toBe('ok');
     const one = applyDetail(p, s, c.detail, {}, 'one');
     expect(Object.keys(one.detailAssign ?? {})).toEqual([s.site!.key]);
@@ -130,6 +131,6 @@ describe('אשף חיבורים — קורה נושאת, נעילה, פרטי ס
     // אלמנט זוויתן — לא מתאים לתנאי
     const pL = { ...proj('L50x5'), customDetails: [det] }, dL = generate(pL);
     const sL = situationOf(pL, dL, dL.connections.find((x) => x.id.startsWith('C.KB.'))!.id)!;
-    expect(candidates(pL, sL).find((x) => x.studio)!.fit.status).toBe('no');
+    expect(candidates(pL, sL).find((x) => x.id === 'custom:cd-t')!.fit.status).toBe('no');
   });
 });
