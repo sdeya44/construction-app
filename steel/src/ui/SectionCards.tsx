@@ -57,7 +57,9 @@ function Card({ title, profile, vars, values, det, onTag }: { title: string; pro
 }
 
 export function SectionCards({ mainProfile, hostProfile, values, det, onTag }: { mainProfile: string; hostProfile?: string; values: Record<string, number>; det: CustomDetail; onTag: (k: string) => void }) {
-  const [open, setOpen] = useState(true);
+  // ברירת מחדל סגור (לא מכסה את הסצנה); העדפה נשמרת. מפתח ksp-adv-*: בבדיקות הקטעים פתוחים
+  const [open, setOpen] = useState(() => { try { return localStorage.getItem('ksp-adv-seccards') === '1'; } catch { return false; } });
+  const toggle = () => { const v = !open; setOpen(v); try { localStorage.setItem('ksp-adv-seccards', v ? '1' : '0'); } catch { /* אחסון חסום */ } };
   const mp = tryProfile(mainProfile);
   // mh/mb תלויי הנחה: האם הגובה במישור הוא h או b של הפרופיל
   const swapped = !!mp && Math.abs((values.mh ?? 0) - mp.props.h) > 0.5 && Math.abs((values.mh ?? 0) - mp.props.b) < 0.5;
@@ -65,7 +67,7 @@ export function SectionCards({ mainProfile, hostProfile, values, det, onTag }: {
   const hostVars = { vert: 'hh', horiz: 'hb', wall: 'htw', flange: 'htf' };
   return (
     <div className="ssc-cards" data-testid="sec-cards">
-      <button className="btn small" onClick={() => setOpen(!open)} data-testid="sec-toggle" aria-expanded={open}>חתכים והמשתנים שלהם {open ? '▾' : '▸'}</button>
+      <button className="btn small" onClick={toggle} data-testid="sec-toggle" aria-expanded={open}>חתכים והמשתנים שלהם {open ? '▾' : '▸'}</button>
       {open && <div className="ssc-note">מידות החתך כפי שהאלמנט מונח בפרט: mh = במישור הפרט, mb = ניצב לו (לכן הן עשויות להיות מוחלפות ביחס לשרטוט הקטלוגי).</div>}
       {open && <div className="ssc-row">
         <Card title="האלמנט" profile={mainProfile} vars={mainVars} values={values} det={det} onTag={onTag} />

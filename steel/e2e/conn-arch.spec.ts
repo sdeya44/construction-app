@@ -127,6 +127,7 @@ test('ARCH-E5 (שלב 5): ברירות מחדל לפי משפחה — סימון
   void alt;
   await expect(page.getByTestId('fam-defaults')).toBeVisible();
   const total = Number((await page.getByTestId('fd-count-eave').innerText()).split('/')[1]);
+  await expect(page.getByTestId('fd-count-eave')).toHaveAttribute('dir', 'ltr'); // תצוגת "נוכחי / סה"כ" לא מתהפכת ב-RTL
   expect(total).toBeGreaterThan(0);
   await expect(page.getByTestId('fd-apply-eave')).toBeDisabled();
   await page.getByTestId('fd-sel-eave').selectOption('CPE2E');

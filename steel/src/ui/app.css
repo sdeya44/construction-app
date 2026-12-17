@@ -1521,3 +1521,13 @@ span.step-done-b { color: #1f7a45; font-size: 12px; font-weight: 600; }
 @media (max-width: 900px) { .ssc-row { flex-direction: column; } }
 
 .ssc-note { font-size: 11px; color: var(--muted, #566674); background: rgba(255,255,255,.92); border-radius: 6px; padding: 3px 8px; max-width: 390px; }
+
+/* סבב מראה 1.133: טבלת ברירות מחדל קומפקטית, מונה LTR, תיאורי מועמדים מקוצרים, אשף שמשאיר מקום למודל, תיבת התאמה ליד השם */
+.fd-table { width: auto; max-width: 100%; margin-inline: 0; }
+.fd-table th, .fd-table td { padding: 6px 10px; }
+.fd-table tbody tr:hover { background: var(--hover, rgba(0, 0, 0, .035)); }
+.fd-table .fd-count { unicode-bidi: isolate; text-align: center; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.fd-table select.inp { min-width: 260px; }
+.wiz-txt small { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.dialog.wiz { width: min(1240px, 92vw); height: min(820px, 88vh); }
+.studio-title .ds-match { margin-inline-start: 6px; padding-inline-start: 12px; border-inline-start: 1px solid var(--line); }

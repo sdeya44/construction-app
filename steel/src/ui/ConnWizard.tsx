@@ -126,7 +126,7 @@ function WizardBody({ connId }: { connId: string }) {
               <button className={`wiz-card${c.id === pick?.id ? ' on' : ''}${c.fit.status === 'no' ? ' no' : ''}`} data-testid={`wiz-c-${c.id}`} onFocus={() => setHov(c.id)} onBlur={() => setHov(null)} onClick={() => c.fit.status !== 'no' && setSel(c.id)}>
                 <span className="wiz-pic">{PIC[c.pic as keyof typeof PIC]}</span>
                 <span className="wiz-txt"><b>{c.title} {c.studio ? <span className="sum-pill" style={{ background: '#f1e9f7', color: '#6b3f8a' }}>מסטודיו</span> : c.preset ? <span className="sum-pill">{c.isDefault ? 'ברירת מחדל ★' : 'שמור'}</span> : <span className="sum-pill muted">מובנה</span>}{c.detail === cur.detail && !c.preset && <span className="sum-pill">נוכחי</span>}</b>
-                  <small>{c.desc}</small><small className={`fit-${c.fit.status}`}>{c.fit.status === 'ok' ? '✓' : c.fit.status === 'warn' ? '⚠' : '✗'} {c.fit.reason}</small></span>
+                  <small title={c.desc}>{c.desc}</small><small className={`fit-${c.fit.status}`}>{c.fit.status === 'ok' ? '✓' : c.fit.status === 'warn' ? '⚠' : '✗'} {c.fit.reason}</small></span>
                 <span className={`sum-pill ${c.fit.status === 'ok' ? '' : c.fit.status === 'warn' ? 'warn' : 'bad'}`}>{TAG[c.fit.status]}</span>
               </button>
               </div>
@@ -212,7 +212,7 @@ function FamilyDefaults() {
     <section className="ss-card" data-testid="fam-defaults" style={{ marginBottom: 12 }}>
       <h4 style={{ marginTop: 0 }}>ברירות מחדל לפי משפחה</h4>
       <div className="hint">ברירת המחדל של משפחה היא הגדרה שמורה (★), או הפרט המובנה אם לא נבחרה. היא מוצעת ראשונה באשף. "החל על כולם" מחיל אותה על כל החיבורים של המשפחה במצבים שבהם היא מתאימה; חריגים למיקום נשמרים.</div>
-      <table className="tbl" style={{ width: '100%' }}>
+      <table className="tbl fd-table">
         <thead><tr><th>משפחה</th><th>ברירת מחדל</th><th className="num" title="עם ★: חיבורים שתואמים להגדרה (פרט + פרמטרים). בלי ★: חיבורים לפי הפרט המובנה, בלי חריג">תואמים לברירת המחדל</th><th /></tr></thead>
         <tbody>
           {rows.map((r) => (
@@ -224,7 +224,7 @@ function FamilyDefaults() {
                   {r.presets.map((x) => <option key={x.id} value={x.id}>★ {x.name}</option>)}
                 </select>
               </td>
-              <td className="num" data-testid={`fd-count-${r.f}`}>{r.byDefault} / {r.total}</td>
+              <td className="num fd-count" dir="ltr" data-testid={`fd-count-${r.f}`}>{r.byDefault} / {r.total}</td>
               <td><button className="btn small" data-testid={`fd-apply-${r.f}`} disabled={!r.def} onClick={() => r.def && applyDefault(p, d, r.def.id, true)} title={r.def ? `החלת "${r.def.name}" על כל ${r.total} החיבורים של המשפחה` : 'בחרו הגדרה שמורה כברירת מחדל'}>החל על כולם</button></td>
             </tr>
           ))}
@@ -262,11 +262,11 @@ export function ConnLibrary() {
       footer={<><span className="hint" style={{ margin: 0 }}>שינוי בהגדרה חל על הפרויקט הפתוח בלבד. סטנדרט החברה מתעדכן רק בייצוא.</span><span style={{ marginInlineStart: 'auto' }} /><button className="btn" data-testid="cp-import" onClick={importLib}>ייבוא סטנדרט חברה</button><button className="btn" data-testid="cp-export" disabled={!lib.length} onClick={exportLib}>ייצוא סטנדרט חברה</button></>}>
       <FamilyDefaults />
       <div className="hint" data-testid="cp-explain">הגדרה שמורה = פרט (מובנה, או מ"ספריית פרטים") + ערכי הפרמטרים שנבחרו לו. היא אינה פרט בפני עצמה: מחיקת הפרט מספריית הפרטים מסמנת אותה "הפרט חסר בפרויקט". גיאומטריה בלבד — לא תכן חוזק.</div>
-      {(Object.keys(FAM) as ConnFamily[]).map((f) => {
+      {!lib.length && <div className="hint" data-testid="cp-empty">אין הגדרות שמורות — שומרים מתוך אשף החיבורים ("שמור כהגדרה שמורה").</div>}
+      {(Object.keys(FAM) as ConnFamily[]).filter((f) => lib.some((x) => x.family === f)).map((f) => {
         const items = lib.filter((x) => x.family === f);
         return <div key={f} style={{ marginBottom: 12 }}>
           <div className="sum-group">{FAM[f]} ({items.length})</div>
-          {!items.length && <div className="hint">אין הגדרות שמורות — שומרים מתוך אשף החיבורים ("שמור כהגדרה שמורה").</div>}
           {items.map((x) => { const t = detailInfo(p, x.detail) ?? { id: x.detail, title: `${x.detail} (הפרט חסר בפרויקט)`, pic: 'flange', params: [] as ParamDef[], builtin: false }; const isDef = p.connDefaults?.[f] === x.id; return (
             <div key={x.id} className="sum-card" data-testid={`lib-${x.id}`}>
               <div className="sum-main" style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
