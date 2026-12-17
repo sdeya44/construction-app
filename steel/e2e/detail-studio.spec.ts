@@ -19,7 +19,7 @@ test('DS-01: סטודיו פרטים — פרט מוכן, בדיקות ירוק�
   await page.getByTestId('ds-preset-preset-fin').click();
   await expect(page.getByTestId('ds-op-T1')).toBeVisible();
   await expect(page.getByTestId('ds-checks')).toContainText('אין התנגשויות');
-  await page.getByTestId('ds-scope-similar').check();
+  await page.getByTestId('ds-scope').selectOption('similar');
   await page.getByTestId('ds-apply').click();
   await shot(page, 'DS_01_studio');
   const r = await page.evaluate(() => {
@@ -227,5 +227,56 @@ test('DS-EMPTY: פרט ריק מציג את שלבי העבודה; פרט מוכ
   const del = page.getByTestId('ds-ops').getByLabel('מחיקה');
   for (let i = 0; i < 20 && await del.count(); i++) await del.first().click();
   await expect(page.getByTestId('ds-steps')).toContainText('איך בונים פרט');
+  expect(errors).toEqual([]);
+});
+
+test('DS-GAL: גלריית פרטים מוכנים — תמונה אמיתית לכל פרט שמתאים לקצה, ולחיצה טוענת אותו', async ({ page }) => {
+  const errors = await boot(page);
+  await openStudio(page);
+  const g = page.getByTestId('ds-gallery');
+  await expect(g).toBeVisible();
+  // התמונות נבנות בהדרגה: לפחות אחת מופיעה כ-<img>
+  await expect.poll(async () => g.locator('img').count(), { timeout: 15000 }).toBeGreaterThan(0);
+  await page.getByTestId('ds-preset-preset-fin').click();
+  await expect(page.getByTestId('ds-op-T1')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('DS-DIRECT: עריכה ישירה על השרטוט — סרגל הקשר ליד הפלטה, ידיות גרירה לשינוי גודל (פעולה אחת בביטול), חלונית מידה עורכת ערך', async ({ page }) => {
+  const errors = await boot(page);
+  await openStudio(page);
+  await page.getByTestId('ds-op-F1').click();
+  // סרגל הקשר על השרטוט + ידיות
+  await expect(page.getByTestId('ds-ctx')).toBeVisible();
+  await expect(page.getByTestId('ds-handle-w+')).toBeVisible();
+  await expect(page.getByTestId('ds-ctx-w')).toHaveValue('finL');
+  // עריכה בסרגל משנה את הפעולה
+  await page.getByTestId('ds-ctx-t').fill('12');
+  await expect(page.getByTestId('ds-F1-t')).toHaveValue('12');
+  await page.getByTestId('ds-ctx-t').fill('ft');
+  // גרירת ידית: נוסחה נשמרת ומתווסף לה הפרש
+  const hb = (await page.getByTestId('ds-handle-w+').boundingBox())!, hm = (await page.getByTestId('ds-handle-w-').boundingBox())!;
+  // כיוון הציר על המסך: מהידית ההפוכה אל זו — גוררים החוצה לאורכו
+  const dx = hb.x - hm.x, dy = hb.y - hm.y, dl = Math.hypot(dx, dy) || 1;
+  const sx = hb.x + hb.width / 2, sy = hb.y + hb.height / 2;
+  await page.mouse.move(sx, sy);
+  await page.mouse.down();
+  await page.mouse.move(sx + (dx / dl) * 20, sy + (dy / dl) * 20, { steps: 6 });
+  await page.mouse.move(sx + (dx / dl) * 40, sy + (dy / dl) * 40, { steps: 6 });
+  await page.mouse.up();
+  const wv = await page.getByTestId('ds-ctx-w').inputValue();
+  expect(wv).toMatch(/^finL\s*[+-]\s*\d+/);
+  // כל הגרירה = ביטול אחד
+  await page.getByRole('button', { name: /בטל/ }).first().click();
+  await expect(page.getByTestId('ds-ctx-w')).toHaveValue('finL');
+  // חלונית מידה על תגית פלטה: עריכת ערך ישירה
+  await page.getByTestId('tag-F1.w').click();
+  await expect(page.getByTestId('ds-tagpop')).toBeVisible();
+  await page.getByTestId('ds-tagpop-expr').fill('finL + 5');
+  await expect(page.getByTestId('ds-F1-w')).toHaveValue('finL + 5');
+  // מחיקה מהסרגל
+  await page.getByTestId('ds-tagpop-x').click();
+  await page.getByTestId('ds-ctx-del').click();
+  await expect(page.getByTestId('ds-op-F1')).toHaveCount(0);
   expect(errors).toEqual([]);
 });

@@ -14,6 +14,7 @@ import { store, useStore } from '../store';
 import { tryProfile } from '../profiles/library';
 import { SectionCards } from './SectionCards';
 import { Icon } from './icons';
+import { connShot } from '../view/connShot';
 import { PlateWizard } from './PlateWizard';
 
 /**
@@ -88,7 +89,7 @@ interface Tag { k: string; a: Vec3; b: Vec3; c?: Vec3; grp?: string; n?: Vec3; i
 const fmt = (x: number | undefined) => (x === undefined || !Number.isFinite(x) ? '—' : String(Math.round(x * 10) / 10));
 /** פעולות (לפי מזהה) שמשתמשות במשתנה — ישירות או דרך משתנים אחרים שנשענים עליו. סורק רק שדות ביטוי (לא שם/צורה/מצב וכד'). */
 const NON_EXPR = new Set(['id', 'k', 'name', 'shape', 'mode', 'kind', 'dir', 'grade', 'std', 'site', 'to', 'part', 'holes', 'suffix', 'face', 'on']);
-const idents = (x: string) => x.match(/[A-Za-z_][A-Za-z0-9_]*/g) ?? [];
+const idents = (x: string) => x.match(/[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)?/g) ?? [];
 function opsUsing(det: CustomDetail, name: string): string[] {
   const dep = new Set([name]);
   for (let ch = true; ch;) { ch = false; for (const v of det.vars) if (!dep.has(v.name) && idents(v.expr).some((t) => dep.has(t))) { dep.add(v.name); ch = true; } }
@@ -145,6 +146,9 @@ function Studio({ siteKey: key }: { siteKey: string }) {
   const toggleAdv = () => setAdv((a) => { const n = !a; try { localStorage.setItem('ksp-studio-adv', n ? '1' : '0'); } catch { /* ללא אחסון */ } return n; });
   const [hl, setHl] = useState<string[]>([]);
   const [tagInfo, setTagInfo] = useState<string | null>(null);
+  const [tagAt, setTagAt] = useState<{ x: number; y: number } | null>(null);
+  const stageRef = useRef<HTMLElement>(null);
+  const resizeBase = useRef<{ id: string; field: 'w' | 'h'; expr: string; v0: number } | null>(null);
   const [fx, setFx] = useState<FxTarget | null>(null);
   const [fxTokens, setFxTokens] = useState<string[]>([]);
   const [showDims, setShowDims] = useState(true);
@@ -228,7 +232,28 @@ function Studio({ siteKey: key }: { siteKey: string }) {
     { title: 'משתנים שלי', items: det.vars.map((v) => v.name) },
   ], [det, site]);
   const openFx = (t: FxTarget) => { setFx(t); setFxTokens(toTokens(t.value)); };
-  const onTag = (k: string) => { if (fx) setFxTokens((t) => appendValue(t, k)); else { setTagInfo(k); setHl(opsUsing(det, k)); } };
+  const onTag = (k: string, at?: DOMRect) => {
+    if (fx) { setFxTokens((t) => appendValue(t, k)); return; }
+    const st = stageRef.current?.getBoundingClientRect();
+    setTagAt(at && st ? { x: at.left - st.left + at.width / 2, y: at.bottom - st.top + 8 } : null);
+    setTagInfo(k); setHl(opsUsing(det, k));
+  };
+  /** שינוי גודל פלטה בגרירת ידית בשרטוט: ערך מספרי מוחלף; נוסחה נשמרת ומתווספת לה הפרש (כך הקישור לפרמטרים לא נשבר). הגרירה כולה = פעולה אחת בביטול */
+  const resizeOp = (id: string, field: 'w' | 'h', nv: number, v0: number, first: boolean) => {
+    if (first) { const o = det.ops.find((x) => x.id === id); if (!o || !('w' in o)) return; resizeBase.current = { id, field, expr: String((o as unknown as Record<string, string>)[field]), v0 }; hist.current.push(structuredClone(det)); if (hist.current.length > 80) hist.current.shift(); }
+    const b = resizeBase.current; if (!b || b.id !== id) return;
+    const dlt = Math.round((nv - b.v0) * 10) / 10;
+    let expr = b.expr;
+    if (dlt !== 0) {
+      if (/^-?\d+(\.\d+)?$/.test(b.expr.trim())) expr = String(Math.round((Number(b.expr) + dlt) * 10) / 10);
+      else {
+        const m = /^(.*\S)\s*([+-])\s*(\d+(?:\.\d+)?)$/.exec(b.expr.trim());
+        const base = m ? m[1]! : b.expr.trim(), prev = m ? (m[2] === '-' ? -1 : 1) * Number(m[3]) : 0, tot = Math.round((prev + dlt) * 10) / 10;
+        expr = tot === 0 ? base : `${base} ${tot > 0 ? '+' : '-'} ${Math.abs(tot)}`;
+      }
+    }
+    setDetRaw((d) => ({ ...d, ops: d.ops.map((o) => (o.id === id ? ({ ...o, [field]: expr } as DetailOp) : o)) }));
+  };
   curOps.current = det.ops;
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
@@ -362,8 +387,8 @@ function Studio({ siteKey: key }: { siteKey: string }) {
           <b>סטודיו פרטים</b>
           <input className="inp" value={det.name} onChange={(e) => { const v = e.target.value; setDet((d) => ({ ...d, name: v })); }} aria-label="שם הפרט" data-testid="ds-name" />
           <select className="inp" value={key} onChange={(e) => store.set({ detailStudio: e.target.value })} aria-label="קצה">{ends.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
-          <span className="muted">{main.label} · {main.profile}{site.host ? ` → ${site.host.profile}` : ''} · {Math.round(site.ang)}°</span>
-          <details className="ds-match" data-testid="ds-match"><summary title="באילו חתכים וזוויות הפרט יוצע אוטומטית">התאמה אוטומטית לחתכים{det.match ? ' (פעילה)' : ''}</summary>
+          <span className="muted ds-info" title={`${main.label} · ${main.profile}${site.host ? ` → ${site.host.profile}` : ''} · ${Math.round(site.ang)}°`}>{main.label} · {main.profile}{site.host ? ` → ${site.host.profile}` : ''} · {Math.round(site.ang)}°</span>
+          <details className="ds-match" data-testid="ds-match"><summary title="באילו חתכים וזוויות הפרט יוצע אוטומטית">התאמה{det.match ? ' ✓' : ''} ▾</summary>
           <label className="row" style={{ gap: 5 }}><input type="checkbox" data-testid="ds-match-on" checked={!!det.match} onChange={(e) => { const on = e.target.checked; setDet((d0) => ({ ...d0, match: on ? { member: [tryProfile(main.profile)?.family ?? ''].filter(Boolean), host: site.host ? [tryProfile(site.host.profile)?.family ?? ''].filter(Boolean) : [], angMin: Math.max(0, Math.round(site.ang) - 15), angMax: Math.min(90, Math.round(site.ang) + 15) } : undefined })); }} />להציע באשף החיבורים במצבים דומים</label>
           {det.match && <span className="ds-match-f">
             אלמנט <input className="inp" style={{ width: 80 }} data-testid="ds-match-member" value={(det.match.member ?? []).join(',')} onChange={(e) => { const v = e.target.value.split(/[,\s]+/).filter(Boolean); setDet((d0) => ({ ...d0, match: { ...d0.match, member: v } })); }} />
@@ -391,17 +416,17 @@ function Studio({ siteKey: key }: { siteKey: string }) {
             </div>
           ))}
           <div className="sl-grp"><h4>פרטים מוכנים</h4>
-            {detailPresets().filter((p) => presetFits(p, site)).map((p) => <button key={p.id} className="sl-tool" title={p.note} data-testid={`ds-preset-${p.id}`} onClick={() => loadPreset(p, true)}><span>{p.name}</span>{!!p.params?.length && <small className="sl-badge" title={`פרמטרי: ${p.params.length} מידות מופיעות באשף`}>⚙ פרמטרי</small>}</button>)}
+            <PresetGallery presets={detailPresets().filter((p) => presetFits(p, site))} site={site} base={base} siteKey={key} onPick={(p) => loadPreset(p, true)} />
           </div>
           {!!project.customDetails?.length && <div className="sl-grp"><h4>הספרייה שלי</h4>
             {project.customDetails.map((p) => <button key={p.id} className={`sl-tool${p.id === det.id ? ' on' : ''}`} onClick={() => loadPreset(p, false)}><span>{p.name}</span>{!!p.params?.length && <small className="sl-badge" title={`פרמטרי: ${p.params.length} מידות מופיעות באשף`}>⚙ פרמטרי</small>}</button>)}
           </div>}
         </aside>
-        <section className="studio-stage">
-          <Viewer hl={hl} res={res} site={site} others={others} sel={sel} armed={armed} onSelect={setSel} onPlace={(h) => { if (armed && place(armed, h)) setArmed(null); }} onMove={moveSel}
+        <section className="studio-stage" ref={stageRef}>
+          <Viewer ctxPlate={(() => { const o = det.ops.find((x) => x.id === sel); return o && o.k === 'plate' ? { id: o.id, name: o.name || 'פלטה', w: o.w, h: o.h, t: o.t } : null; })()} onResize={resizeOp} onField={(f, v) => sel && patchOp(sel, { [f]: v })} onDup={() => { const r = stackPlate(det, sel!); if ('error' in r) setMsg(r.error); else { setDet(() => r.det); setSel(r.sel); } }} onDel={() => { if (sel) { delOp(sel); setSel(null); } }} hl={hl} res={res} site={site} others={others} sel={sel} armed={armed} onSelect={setSel} onPlace={(h) => { if (armed && place(armed, h)) setArmed(null); }} onMove={moveSel}
             tags={showDims || fx ? (() => { const base = dimMode === 'stick' && stickTags.length ? stickTags : tags; return sel && !fx ? base.filter((t) => t.grp === sel || t.grp === 'site') : base; })() : []} tagLabel={(k) => `${varLabel(k, det)} = ${fmt(res.values[k])}`} onTag={onTag} pickMode={!!fx} />
           <button className={`btn small studio-dims${showDims ? ' on' : ''}`} onClick={() => setShowDims(!showDims)} data-testid="ds-dims">שמות מידות</button>
-          {tagInfo && !fx && <TagPop k={tagInfo} det={det} res={res} setDet={setDet} onClose={() => { setTagInfo(null); setHl([]); }} onSel={(id) => setSel(id)} />}
+          {tagInfo && !fx && <TagPop at={tagAt} k={tagInfo} det={det} res={res} setDet={setDet} onClose={() => { setTagInfo(null); setHl([]); }} onSel={(id) => setSel(id)} />}
           {<SectionCards mainProfile={main.profile} hostProfile={site.host?.profile} values={res.values} det={det} onTag={onTag} />}
           <button className={`btn small studio-dims2${dimMode === 'stick' ? ' on' : ''}`} onClick={() => setDimMode(dimMode === 'stick' ? 'lines' : 'stick')} data-testid="ds-dimmode" title="פתקיות על הדפנות / קווי מידה">{dimMode === 'stick' ? 'פתקיות על דפנות' : 'קווי מידה'}</button>
           <div className="studio-status" data-testid="ds-status">{msg || (fx ? 'בונה נוסחה: לחצו על תגית מידה בשרטוט כדי להוסיף אותה לנוסחה' : armed ? `כלי: ${TOOLS.flatMap((x) => x[1]).find((t) => t[0] === armed)?.[1]} — ${HINT[armed.split(':')[0]]} · לחיצה = הנחה, גרירה = סיבוב · Esc לביטול` : 'גררו כלי מהמחסן אל המודל, או לחצו על כלי ואז על המודל. גרירה על הרקע = סיבוב, גלגלת = זום')}</div>
@@ -440,9 +465,11 @@ function Studio({ siteKey: key }: { siteKey: string }) {
             <Help>זה לא הפרט שאתם בונים כאן: אלו הפלטות של החיבור הקיים בקצה הזה (לפני הפרט המותאם), לעריכת מידות מהירה. שינוי כאן חל על כל הפלטות מאותו סוג בפרויקט.</Help>
             <PlateWizard c={stdConn} /></details>}
           <section className="ss-card ss-save"><h4>שמירה והחלה</h4>
-            <label className="ss-radio"><input type="radio" checked={scope === 'one'} onChange={() => setScope('one')} /> רק הקצה הזה</label>
-            <label className="ss-radio"><input type="radio" checked={scope === 'similar'} onChange={() => setScope('similar')} data-testid="ds-scope-similar" /> כל הקצוות הדומים, אותו חתך ({similar.similar.length})</label>
-            <label className="ss-radio"><input type="radio" checked={scope === 'any'} onChange={() => setScope('any')} /> כל הקצוות הדומים, כל החתכים ({similar.any.length})</label>
+            <label className="ef"><span className="ef-l">היקף</span><select className="inp" value={scope} onChange={(e) => setScope(e.target.value as typeof scope)} data-testid="ds-scope" aria-label="היקף ההחלה">
+              <option value="one">רק הקצה הזה</option>
+              <option value="similar">כל הקצוות הדומים, אותו חתך ({similar.similar.length})</option>
+              <option value="any">כל הקצוות הדומים, כל החתכים ({similar.any.length})</option>
+            </select></label>
             {inLib && <div className="hint">עורכים את הפרט "{inLib.name}" מהספרייה{usedBy > 0 ? `, שבשימוש ב-${usedBy} קצוות נוספים${usedLocal ? ` (ב-${usedLocal} מהם ערכי פרמטרים מקומיים — הערכים האלה נשמרים)` : ''}` : ''}. "שמור כפרט חדש" משאיר אותו כמו שהוא.</div>}
             <div className="ss-row">
               {errors.length > 0 ? <button className="btn primary" disabled data-testid="ds-apply">לא ניתן להחיל — {errors.length} שגיאות</button> : <>
@@ -780,8 +807,10 @@ function VarsCard({ det, res, setDet, onHover, adv }: { det: CustomDetail; res: 
 }
 
 // ---------------------------------------------------------------
-function Viewer({ hl, res, site, others, sel, armed, onSelect, onPlace, onMove, tags, tagLabel, onTag, pickMode }: { hl: string[]; res: DetailResult; site: Site; others: Member[]; sel: string | null; armed: ToolId | null; onSelect: (id: string | null) => void; onPlace: (h: Hit) => void; onMove: (op: string, along: number, across: number) => void; tags: Tag[]; tagLabel: (k: string) => string; onTag: (k: string) => void; pickMode: boolean }) {
+function Viewer({ ctxPlate, onResize, onField, onDup, onDel, hl, res, site, others, sel, armed, onSelect, onPlace, onMove, tags, tagLabel, onTag, pickMode }: { ctxPlate: { id: string; name: string; w: string; h: string; t: string } | null; onResize: (id: string, field: 'w' | 'h', nv: number, v0: number, first: boolean) => void; onField: (f: string, v: string) => void; onDup: () => void; onDel: () => void; hl: string[]; res: DetailResult; site: Site; others: Member[]; sel: string | null; armed: ToolId | null; onSelect: (id: string | null) => void; onPlace: (h: Hit) => void; onMove: (op: string, along: number, across: number) => void; tags: Tag[]; tagLabel: (k: string) => string; onTag: (k: string, at?: DOMRect) => void; pickMode: boolean }) {
   const tagBox = useRef<HTMLDivElement>(null);
+  const ovBox = useRef<HTMLDivElement>(null);
+  const cbsResize = useRef(onResize); cbsResize.current = onResize;
   const tagsRef = useRef<Tag[]>(tags);
   tagsRef.current = tags;
   const cvRef = useRef<HTMLCanvasElement>(null);
@@ -876,6 +905,33 @@ function Viewer({ hl, res, site, others, sel, armed, onSelect, onPlace, onMove, 
           });
           svgEl.innerHTML = parts.join('');
         }
+        // ידיות שינוי גודל ופס הקשר של הפלטה הנבחרת
+        const ov = ovBox.current;
+        if (ov) {
+          const g = cbs.current.sel ? cbs.current.res.plates.get(cbs.current.sel) : undefined;
+          const Wv = cv.clientWidth, Hv = cv.clientHeight;
+          const scr2 = (p: Vec3) => { const m = new THREE.Vector3(p.x, p.y, p.z).project(cam); return { x: ((m.x + 1) / 2) * Wv, y: ((1 - m.y) / 2) * Hv, ok: m.z < 1 }; };
+          const hys: number[] = [];
+          ov.querySelectorAll<HTMLElement>('.ds-handle').forEach((el) => {
+            if (!g) { el.style.visibility = 'hidden'; return; }
+            const hd = el.dataset.h!; const ax = hd[0] === 'w' ? g.X : g.Y, sg = hd[1] === '+' ? 1 : -1, half = (hd[0] === 'w' ? g.w : g.h) / 2;
+            const S = scr2(add(g.center, scale(ax, sg * half)));
+            el.style.left = `${S.x}px`; el.style.top = `${S.y}px`; el.style.visibility = S.ok ? 'visible' : 'hidden'; hys.push(S.y);
+          });
+          const cb = ov.querySelector<HTMLElement>('.ds-ctx');
+          if (cb) {
+            if (!g) { cb.style.visibility = 'hidden'; }
+            else {
+              const ctr = scr2(g.center);
+              const bw = cb.offsetWidth || 260, bh = cb.offsetHeight || 40;
+              const x = Math.max(bw / 2 + 6, Math.min(Wv - bw / 2 - 6, ctr.x));
+              // מעל כל הידיות (כדי לא לכסות אותן); אם אין מקום למעלה — מתחתיהן
+              const hy0 = hys.length ? Math.min(...hys) : ctr.y, hy1 = hys.length ? Math.max(...hys) : ctr.y;
+              const y = hy0 - bh - 16 >= 6 ? hy0 - bh - 16 : Math.min(Hv - bh - 6, hy1 + 18);
+              cb.style.left = `${x}px`; cb.style.top = `${y}px`; cb.style.visibility = 'visible';
+            }
+          }
+        }
       }
       c.raf = requestAnimationFrame(loop);
     };
@@ -932,6 +988,25 @@ function Viewer({ hl, res, site, others, sel, armed, onSelect, onPlace, onMove, 
     c.dirty = true;
   }, [res, sel, hl, site, others, tags]);
 
+  const startResize = (e: React.PointerEvent, hd: string) => {
+    e.stopPropagation(); e.preventDefault();
+    const c = ctx.current, cv = cvRef.current, sl = cbs.current.sel, g = sl ? cbs.current.res.plates.get(sl) : undefined;
+    if (!c || !cv || !g || !sl) return;
+    const Wv = cv.clientWidth, Hv = cv.clientHeight;
+    const scr = (p: Vec3) => { const m = new THREE.Vector3(p.x, p.y, p.z).project(c.cam); return { x: ((m.x + 1) / 2) * Wv, y: ((1 - m.y) / 2) * Hv }; };
+    const axis = hd[0] === 'w' ? g.X : g.Y, sg = hd[1] === '+' ? 1 : -1, field = hd[0] === 'w' ? 'w' as const : 'h' as const, v0 = field === 'w' ? g.w : g.h;
+    const a = scr(g.center), b = scr(add(g.center, scale(axis, 100)));
+    const sx = b.x - a.x, sy = b.y - a.y, L2 = sx * sx + sy * sy;
+    if (L2 < 4) return;
+    const x0 = e.clientX, y0 = e.clientY; let first = true;
+    const mv = (ev: PointerEvent) => {
+      const mm = (((ev.clientX - x0) * sx + (ev.clientY - y0) * sy) / L2) * 100 * sg;
+      const nv = Math.max(20, r5(v0 + 2 * mm));
+      cbsResize.current(sl, field, nv, v0, first); first = false;
+    };
+    const up = () => { window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); };
+    window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up);
+  };
   const pick = (x: number, y: number): Hit | null => {
     const c = ctx.current, cv = cvRef.current; if (!c || !cv) return null;
     const r = cv.getBoundingClientRect();
@@ -1007,9 +1082,18 @@ function Viewer({ hl, res, site, others, sel, armed, onSelect, onPlace, onMove, 
   return (
     <>
       <canvas ref={cvRef} className="studio-cv" data-testid="ds-canvas" />
+      <div ref={ovBox} className="ds-ov">
+        {ctxPlate && ['w+', 'w-', 'h+', 'h-'].map((hd) => <span key={hd} className="ds-handle" data-h={hd} data-testid={`ds-handle-${hd}`} style={{ visibility: 'hidden' }} title={`גרירה משנה את ${hd[0] === 'w' ? 'הרוחב w' : 'הגובה h'} (סימטרי סביב המרכז)`} onPointerDown={(e) => startResize(e, hd)} />)}
+        {ctxPlate && <div className="ds-ctx" data-testid="ds-ctx" style={{ visibility: 'hidden' }}>
+          <b title={ctxPlate.id}>{ctxPlate.name}</b>
+          {(['w', 'h', 't'] as const).map((f) => <label key={f} className="ds-ctx-f"><span>{f}</span><input className="inp mono" value={ctxPlate[f]} data-testid={`ds-ctx-${f}`} aria-label={`${f} של ${ctxPlate.name}`} onChange={(e) => onField(f, e.target.value)} /></label>)}
+          <button className="btn small" onClick={onDup} data-testid="ds-ctx-dup" title="פלטה זהה מעליה">שכפל</button>
+          <button className="btn small" onClick={onDel} data-testid="ds-ctx-del" title="מחיקת הפלטה">מחק</button>
+        </div>}
+      </div>
       <div ref={tagBox} className={`dim-tags${pickMode ? ' pick' : ''}`}>
         <svg className="dim-svg" />
-        {tags.map((t) => <button key={t.id ?? t.k} data-k={t.k} data-id={t.id ?? t.k} className={`dim-tag${t.n ? ' sticker' : ''}`} style={{ visibility: 'hidden' }} onClick={() => onTag(t.k)} data-testid={`tag-${t.k}`} title={t.k}
+        {tags.map((t) => <button key={t.id ?? t.k} data-k={t.k} data-id={t.id ?? t.k} className={`dim-tag${t.n ? ' sticker' : ''}`} style={{ visibility: 'hidden' }} onClick={(e) => onTag(t.k, e.currentTarget.getBoundingClientRect())} data-testid={`tag-${t.k}`} title={t.k}
           onPointerEnter={() => { if (ctx.current) ctx.current.dirty = true; }} onPointerLeave={() => { if (ctx.current) ctx.current.dirty = true; }}>{tagLabel(t.k)} <span className="mono">{t.k}</span></button>)}
       </div>
     </>
@@ -1018,19 +1102,66 @@ function Viewer({ hl, res, site, others, sel, armed, onSelect, onPlace, onMove, 
 const curOps: { current: DetailOp[] } = { current: [] };
 
 /** חלונית מידה: נפתחת בלחיצה על תגית מידה בשרטוט — שם קריא, ערך, הסבר, מה היא משפיעה עליו, ועריכה ישירה אם היא משתנה של הפרט */
-function TagPop({ k, det, res, setDet, onClose, onSel }: { k: string; det: CustomDetail; res: DetailResult; setDet: (fn: (d: CustomDetail) => CustomDetail) => void; onClose: () => void; onSel: (id: string) => void }) {
+function TagPop({ at, k, det, res, setDet, onClose, onSel }: { at: { x: number; y: number } | null; k: string; det: CustomDetail; res: DetailResult; setDet: (fn: (d: CustomDetail) => CustomDetail) => void; onClose: () => void; onSel: (id: string) => void }) {
   const vi = det.vars.findIndex((v) => v.name === k);
   const v = vi >= 0 ? det.vars[vi] : undefined;
-  const help = VAR_HELP.find(([n]) => n === k)?.[1] ?? v?.note ?? '';
-  const used = opsUsing(det, k);
+  const help = VAR_HELP.find(([n]) => n === k)?.[1] ?? noteOf(k, det);
+  const fm = /^([A-Za-z]\w*)\.(w|h|t)$/.exec(k);
+  const fop = fm ? det.ops.find((o) => o.id === fm[1] && (o.k === 'plate' || o.k === 'endplate')) : undefined;
+  const used = [...new Set([...(fop ? [fop.id] : []), ...opsUsing(det, k)])];
   return (
-    <div className="tag-pop" data-testid="ds-tagpop" role="dialog" aria-label="פרטי מידה">
+    <div className="tag-pop" data-testid="ds-tagpop" role="dialog" aria-label="פרטי מידה" style={at ? { insetInlineEnd: 'auto', left: Math.max(8, at.x - 135), top: at.y } : undefined}>
       <div className="tp-h"><b>{varLabel(k, det)}</b><button className="icon-btn" onClick={onClose} aria-label="סגירה" data-testid="ds-tagpop-x"><Icon name="x" /></button></div>
       <div className="tp-val mono">{k} = {fmt(res.values[k])}</div>
       {help && <div className="tp-help">{help}</div>}
-      {v ? <label className="ef"><span className="ef-l">נוסחה</span><input className="inp mono" value={v.expr} data-testid="ds-tagpop-expr" onChange={(e) => { const x = e.target.value; setDet((d) => { d.vars[vi].expr = x; return d; }); }} /></label>
+      {fop && fm ? <label className="ef"><span className="ef-l">ערך / נוסחה</span><input className="inp mono" data-testid="ds-tagpop-expr" value={String((fop as unknown as Record<string, string>)[fm[2]!])} onChange={(e) => { const x = e.target.value; setDet((d) => ({ ...d, ops: d.ops.map((o) => (o.id === fop.id ? ({ ...o, [fm[2]!]: x } as DetailOp) : o)) })); }} /></label>
+        : v ? <label className="ef"><span className="ef-l">נוסחה</span><input className="inp mono" value={v.expr} data-testid="ds-tagpop-expr" onChange={(e) => { const x = e.target.value; setDet((d) => { d.vars[vi].expr = x; return d; }); }} /></label>
         : <div className="tp-help">{k.includes('.') ? 'תוצאה של פעולה בפרט — משתנה דרך שדות הפעולה.' : 'מידה של האלמנט או המארח במודל — לא משתנה כאן.'}</div>}
       <div className="tp-used">{used.length ? <>משפיע על: {used.map((id) => <button key={id} className="btn small" onClick={() => onSel(id)}>{id}</button>)}</> : 'אף פעולה בפרט לא משתמשת בה כרגע.'}</div>
+    </div>
+  );
+}
+
+/** גלריית פרטים מוכנים: תמונה אמיתית של הפרט על הקצה הנוכחי (נבנית בהדרגה, נשמרת במטמון) */
+const thumbCache = new Map<string, string | null>();
+function PresetGallery({ presets, site, base, siteKey: sk, onPick }: { presets: CustomDetail[]; site: Site; base: { members: Member[] }; siteKey: string; onPick: (p: CustomDetail) => void }) {
+  const [, force] = useState(0);
+  const ids = presets.map((p) => p.id).join();
+  const kOf = (p: CustomDetail) => `${sk}|${p.id}|${site.main.profile}|${site.host?.profile ?? ''}|${Math.round(site.ang)}`;
+  useEffect(() => {
+    let dead = false, i = 0;
+    const next = () => {
+      if (dead) return;
+      const p = presets[i++]; if (!p) return;
+      const k = kOf(p);
+      if (!thumbCache.has(k)) {
+        let url: string | null = null;
+        try {
+          const r = buildDetail(site, p);
+          const byId = new Map<string, Member>();
+          for (const m of [...base.members, r.main, ...r.members]) byId.set(m.id, m);
+          url = connShot(r.conn, byId, site.P);
+        } catch { url = null; }
+        thumbCache.set(k, url); force((x) => x + 1);
+      }
+      setTimeout(next, 25);
+    };
+    const t = setTimeout(next, 60);
+    return () => { dead = true; clearTimeout(t); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sk, ids]);
+  return (
+    <div className="pg" data-testid="ds-gallery">
+      {presets.map((p) => {
+        const img = thumbCache.get(kOf(p));
+        return (
+          <button key={p.id} className="pg-card" title={p.note} data-testid={`ds-preset-${p.id}`} onClick={() => onPick(p)}>
+            <span className="pg-img">{img ? <img src={img} alt="" /> : <span className="pg-ph">{img === null ? '—' : '…'}</span>}</span>
+            <span className="pg-name">{p.name}</span>
+            {!!p.params?.length && <small className="sl-badge" title={`פרמטרי: ${p.params.length} מידות מופיעות באשף`}>⚙ פרמטרי</small>}
+          </button>
+        );
+      })}
     </div>
   );
 }

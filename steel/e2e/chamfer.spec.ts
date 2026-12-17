@@ -19,7 +19,7 @@ test('CHAM-E1: רצף מלא בממשק — יצירה, החלה, שינוי פ�
   await expect(page.getByTestId('ds-params')).toBeVisible();
   await shot(page, 'CHAM_E1_studio');
   // 2. החלה על כל הדומים
-  await page.getByTestId('ds-scope-similar').check();
+  await page.getByTestId('ds-scope').selectOption('similar');
   await page.getByTestId('ds-apply').click();
   // 1.131: הסטודיו מהכרטיס נפתח בהקשר האשף — אחרי החלה חוזרים לאשף; סוגרים אותו
   await expect(page.getByTestId('conn-wizard')).toBeVisible();
