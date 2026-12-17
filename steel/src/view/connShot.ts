@@ -22,7 +22,13 @@ export function connShot(conn: Connection, byId: Map<string, Member>, near?: { x
     const mat = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.15, roughness: 0.65, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
     const edgeMat = new THREE.LineBasicMaterial({ color: 0x1b2330 });
     const colorOf = (m: Member) => (m.kind === 'plate' || m.kind === 'cleat' ? 0xd0823a : m.kind === 'bolt' ? 0x3a3a3a : undefined);
-    const mb = buildModel([...hosts, ...parts], mat, edgeMat, colorOf);
+    // האלמנטים הראשיים (קורה/עמוד) שקופים למחצה — כך רואים חומרה שמאחוריהם מכל זווית קבועה
+    const partIds = new Set(parts.map((m) => m.id));
+    const hostOnly = hosts.filter((m) => !partIds.has(m.id));
+    const ghostMat = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.15, roughness: 0.65, side: THREE.DoubleSide, transparent: true, opacity: 0.32, depthWrite: false });
+    const ghostEdge = new THREE.LineBasicMaterial({ color: 0x1b2330, transparent: true, opacity: 0.35 });
+    const gb = hostOnly.length ? buildModel(hostOnly, ghostMat, ghostEdge, colorOf) : null;
+    const mb = buildModel(parts, mat, edgeMat, colorOf);
     // מסגור על החלקים בלבד (האלמנטים הארוכים נחתכים ע"י גבולות התמונה)
     const focus = new THREE.Box3();
     const scene = new THREE.Scene();
@@ -60,7 +66,10 @@ export function connShot(conn: Connection, byId: Map<string, Member>, near?: { x
       focus.expandByPoint(p0); focus.expandByPoint(p0.clone().addScaledVector(ax, Math.min(b.length, 120)));
     }
     const ctr = focus.getCenter(new THREE.Vector3()), size = focus.getSize(new THREE.Vector3());
-    const rad = Math.max(size.length() * 0.85, 120);
+    // כשיש נקודת אתר — אותו מרכז ואותו קנה מידה לכל המועמדים (אפשר להשוות כרטיס מול כרטיס)
+    const rad = near ? 300 : Math.max(size.length() * 0.85, 120);
+    if (near) ctr.set(near.x, near.y, near.z);
+    if (gb) { gb.mesh.renderOrder = 2; gb.edges.renderOrder = 2; scene.add(gb.mesh, gb.edges); }
     scene.add(mb.mesh, mb.edges);
     scene.add(new THREE.AmbientLight(0xffffff, 1.1));
     const sun = new THREE.DirectionalLight(0xffffff, 1.8); sun.position.set(1, -1.2, 2); scene.add(sun);
@@ -72,6 +81,7 @@ export function connShot(conn: Connection, byId: Map<string, Member>, near?: { x
     const url = R.domElement.toDataURL('image/png');
     boltGeos.forEach((g) => g.dispose()); boltMat.dispose();
     mb.mesh.geometry.dispose(); mb.edges.geometry.dispose(); mat.dispose(); edgeMat.dispose();
+    if (gb) { gb.mesh.geometry.dispose(); gb.edges.geometry.dispose(); } ghostMat.dispose(); ghostEdge.dispose();
     return url;
   } catch { return null; }
 }

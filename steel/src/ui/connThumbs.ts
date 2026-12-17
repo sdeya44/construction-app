@@ -17,7 +17,7 @@ export function candidateImage(p: Project, sit: Situation, c: { detail: string; 
     }
     const next = applyDetail(base, sit, c.detail, { ...(c.preset?.params ?? {}) }, sit.oneLabel !== null ? 'one' : 'all');
     const d = generate(next);
-    const conn = d.connById.get(connId) ?? (siteKey ? d.connections.find((x) => x.custom?.site === siteKey) : undefined);
+    const conn = (siteKey ? d.connections.find((x) => x.custom?.site === siteKey) : undefined) ?? d.connById.get(connId); // פרט סטודיו: החיבור המותאם של האתר (המקורי נשאר עם הקצה השני)
     if (!conn) return null;
     const byId = new Map(d.members.map((m) => [m.id, m]));
     // נקודת האתר (קצה האלמנט שבמפתח האתר) — לבחירת הקצה שמצלמים בחיבור דו-קצוות
