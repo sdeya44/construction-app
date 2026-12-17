@@ -463,3 +463,45 @@ export function studioFit(det: CustomDetail, s: Situation): Fit {
   if ((mt.angMin !== undefined && a < mt.angMin) || (mt.angMax !== undefined && a > mt.angMax)) return { status: 'no', reason: `זווית ${a}° מחוץ לטווח ${mt.angMin ?? 0}°–${mt.angMax ?? 90}°` };
   return { status: 'ok', reason: `מתאים לתנאי הפרט (${a}°)` };
 }
+
+/** מקור השיוך של פרט באתר: ברירת מחדל (הפרט המובנה או ההגדרה המסומנת ★) / הגדרה שמורה / ידני */
+export type AssignSource = 'default' | 'preset' | 'manual';
+export interface Assignment {
+  situation: Situation;
+  detail: string; params: Params;
+  source: AssignSource;
+  /** ההגדרה השמורה שתואמת לפרט+לפרמטרים (אם יש) */
+  presetId?: string;
+  /** ההגדרה השמורה המסומנת כברירת מחדל למשפחה (`connDefaults`), אם קיימת בספרייה */
+  familyDefaultId?: string;
+  /** יש באתר חריג מקומי (שיוך פרט סטודיו לקצה / ערכים למיקום הזה) */
+  local: boolean;
+}
+
+const sameVal = (a: string | number | undefined, b: string | number) => a !== undefined && String(a) === String(b);
+/** הגדרה שמורה תואמת: אותו פרט, וכל הפרמטרים שנשמרו בה שווים לערכים הנוכחיים */
+const presetMatches = (x: ConnPreset, detail: string, params: Params) => x.detail === detail && Object.entries(x.params).every(([k, v]) => sameVal(params[k], v));
+
+/**
+ * שלב 2 (ארגון בחירה ושיוך): איזה פרט נבחר לחיבור ומאיפה. פונקציה טהורה, בלי שינוי במודל.
+ * - תואם להגדרה שמורה: אם זו ההגדרה ★ של המשפחה ואין חריג מקומי ⇒ 'default', אחרת ⇒ 'preset'.
+ * - אין התאמה: חריג מקומי ⇒ 'manual'; אחרת ⇒ 'default' (הפרט המובנה מפרמטרי הפרויקט).
+ * פרויקט ישן בלי `connLibrary` / `connDefaults` / `detailAssign` ⇒ תמיד 'default' או 'manual'.
+ */
+export function resolveAssignmentFor(p: Project, s: Situation): Assignment {
+  const cur = readCurrent(p, s);
+  const lib = (p.connLibrary ?? []).filter((x) => x.family === s.family);
+  const defId = p.connDefaults?.[s.family];
+  const familyDefaultId = defId && lib.some((x) => x.id === defId) ? defId : undefined;
+  const matches = lib.filter((x) => presetMatches(x, cur.detail, cur.params));
+  const m = matches.find((x) => x.id === familyDefaultId) ?? matches[0];
+  const source: AssignSource = m ? (m.id === familyDefaultId && !cur.local ? 'default' : 'preset') : cur.local ? 'manual' : 'default';
+  return { situation: s, detail: cur.detail, params: cur.params, source, presetId: m?.id, familyDefaultId, local: cur.local };
+}
+
+export function resolveAssignment(p: Project, d: DerivedModel, connId: string): Assignment | null {
+  const s = situationOf(p, d, connId);
+  return s ? resolveAssignmentFor(p, s) : null;
+}
+
+export const ASSIGN_SOURCE_HE: Record<AssignSource, string> = { default: 'ברירת מחדל', preset: 'הגדרה שמורה', manual: 'ידני' };

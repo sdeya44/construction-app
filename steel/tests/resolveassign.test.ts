@@ -1,0 +1,69 @@
+import { describe, expect, it } from 'vitest';
+import { defaultBuilding, newProject } from '../src/model/defaults';
+import { generate } from '../src/geometry/generate';
+import { defaultKneeBraces } from '../src/geometry/knee';
+import { detailPresets } from '../src/geometry/detail';
+import { migrate, toFileJson } from '../src/model/migrate';
+import { applyDetail, resolveAssignment, resolveAssignmentFor, situationOf, type ConnPreset } from '../src/model/connRegistry';
+import type { Project } from '../src/model/types';
+
+const proj = (profile = 'RHS80x80x4'): Project => { const b = defaultBuilding(); b.kneeBraces = { ...defaultKneeBraces(), enabled: true, profile }; return { ...newProject(), building: b }; };
+const kneeConn = (p: Project) => generate(p).connections.find((x) => x.id.startsWith('C.KB.'))!.id;
+
+describe('resolveAssignment — מקור השיוך (ברירת מחדל / הגדרה שמורה / ידני)', () => {
+  it('RA-01: פרויקט ישן בלי connLibrary/connDefaults/detailAssign — כל החיבורים "ברירת מחדל", בלי קריסה', () => {
+    const p0 = proj();
+    const raw = JSON.parse(toFileJson(p0));
+    delete raw.connLibrary; delete raw.connDefaults; delete raw.detailAssign; delete raw.detailParams;
+    const p = migrate(raw);
+    const d = generate(p);
+    let n = 0;
+    for (const c of d.connections) {
+      const a = resolveAssignment(p, d, c.id);
+      if (!a) continue;
+      n++;
+      expect(a.source, c.id).toBe('default');
+      expect(a.presetId).toBeUndefined();
+      expect(a.familyDefaultId).toBeUndefined();
+    }
+    expect(n).toBeGreaterThan(5);
+  });
+  it('RA-02: חריג למיקום אחד ("המיקום הזה") ⇒ ידני; החלה על כל המצב ⇒ ברירת מחדל', () => {
+    const p = proj(), d = generate(p);
+    const s = situationOf(p, d, kneeConn(p))!;
+    const one = applyDetail(p, s, 'knee.flange', { plateT: 12 }, 'one');
+    expect(resolveAssignmentFor(one, s)).toMatchObject({ source: 'manual', detail: 'knee.flange', local: true });
+    const all = applyDetail(p, s, 'knee.flange', { plateT: 12 }, 'all');
+    expect(resolveAssignmentFor(all, s)).toMatchObject({ source: 'default', detail: 'knee.flange', local: false });
+  });
+  it('RA-03: הגדרה שמורה תואמת ⇒ "הגדרה שמורה"; אם היא ★ של המשפחה ⇒ "ברירת מחדל"; פרמטר שונה ⇒ לא תואם', () => {
+    const p = proj(), d = generate(p);
+    const s = situationOf(p, d, kneeConn(p))!;
+    const cp: ConnPreset = { id: 'CP1', family: 'knee', detail: 'knee.fin', name: 'פח+לשונית 10', params: { plateT: 10 } };
+    const base = applyDetail({ ...p, connLibrary: [cp] }, s, 'knee.fin', { plateT: 10 }, 'all');
+    expect(resolveAssignmentFor(base, s)).toMatchObject({ source: 'preset', presetId: 'CP1', familyDefaultId: undefined });
+    const star = { ...base, connDefaults: { knee: 'CP1' } };
+    expect(resolveAssignmentFor(star, s)).toMatchObject({ source: 'default', presetId: 'CP1', familyDefaultId: 'CP1' });
+    const other = applyDetail(star, s, 'knee.fin', { plateT: 14 }, 'all');
+    expect(resolveAssignmentFor(other, s)).toMatchObject({ source: 'default', presetId: undefined, familyDefaultId: 'CP1' });
+    const local = applyDetail(star, s, 'knee.fin', { plateT: 10 }, 'one');
+    // ★ שהוחלה כחריג מקומי — המקור הוא ההגדרה השמורה (לא "ברירת המחדל" הכללית)
+    expect(resolveAssignmentFor(local, s)).toMatchObject({ local: true, source: 'preset', presetId: 'CP1' });
+  });
+  it('RA-04: ★ שמצביעה על הגדרה שנמחקה מהספרייה — מתעלמים ממנה', () => {
+    const p = { ...proj(), connDefaults: { knee: 'GONE' } };
+    const a = resolveAssignment(p, generate(p), kneeConn(p))!;
+    expect(a).toMatchObject({ source: 'default', familyDefaultId: undefined });
+  });
+  it('RA-05: פרט סטודיו משויך לקצה ⇒ ידני; עם הגדרה שמורה של אותו פרט ⇒ הגדרה שמורה', () => {
+    const p = proj(), d = generate(p);
+    const s = situationOf(p, d, kneeConn(p))!;
+    expect(s.site).toBeTruthy();
+    const det = { ...structuredClone(detailPresets().find((x) => x.family !== 'cleat')!), id: 'cd-ra5' };
+    const withDet = { ...p, customDetails: [det] };
+    const asg = applyDetail(withDet, s, `custom:${det.id}`, {}, 'one');
+    expect(resolveAssignmentFor(asg, s)).toMatchObject({ source: 'manual', detail: `custom:${det.id}` });
+    const withPreset = { ...asg, connLibrary: [{ id: 'CP2', family: 'knee' as const, detail: `custom:${det.id}`, name: 'סטודיו', params: {} }] };
+    expect(resolveAssignmentFor(withPreset, s)).toMatchObject({ source: 'preset', presetId: 'CP2' });
+  });
+});
