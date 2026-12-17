@@ -79,7 +79,7 @@ function WizardBody({ connId }: { connId: string }) {
     const run = (i: number) => {
       if (dead || i >= todo.length) return;
       const c = todo[i]!;
-      const img = candidateImage(p, sit, c, connId, sit.site?.key);
+      const img = candidateImage(p, sit, c, connId, sit.site?.key ?? sit.assignKey);
       if (!dead) setThumbs((t) => ({ ...t, [c.id]: img }));
       setTimeout(() => run(i + 1), 20);
     };

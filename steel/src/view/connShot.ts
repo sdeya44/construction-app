@@ -67,8 +67,14 @@ export function connShot(conn: Connection, byId: Map<string, Member>, near?: { x
     }
     const ctr = focus.getCenter(new THREE.Vector3()), size = focus.getSize(new THREE.Vector3());
     // כשיש נקודת אתר — אותו מרכז ואותו קנה מידה לכל המועמדים (אפשר להשוות כרטיס מול כרטיס)
-    const rad = near ? 300 : Math.max(size.length() * 0.85, 120);
-    if (near) ctr.set(near.x, near.y, near.z);
+    // אותו מרכז ואותו קנה מידה לכל המועמדים: נקודת האתר, ואם אין — מרכז החומרה שבקצה שנבחר
+    const mid0 = (m: Member) => new THREE.Vector3((m.start.x + m.end.x) / 2, (m.start.y + m.end.y) / 2, (m.start.z + m.end.z) / 2);
+    // נקודת האתר רחוקה מהחומרה (למשל חיבור שהאתר שלו על קצה האלמנט, והחומרה במרכז) — ממרכזים על החומרה
+    const nearV = near ? new THREE.Vector3(near.x, near.y, near.z) : null;
+    const hwC = seedC ?? (fp.length === 1 ? mid0(fp[0]!) : null);
+    const anchor = nearV && (!hwC || hwC.distanceTo(nearV) <= 400) ? nearV : hwC;
+    const rad = anchor ? 300 : Math.max(size.length() * 0.85, 120);
+    if (anchor) ctr.copy(anchor);
     if (gb) { gb.mesh.renderOrder = 2; gb.edges.renderOrder = 2; scene.add(gb.mesh, gb.edges); }
     scene.add(mb.mesh, mb.edges);
     scene.add(new THREE.AmbientLight(0xffffff, 1.1));

@@ -29,7 +29,7 @@ export function candidateImage(p: Project, sit: Situation, c: { detail: string; 
     // נקודת האתר (קצה האלמנט שבמפתח האתר) — לבחירת הקצה שמצלמים בחיבור דו-קצוות
     const [mid, end] = (siteKey ?? '').split('|');
     const sm = mid ? byId.get(mid) : undefined;
-    const near = sm ? (end === 'end' ? sm.end : sm.start) : null;
+    const near = sm && (end === 'start' || end === 'end') ? (end === 'end' ? sm.end : sm.start) : null;
     return connShot(conn, byId, near);
   } catch { return null; }
 }
