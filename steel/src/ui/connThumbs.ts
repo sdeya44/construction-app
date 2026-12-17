@@ -1,0 +1,24 @@
+import { generate } from '../geometry/generate';
+import { detailPresets } from '../geometry/detail';
+import { applyDetail, type Situation } from '../model/connRegistry';
+import type { Project } from '../model/types';
+import { connShot } from '../view/connShot';
+
+/**
+ * תמונת פרט אמיתית של מועמד באשף: מחילים את הפרט על עותק של הפרויקט, מחשבים את הגיאומטריה
+ * ומצלמים רק את החיבור (`connShot`) — לא איור סכמטי קבוע. null אם החיבור לא קיים אחרי ההחלה.
+ */
+export function candidateImage(p: Project, sit: Situation, c: { detail: string; preset?: { params?: Record<string, string | number> } }, connId: string, siteKey?: string): string | null {
+  try {
+    let base = p;
+    if (c.detail.startsWith('custom:') && !(p.customDetails ?? []).some((x) => `custom:${x.id}` === c.detail)) {
+      const lib = detailPresets().find((x) => `custom:${x.id}` === c.detail);
+      if (lib) base = { ...p, customDetails: [...(p.customDetails ?? []), lib] };
+    }
+    const next = applyDetail(base, sit, c.detail, { ...(c.preset?.params ?? {}) }, sit.oneLabel !== null ? 'one' : 'all');
+    const d = generate(next);
+    const conn = d.connById.get(connId) ?? (siteKey ? d.connections.find((x) => x.custom?.site === siteKey) : undefined);
+    if (!conn) return null;
+    return connShot(conn, new Map(d.members.map((m) => [m.id, m])));
+  } catch { return null; }
+}

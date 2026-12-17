@@ -1,4 +1,5 @@
 import { ConnPreview } from './ConnPreview';
+import { candidateImage } from './connThumbs';
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import { store, useStore } from '../store';
 import { generate } from '../geometry/generate';
@@ -69,6 +70,22 @@ function WizardBody({ connId }: { connId: string }) {
     const t = setTimeout(() => { try { setCheck(evalCandidate(p, next, sit.family)); } finally { setBusy(false); } }, 30);
     return () => clearTimeout(t);
   }, [next]); // eslint-disable-line react-hooks/exhaustive-deps
+  // תמונות פרט אמיתיות למועמדים: נבנות ברקע, אחת-אחת (איור סכמטי עד שהתמונה מוכנה)
+  const [thumbs, setThumbs] = useState<Record<string, string | null>>({});
+  useEffect(() => {
+    if (!sit) return;
+    let dead = false; setThumbs({});
+    const todo = cands.filter((c) => c.fit.status !== 'no');
+    const run = (i: number) => {
+      if (dead || i >= todo.length) return;
+      const c = todo[i]!;
+      const img = candidateImage(p, sit, c, connId, sit.site?.key);
+      if (!dead) setThumbs((t) => ({ ...t, [c.id]: img }));
+      setTimeout(() => run(i + 1), 20);
+    };
+    const t = setTimeout(() => run(0), 60);
+    return () => { dead = true; clearTimeout(t); };
+  }, [p, sit, cands, connId]);
   if (!sit || !cur) return <Dialog title="אשף חיבורים" onClose={close}><div className="hint">לסוג החיבור הזה אין עדיין סוגי פרט באשף — פתחו את עורך החיבור.</div></Dialog>;
   const dt = detailInfo(p, pick?.detail ?? '');
   const vis = filterCands(showAll ? cands : cands.filter((c) => c.fit.status !== 'no'), q, favs);
@@ -108,10 +125,10 @@ function WizardBody({ connId }: { connId: string }) {
             <ConnPreview connId={connId} compact />
             {hc && <div className="wiz-hover" data-testid="wiz-hover">
               <h3>תצוגה מקדימה (איור הפרט) — {hc.title}</h3>
-              <div className="wiz-hover-pic">{PIC[hc.pic as keyof typeof PIC]}</div>
+              <div className="wiz-hover-pic">{thumbs[hc.id] ? <img className="wiz-big" src={thumbs[hc.id]!} alt={`פרט: ${hc.title}`} /> : PIC[hc.pic as keyof typeof PIC]}</div>
               <small>{hc.desc}</small>
               <small className={`fit-${hc.fit.status}`}>{hc.fit.status === 'ok' ? '✓' : hc.fit.status === 'warn' ? '⚠' : '✗'} {hc.fit.reason}</small>
-              <div className="hint">איור סכמטי של סוג הפרט — לא שרטוט של החיבור הזה. התוצאה בפועל נבדקת בבדיקה שבעמודה השמאלית אחרי הבחירה.</div>
+              <div className="hint">{thumbs[hc.id] ? 'תמונת הפרט האמיתי על החיבור הזה (ערכי ברירת מחדל של הפרט).' : 'איור סכמטי של סוג הפרט — לא של החיבור הזה.'} התוצאה בפועל נבדקת בבדיקה שבעמודה השמאלית אחרי הבחירה.</div>
             </div>}
           </section>
           <section className="wiz-col mid">
@@ -124,7 +141,7 @@ function WizardBody({ connId }: { connId: string }) {
               <div key={c.id} className="wiz-row" onMouseEnter={() => setHov(c.id)} onMouseLeave={() => setHov(null)}>
               <button className={`wiz-star${favs.has(c.id) ? ' on' : ''}`} data-testid={`wiz-fav-${c.id}`} aria-pressed={favs.has(c.id)} aria-label={favs.has(c.id) ? 'הסר ממועדפים' : 'הוסף למועדפים'} title={favs.has(c.id) ? 'הסר ממועדפים' : 'הוסף למועדפים'} onClick={() => star(c.id)}>{favs.has(c.id) ? '★' : '☆'}</button>
               <button className={`wiz-card${c.id === pick?.id ? ' on' : ''}${c.fit.status === 'no' ? ' no' : ''}`} data-testid={`wiz-c-${c.id}`} onFocus={() => setHov(c.id)} onBlur={() => setHov(null)} onClick={() => c.fit.status !== 'no' && setSel(c.id)}>
-                <span className="wiz-pic">{PIC[c.pic as keyof typeof PIC]}</span>
+                <span className="wiz-pic" data-testid={`wiz-pic-${c.id}`} data-real={thumbs[c.id] ? '1' : '0'}>{thumbs[c.id] ? <img src={thumbs[c.id]!} alt={`פרט: ${c.title}`} /> : PIC[c.pic as keyof typeof PIC]}</span>
                 <span className="wiz-txt"><b>{c.title} {c.studio ? <span className="sum-pill" style={{ background: '#f1e9f7', color: '#6b3f8a' }}>מסטודיו</span> : c.preset ? <span className="sum-pill">{c.isDefault ? 'ברירת מחדל ★' : 'שמור'}</span> : <span className="sum-pill muted">מובנה</span>}{c.detail === cur.detail && !c.preset && <span className="sum-pill">נוכחי</span>}</b>
                   <small title={c.desc}>{c.desc}</small><small className={`fit-${c.fit.status}`}>{c.fit.status === 'ok' ? '✓' : c.fit.status === 'warn' ? '⚠' : '✗'} {c.fit.reason}</small></span>
                 <span className={`sum-pill ${c.fit.status === 'ok' ? '' : c.fit.status === 'warn' ? 'warn' : 'bad'}`}>{TAG[c.fit.status]}</span>

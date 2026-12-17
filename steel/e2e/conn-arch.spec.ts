@@ -149,3 +149,15 @@ test('ARCH-E5 (שלב 5): ברירות מחדל לפי משפחה — סימון
   await expect(page.getByTestId('wiz-scope-count')).toContainText('כל השיפועים');
   expect(errors).toEqual([]);
 });
+
+test('ARCH-E6: כרטיסי המועמדים באשף מציגים תמונת פרט אמיתית של החיבור (לא איור סכמטי קבוע); פרטי סטודיו נבדלים מהמובנים', async ({ page }) => {
+  const errors = await boot(page);
+  await setup(page);
+  await page.getByTestId('wiz-all').click();
+  const real = page.locator('[data-testid^="wiz-pic-"][data-real="1"]');
+  await expect.poll(async () => real.count(), { timeout: 30000 }).toBeGreaterThan(1);
+  const srcs = await real.locator('img').evaluateAll((els) => els.map((e) => (e as HTMLImageElement).src));
+  expect(srcs.every((s) => s.startsWith('data:image/png'))).toBe(true);
+  expect(new Set(srcs).size).toBeGreaterThan(1); // תמונות שונות למועמדים שונים
+  expect(errors).toEqual([]);
+});
