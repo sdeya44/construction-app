@@ -109,10 +109,17 @@ function WizardBody({ connId }: { connId: string }) {
   };
   /** פרט מובנה → המתכון המקביל (פרט סטודיו שקול) כנקודת פתיחה לעריכה; ללא מתכון — סטודיו ריק */
   const BUILTIN_TO_RECIPE: Record<string, string> = { 'knee.fin': KNEE_FIN_RECIPE_ID, 'strut.fin': STRUT_FIN_RECIPE_ID, 'strut.endplate': STRUT_END_RECIPE_ID, 'strut.weld': STRUT_WELD_RECIPE_ID, 'cleat.run': CLEAT_RUN_RECIPE_ID, 'cleat.plate': CLEAT_PLATE_RECIPE_ID, 'cleat.stand': CLEAT_STAND_RECIPE_ID, 'lock.plate': LOCK_PLATE_RECIPE_ID, 'side.endplate': SIDE_RECIPE_ID, 'base.embedded': BASE_EMBEDDED_RECIPE_ID, 'base.bolted': BASE_BOLTED_RECIPE_ID, 'psplice.plate': PURLIN_SPLICE_RECIPE_ID, 'bsplice.bolted': BEAM_SPLICE_BOLTED_RECIPE_ID };
+  const BUILTIN_TO_PRESET: Record<string, string> = { 'eave.split': 'lib-extended-end', 'eave.single': 'lib-extended-end', 'ridge.endplate': 'lib-extended-end', 'portal.finH': 'lib-fin-web', 'portal.finV': 'lib-fin-web', 'roofx.gusset': 'preset-plate-plate', 'roofx.rod': 'preset-flange', 'wallx.gusset': 'preset-plate-plate', 'knee.angle': 'preset-flange', 'knee.flange': 'preset-flange', 'base.pile': 'lib-flush-end', 'bsplice.welded': 'lib-flush-end', 'lock.tongue': 'preset-fin' };
   const builtinDraft = (): CustomDetail | null => {
     const rid = pick ? BUILTIN_TO_RECIPE[pick.detail] : undefined;
     const mk = rid ? BUILTIN_RECIPES[rid] : undefined;
-    if (!mk || !pick) return null;
+    if (!pick) return null;
+    if (!mk) {
+      // אין מתכון שקול (הפרט המובנה מחושב בקוד): נקודת פתיחה מפרט ספרייה דומה — לא שקול מדויק
+      const pid = BUILTIN_TO_PRESET[pick.detail];
+      const pr = pid ? detailPresets().find((x) => x.id === pid) : undefined;
+      return pr ? { ...structuredClone(pr), id: `cd-${Date.now().toString(36)}`, name: `${pick.title} (נקודת פתיחה דומה — לא שקול למובנה)` } : null;
+    }
     return { ...structuredClone(mk()), id: `cd-${Date.now().toString(36)}`, name: `${pick.title} (מבוסס על המובנה)` };
   };
   const editInStudio = () => toStudio(pick?.studio && detCustom ? detCustom : builtinDraft());

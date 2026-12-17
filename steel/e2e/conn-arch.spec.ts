@@ -191,3 +191,15 @@ test('ARCH-E8: "ערוך בסטודיו" על פרט מובנה פותח את ה
   await expect(page.getByTestId('ds-apply')).toBeEnabled();
   expect(errors).toEqual([]);
 });
+
+test('ARCH-E9: פרט מובנה בלי מתכון שקול (אלכסון: פלטה אל אגף) — הסטודיו נפתח עם נקודת פתיחה דומה, מסומנת "לא שקול"', async ({ page }) => {
+  test.setTimeout(120000);
+  const errors = await boot(page);
+  await setup(page);
+  await page.getByTestId('wiz-all').click();
+  await page.getByTestId('wiz-c-knee.flange').click();
+  await page.getByTestId('wiz-studio').click();
+  await expect(page.getByTestId('detail-studio')).toBeVisible();
+  await expect(page.getByTestId('ds-name')).toHaveValue(/לא שקול למובנה/);
+  expect(errors).toEqual([]);
+});
