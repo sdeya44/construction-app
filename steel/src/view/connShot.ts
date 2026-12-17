@@ -25,9 +25,11 @@ export function connShot(conn: Connection, byId: Map<string, Member>, near?: { x
     const mb = buildModel([...hosts, ...parts], mat, edgeMat, colorOf);
     // מסגור על החלקים בלבד (האלמנטים הארוכים נחתכים ע"י גבולות התמונה)
     const focus = new THREE.Box3();
+    const scene = new THREE.Scene();
     // מסגור על החומרה בלבד (פלטות, ברגים, עוגנים) — לא על אלכסון/אלמנט ארוך שנכלל בחלקי החיבור
     const hw = parts.filter((m) => m.kind === 'plate' || m.kind === 'cleat' || m.kind === 'bolt' || m.kind === 'anchor');
-    let fp = hw.length ? hw : parts;
+    let seedC: THREE.Vector3 | null = null;
+    let fp = hw.length || conn.bolts?.length ? hw : parts;
     // חיבור עם שני קצוות (אלכסון: עמוד + קורה) — מצלמים קצה אחד: זה שליד האתר, או הראשון
     if (fp.length > 1) {
       const mid = (m: Member) => new THREE.Vector3((m.start.x + m.end.x) / 2, (m.start.y + m.end.y) / 2, (m.start.z + m.end.z) / 2);
@@ -35,14 +37,30 @@ export function connShot(conn: Connection, byId: Map<string, Member>, near?: { x
       const seed = nv ? fp.reduce((a, c) => (mid(c).distanceTo(nv) < mid(a).distanceTo(nv) ? c : a), fp[0]!) : fp[0]!;
       const sc = mid(seed);
       fp = fp.filter((m) => mid(m).distanceTo(sc) <= 450);
+      seedC = sc;
     }
     if (fp.length) {
       const pb = buildModel(fp, mat, edgeMat, colorOf); focus.copy(pb.box);
       pb.mesh.geometry.dispose(); pb.edges.geometry.dispose();
-    } else focus.copy(mb.box);
+    } else if (!conn.bolts?.length) focus.copy(mb.box);
+    // ברגים אינם אלמנטים במודל (BoltInfo) — מציירים אותם בנפרד: גוף + ראש, רק אלה שליד הקצה שמצולם
+    const bolts = (conn.bolts ?? []).filter((b) => !seedC || new THREE.Vector3(b.p.x, b.p.y, b.p.z).distanceTo(seedC) <= 450);
+    const boltMat = new THREE.MeshStandardMaterial({ color: 0x2b2f36, metalness: 0.4, roughness: 0.5 });
+    const boltGeos: THREE.BufferGeometry[] = [];
+    const up = new THREE.Vector3(0, 1, 0);
+    for (const b of bolts) {
+      const ax = new THREE.Vector3(b.axis.x, b.axis.y, b.axis.z).normalize(), p0 = new THREE.Vector3(b.p.x, b.p.y, b.p.z);
+      const q = new THREE.Quaternion().setFromUnitVectors(up, ax);
+      const mk = (r: number, h: number, off: number) => {
+        const g = new THREE.CylinderGeometry(r, r, h, 12); boltGeos.push(g);
+        const m = new THREE.Mesh(g, boltMat); m.quaternion.copy(q); m.position.copy(p0).addScaledVector(ax, off); scene.add(m);
+      };
+      mk(b.d / 2, b.length, b.length / 2);
+      mk(b.d * 0.85, b.d * 0.65, -b.d * 0.3);
+      focus.expandByPoint(p0); focus.expandByPoint(p0.clone().addScaledVector(ax, Math.min(b.length, 120)));
+    }
     const ctr = focus.getCenter(new THREE.Vector3()), size = focus.getSize(new THREE.Vector3());
     const rad = Math.max(size.length() * 0.85, 120);
-    const scene = new THREE.Scene();
     scene.add(mb.mesh, mb.edges);
     scene.add(new THREE.AmbientLight(0xffffff, 1.1));
     const sun = new THREE.DirectionalLight(0xffffff, 1.8); sun.position.set(1, -1.2, 2); scene.add(sun);
@@ -52,6 +70,7 @@ export function connShot(conn: Connection, byId: Map<string, Member>, near?: { x
     cam.lookAt(ctr);
     R.render(scene, cam);
     const url = R.domElement.toDataURL('image/png');
+    boltGeos.forEach((g) => g.dispose()); boltMat.dispose();
     mb.mesh.geometry.dispose(); mb.edges.geometry.dispose(); mat.dispose(); edgeMat.dispose();
     return url;
   } catch { return null; }
