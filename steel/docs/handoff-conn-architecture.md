@@ -37,7 +37,7 @@
 
 ## כללי עבודה (מ-CLAUDE.md)
 - אחרי כל תיקון: `cd steel && npm run test:mod -- <מודול>` + commit. בדיקות דפדפן רק לשינוי ממשק, אחרי `npm run build`.
-- סוף סבב: `npm run test:smoke` + `npx tsc --noEmit`, גרסה ב-`src/ui/App.tsx` (שורה ~343, `desk-only`), שורת סיכום ב-`docs/user-guide.md`, `npm run release`, העתקה ל-`../out-1.29/KAYAN-STEEL-PRO-<גרסה>.html`, `git add -f release/KAYAN-STEEL-PRO.html`, commit, push (הוראה קבועה: תדחוף בכל סבב), ושליחת הקובץ.
+- סוף סבב: `npm run test:smoke` + `npx tsc --noEmit`, גרסה ב-`src/ui/App.tsx` (שורה ~343, `desk-only`), שורת סיכום ב-`docs/user-guide.md`, `npm run release`, העתקה ל-`../out-1.29/KAYAN-STEEL-PRO-<גרסה>.html` (הקובץ לא נשמר ב-git; CI בונה אותו כ-artifact), commit, push (הוראה קבועה: תדחוף בכל סבב), ושליחת הקובץ.
 - "הרצה מלאה" רק כשהמשתמש כותב זאת.
 - אל תשנה מנוע גיאומטריה, חישובים, מודל נתונים או שרטוטי ייצור בלי בקשה מפורשת. שינוי מודל נתונים (למשל שדה חדש בפרויקט) דורש תאימות לאחור ב-`model/migrate.ts`.
 - קובץ חדש ⇒ עדכון `docs/code-map.md` ו-`tests/modules.mjs` (MOD-01).

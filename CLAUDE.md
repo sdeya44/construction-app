@@ -15,7 +15,8 @@
 2. **אחרי כל תיקון:** בדיקת המודול בלבד — `cd steel && npm run test:mod -- <מודול>` או `npm run test:mod -- --changed`; מוסיפים בדיקה לתיקון; commit.
    בדיקות דפדפן רק כשהשינוי בממשק: `npm run test:mod -- <מודול> --e2e` (או spec ספציפי).
 3. **בסוף הסבב:** `npm run test:smoke` + `npx tsc --noEmit`; גרסה אחת (`src/ui/App.tsx`, `desk-only`) ושורת סיכום ב-`docs/user-guide.md`;
-   `npm run release`, העתקה ל-`../out-1.29/KAYAN-STEEL-PRO-<גרסה>.html`, `git add -f release/KAYAN-STEEL-PRO.html`, commit + push, שליחת הקובץ.
+   `npm run release`, העתקה ל-`../out-1.29/KAYAN-STEEL-PRO-<גרסה>.html`, commit + push, שליחת הקובץ.
+   קובץ ה-release **לא נשמר ב-git** (`steel/release/` ב-`.gitignore`): הוא נבנה מקומית, ו-GitHub Actions (`steel-release.yml`) בונה אותו בכל push ל-`steel/` ומצרף אותו כ-artifact.
 4. **הרצה מלאה** (`npm run test:full` + בדיקות CAD/50 סככות/סימולציה) — רק כשהמשתמש כותב "הרצה מלאה", או לפני מסירה כשהוא מבקש.
    לעולם לא מוחקים או מדלגים על בדיקה כדי לעבור.
 
