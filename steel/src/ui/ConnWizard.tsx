@@ -7,6 +7,8 @@ import { blankDetail, detailParamValues, detailPresets } from '../geometry/detai
 import { uid } from '../core/ids';
 import { applyDetail, applyFamilyDefault, ASSIGN_SOURCE_HE, candidates, familyOf, resolveAssignment, customParamDefs, detailInfo, readCurrent, resolveAssignmentFor, situationOf, type ConnFamily, type ConnPreset, type ParamDef, type Params } from '../model/connRegistry';
 import type { CustomDetail, DerivedModel, Project } from '../model/types';
+import { BUILTIN_RECIPES, KNEE_FIN_RECIPE_ID, STRUT_FIN_RECIPE_ID, STRUT_END_RECIPE_ID, STRUT_WELD_RECIPE_ID, CLEAT_RUN_RECIPE_ID, CLEAT_PLATE_RECIPE_ID, CLEAT_STAND_RECIPE_ID, LOCK_PLATE_RECIPE_ID, SIDE_RECIPE_ID, BASE_EMBEDDED_RECIPE_ID, BASE_BOLTED_RECIPE_ID } from '../geometry/convRecipes';
+import { BEAM_SPLICE_BOLTED_RECIPE_ID, PURLIN_SPLICE_RECIPE_ID } from '../geometry/spliceRecipes';
 import { Dialog } from './Dialogs';
 import { PIC } from './DetailPicker';
 import { pickFile } from '../persist/files';
@@ -105,7 +107,15 @@ function WizardBody({ connId }: { connId: string }) {
     if (!key) return;
     store.set({ connWizard: null, detailStudio: key, studioConn: connId, studioDraft: draft, studioReturn: { connId, site: key } });
   };
-  const editInStudio = () => toStudio(pick?.studio && detCustom ? detCustom : null);
+  /** פרט מובנה → המתכון המקביל (פרט סטודיו שקול) כנקודת פתיחה לעריכה; ללא מתכון — סטודיו ריק */
+  const BUILTIN_TO_RECIPE: Record<string, string> = { 'knee.fin': KNEE_FIN_RECIPE_ID, 'strut.fin': STRUT_FIN_RECIPE_ID, 'strut.endplate': STRUT_END_RECIPE_ID, 'strut.weld': STRUT_WELD_RECIPE_ID, 'cleat.run': CLEAT_RUN_RECIPE_ID, 'cleat.plate': CLEAT_PLATE_RECIPE_ID, 'cleat.stand': CLEAT_STAND_RECIPE_ID, 'lock.plate': LOCK_PLATE_RECIPE_ID, 'side.endplate': SIDE_RECIPE_ID, 'base.embedded': BASE_EMBEDDED_RECIPE_ID, 'base.bolted': BASE_BOLTED_RECIPE_ID, 'psplice.plate': PURLIN_SPLICE_RECIPE_ID, 'bsplice.bolted': BEAM_SPLICE_BOLTED_RECIPE_ID };
+  const builtinDraft = (): CustomDetail | null => {
+    const rid = pick ? BUILTIN_TO_RECIPE[pick.detail] : undefined;
+    const mk = rid ? BUILTIN_RECIPES[rid] : undefined;
+    if (!mk || !pick) return null;
+    return { ...structuredClone(mk()), id: `cd-${Date.now().toString(36)}`, name: `${pick.title} (מבוסס על המובנה)` };
+  };
+  const editInStudio = () => toStudio(pick?.studio && detCustom ? detCustom : builtinDraft());
   const newInStudio = () => toStudio({ ...blankDetail(), id: `cd-${Date.now().toString(36)}` });
   const makeDefault = () => { if (!pick?.preset) return; const id = pick.preset.id; store.exec({ label: `ברירת מחדל: ${pick.title}`, run: (pp) => ({ ...pp, connDefaults: { ...(pp.connDefaults ?? {}), [sit.family]: id } }) }); };
   const TAG: Record<string, string> = { ok: 'מתאים', warn: 'עם הערה', no: 'לא מתאים' };

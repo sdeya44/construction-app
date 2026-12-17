@@ -177,3 +177,17 @@ test('ARCH-E7: נעילה אופקית — גם "פח + לשונית" (מזהה 
   await expect(tongue).toHaveAttribute('data-real', '1', { timeout: 60000 });
   expect(errors).toEqual([]);
 });
+
+test('ARCH-E8: "ערוך בסטודיו" על פרט מובנה פותח את הסטודיו עם הפרט (פעולות ופרמטרים), לא ריק', async ({ page }) => {
+  test.setTimeout(120000);
+  const errors = await boot(page);
+  await setup(page);
+  await page.getByTestId('wiz-all').click();
+  await page.getByTestId('wiz-c-knee.fin').click();
+  await page.getByTestId('wiz-studio').click();
+  await expect(page.getByTestId('detail-studio')).toBeVisible();
+  // הסטודיו נפתח עם טיוטה לא ריקה: שם הפרט ב-ds-name וקיימות פעולות
+  await expect(page.getByTestId('ds-name')).not.toHaveValue('');
+  await expect(page.getByTestId('ds-apply')).toBeEnabled();
+  expect(errors).toEqual([]);
+});

@@ -24,7 +24,9 @@ export function connShot(conn: Connection, byId: Map<string, Member>, near?: { x
     const colorOf = (m: Member) => (m.kind === 'plate' || m.kind === 'cleat' ? 0xd0823a : m.kind === 'bolt' ? 0x3a3a3a : undefined);
     // האלמנטים הראשיים (קורה/עמוד) שקופים למחצה — כך רואים חומרה שמאחוריהם מכל זווית קבועה
     const partIds = new Set(parts.map((m) => m.id));
-    const hostOnly = hosts.filter((m) => !partIds.has(m.id));
+    // תמוכת קורות (RS) היא האלמנט המתחבר — מוצגת מלאה, לא כרפאים
+    const hostOnly = hosts.filter((m) => !partIds.has(m.id) && !/^RS\d+\.\d+$/.test(m.id));
+    for (const m of hosts) if (/^RS\d+\.\d+$/.test(m.id) && !partIds.has(m.id)) parts.push(m);
     const ghostMat = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.15, roughness: 0.65, side: THREE.DoubleSide, transparent: true, opacity: 0.32, depthWrite: false });
     const ghostEdge = new THREE.LineBasicMaterial({ color: 0x1b2330, transparent: true, opacity: 0.35 });
     const gb = hostOnly.length ? buildModel(hostOnly, ghostMat, ghostEdge, colorOf) : null;
