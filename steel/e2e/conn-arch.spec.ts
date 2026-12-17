@@ -161,3 +161,19 @@ test('ARCH-E6: כרטיסי המועמדים באשף מציגים תמונת פ
   expect(new Set(srcs).size).toBeGreaterThan(1); // תמונות שונות למועמדים שונים
   expect(errors).toEqual([]);
 });
+
+test('ARCH-E7: נעילה אופקית — גם "פח + לשונית" (מזהה חיבור שונה מהפלטה) מקבל תמונת פרט אמיתית', async ({ page }) => {
+  test.setTimeout(120000);
+  const errors = await boot(page);
+  await page.evaluate(() => {
+    const k = (window as any).__ksp;
+    k.store.exec({ label: 't', run: (p: any) => ({ ...p, building: { ...p.building, bracing: { ...p.building.bracing, walls: { ...p.building.bracing.walls, enabled: true, type: 'truss', truss: { chord: 'RHS80x80x4', diag: 'RHS80x80x4', height: 1000, position: 'above', conn: 'plate', plateT: 10, bolt: { d: 16, grade: '8.8', standard: 'ISO 4017', clearance: 2 }, weldSize: 4, gap: 100, diags: 0, continuous: true } } } } }) });
+  });
+  const id = await page.evaluate(() => (window as any).__ksp.store.state.derived.connections.find((c: any) => c.id.startsWith('C.LT.') && !c.id.endsWith('.TR')).id as string);
+  await page.evaluate((i) => (window as any).__ksp.store.set({ connWizard: i }), id);
+  await expect(page.getByTestId('conn-wizard')).toBeVisible();
+  await page.getByTestId('wiz-all').click();
+  const tongue = page.getByTestId('wiz-pic-lock.tongue');
+  await expect(tongue).toHaveAttribute('data-real', '1', { timeout: 60000 });
+  expect(errors).toEqual([]);
+});

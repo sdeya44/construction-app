@@ -23,7 +23,16 @@ export function candidateImage(p: Project, sit: Situation, c: { detail: string; 
     if (c.detail === 'knee.angle' && sit.family === 'knee' && tryProfile(KNEE_L)) base = { ...base, building: { ...base.building, kneeBraces: { ...base.building.kneeBraces!, profile: KNEE_L } } };
     const next = applyDetail(base, sit, c.detail, { ...(c.preset?.params ?? {}) }, sit.oneLabel !== null ? 'one' : 'all');
     const d = generate(next);
-    const conn = (siteKey ? d.connections.find((x) => x.custom?.site === siteKey) : undefined) ?? d.connById.get(connId); // פרט סטודיו: החיבור המותאם של האתר (המקורי נשאר עם הקצה השני)
+    let conn = (siteKey ? d.connections.find((x) => x.custom?.site === siteKey) : undefined) ?? d.connById.get(connId);
+    // נעילה אופקית: מזהה החיבור משתנה בין פלטה ללשונית — מוצאים את החיבור המקביל לפי האלמנטים המשותפים
+    if (!conn && connId.startsWith('C.LT.')) {
+      const orig = generate(p).connById.get(connId);
+      if (orig) {
+        const mem = new Set(orig.members);
+        const cands = d.connections.filter((x) => x.id.startsWith('C.LT.') && !x.id.endsWith('.TR') && x.members.some((m) => mem.has(m)));
+        conn = cands.sort((a, b) => b.members.filter((m) => mem.has(m)).length - a.members.filter((m) => mem.has(m)).length)[0];
+      }
+    } // פרט סטודיו: החיבור המותאם של האתר (המקורי נשאר עם הקצה השני)
     if (!conn) return null;
     const byId = new Map(d.members.map((m) => [m.id, m]));
     // נקודת האתר (קצה האלמנט שבמפתח האתר) — לבחירת הקצה שמצלמים בחיבור דו-קצוות

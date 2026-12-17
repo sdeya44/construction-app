@@ -35,11 +35,11 @@ export function trussUnits(_p: Project, d: DerivedModel): TrussUnit[] {
     const all = [...webs, ...chords, ...cheeks];
     if (!webs.length || !chords.length) continue;
     const chIds = new Set(chords.map((m) => m.id));
-    const ends = lock ? d.connections.filter((x) => x.id.startsWith('C.LT.') && x !== c && x.type === 'knee' && x.members.some((id) => chIds.has(id))) : d.connections.filter((x) => (roof ? x.id.startsWith(`C.TRE.${key}.`) : x.id.startsWith(`C.TBS.${key}.`)));
+    const ends = lock ? d.connections.filter((x) => x !== c && x.type !== 'truss' && (x.id.startsWith('C.LT.') || !!x.custom) && x.members.some((id) => chIds.has(id))) : d.connections.filter((x) => (roof ? x.id.startsWith(`C.TRE.${key}.`) : x.id.startsWith(`C.TBS.${key}.`)));
     const splices = roof ? d.connections.filter((x) => x.id.startsWith(`C.TRS.${key}.`)) : [];
     const hosts = [...new Set(ends.flatMap((x) => x.members))].filter((id) => d.byId.get(id)?.kind === 'column');
     const spread = (k: 'x' | 'y') => { const v = all.flatMap((m) => [m.start[k], m.end[k]]); return Math.max(...v) - Math.min(...v); };
-    raw.push({ id: c.id, title: c.label, ax: spread('x') >= spread('y') ? 'x' : 'y', conn: c, chords, webs, cheeks, ends, splices, hosts, refs: [c.label], sig: `${roof ? 'R' : lock ? 'L' : 'T'}|${sigOf(all)}|${ends.map((e) => e.bolts.length).join(',')}` });
+    raw.push({ id: c.id, title: c.label, ax: spread('x') >= spread('y') ? 'x' : 'y', conn: c, chords, webs, cheeks, ends, splices, hosts, refs: [c.label], sig: `${roof ? 'R' : lock ? 'L' : 'T'}|${sigOf(all)}|${lock ? '' : ends.map((e) => e.bolts.length).join(',')}` });
   }
   const out = new Map<string, TrussUnit>();
   for (const u of raw) { const e = out.get(u.sig); if (e) e.refs.push(...u.refs); else out.set(u.sig, u); }
@@ -205,6 +205,8 @@ export function trussUnitSheet(sh: Sheet, def: { ref?: string }, d: DerivedModel
   // ---------- פרטי חיבור לעמודים (קצוות המסבך): מבט מוגדל + פרטי פלטות
   const endGroups: Connection[][] = [];
   { const bySig = new Map<string, Connection[]>(); for (const c of u.ends) { const k = `${c.bolts.length}|${c.parts.map((id) => d.byId.get(id)?.partDesc ?? d.byId.get(id)?.label ?? '').join('|')}`; bySig.set(k, [...(bySig.get(k) ?? []), c]); } endGroups.push(...bySig.values()); }
+  // נעילה אופקית: פרט חיבור אחד מייצג (קצוות סמוכים חולקים צומת, וקיבוץ הצמתים תלוי באופן הגדרת הפרט — לא בגיאומטריה)
+  if (lockU && endGroups.length > 1) endGroups.splice(1);
   const shown = endGroups.slice(0, 2);
   if (shown.length) {
     // לכל קבוצת קצוות: מבט צד (לאורך המסבך) ומבט חזית (לאורך ציר המסבך — הפלטה בפנים) + פרטי הפלטות
@@ -224,7 +226,7 @@ export function trussUnitSheet(sh: Sheet, def: { ref?: string }, d: DerivedModel
         for (const m of others) drawM(v, bb, m, 'THIN', proj);
         for (const m of parts) drawM(v, bb, m, 'OUTLINE', proj);
         for (const b of c.bolts) for (const suf of ['.H', '.S', '.N', '.W']) { const m = d.byId.get(`${b.id}${suf}`); if (m) drawM(v, bb, m, 'THIN', proj); }
-        cap(va, `${name}${k === 0 && g.length > 1 ? ` (${g.length} קצוות זהים)` : ''}`, v.scale);
+        cap(va, `${name}${k === 0 && g.length > 1 && !lockU ? ` (${g.length} קצוות זהים)` : ''}`, v.scale);
         if (k === 0 && bm.length) E.push({ k: 'text', p: { x: va.x1, y: va.y1 - 8 }, s: `פלטות: ${bm.join(', ')} · חיבור לעמוד`, h: 2.3, align: 'right', layer: 'TEXT' });
       });
       // פלטת החיבור בפנים (מידות וחורים) — בעמודה השלישית
@@ -265,7 +267,9 @@ export function trussUnitSheet(sh: Sheet, def: { ref?: string }, d: DerivedModel
   const bolts = new Map<string, number>();
   for (const c of [...u.ends, ...u.splices]) for (const b of c.bolts) { const k = `M${b.d}×${Math.round(b.length)} ${b.grade}${b.location === 'site' ? ' (שטח)' : ''}`; bolts.set(k, (bolts.get(k) ?? 0) + 1); }
   for (const [k, q] of bolts) { T(`${q}× ${k}`, x1); y -= 4; }
-  const welds = [...u.conn.welds, ...u.ends.flatMap((c) => c.welds)].filter((w) => w.location === 'shop');
+  const unitIds = new Set(all3.map((m) => m.id));
+  // נעילה אופקית: צומת עמוד משותף לשני מפתחות סמוכים — סופרים רק ריתוכים של חלקי המסבך הזה
+  const welds = [...u.conn.welds, ...u.ends.flatMap((c) => c.welds)].filter((w) => w.location === 'shop' && (!lockU || w.between.some((id) => unitIds.has(id) || [...unitIds].some((x) => id.startsWith(`${x}.`)))));
   const aS = [...new Set(welds.map((w) => w.a))].sort((a, b) => a - b);
   y -= 2;
   const wrapNote = (s: string, maxWidth: number, h: number): string[] => {
