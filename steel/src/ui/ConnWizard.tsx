@@ -4,8 +4,8 @@ import { store, useStore } from '../store';
 import { generate } from '../geometry/generate';
 import { blankDetail, detailParamValues, detailPresets } from '../geometry/detail';
 import { uid } from '../core/ids';
-import { applyDetail, ASSIGN_SOURCE_HE, candidates, customParamDefs, detailInfo, readCurrent, resolveAssignmentFor, situationOf, type ConnFamily, type ConnPreset, type ParamDef, type Params } from '../model/connRegistry';
-import type { CustomDetail, Project } from '../model/types';
+import { applyDetail, applyFamilyDefault, ASSIGN_SOURCE_HE, candidates, familyOf, resolveAssignment, customParamDefs, detailInfo, readCurrent, resolveAssignmentFor, situationOf, type ConnFamily, type ConnPreset, type ParamDef, type Params } from '../model/connRegistry';
+import type { CustomDetail, DerivedModel, Project } from '../model/types';
 import { Dialog } from './Dialogs';
 import { PIC } from './DetailPicker';
 import { pickFile } from '../persist/files';
@@ -52,7 +52,7 @@ function WizardBody({ connId }: { connId: string }) {
   });
   const pick = cands.find((c) => c.id === sel) ?? cands[0];
   const [params, setParams] = useState<Params>(() => ({ ...(cur?.params ?? {}) }));
-  const [scope, setScope] = useState<'all' | 'one'>(sit?.oneLabel !== null ? 'one' : 'all'); // REV-F07: כניסה מחיבור מסוים — ברירת המחדל היא החיבור הזה בלבד
+  const [scope, setScope] = useState<'all' | 'one' | 'every'>(sit?.oneLabel !== null ? 'one' : 'all'); // REV-F07: כניסה מחיבור מסוים — ברירת המחדל היא החיבור הזה בלבד
   const [check, setCheck] = useState<ReturnType<typeof evalCandidate> | null>(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => { if (pick?.preset) setParams({ ...(cur?.params ?? {}), ...pick.preset.params }); }, [sel]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -154,7 +154,7 @@ function WizardBody({ connId }: { connId: string }) {
                   {q.hint && <small className="hint">{q.hint}</small>}
                 </div>);
             })}
-            {pick?.studio && <div className="hint" data-testid="wiz-studio-note">פרט מהסטודיו — המידות והברגים מוגדרים בפרט עצמו. {scope === 'all' ? `יוחל על ${sit.site?.similar.length ?? 0} קצוות דומים.` : 'יוחל על הקצה הזה.'} לעריכה: "פתח בסטודיו".</div>}
+            {pick?.studio && <div className="hint" data-testid="wiz-studio-note">פרט מהסטודיו — המידות והברגים מוגדרים בפרט עצמו. {scope === 'one' ? (sit.site ? 'יוחל על הקצה הזה.' : 'יוחל על התושבת הזו.') : sit.site ? `יוחל על ${sit.site.similar.length} קצוות דומים.` : `יוחל על ${(scope === 'every' ? sit.assignSimilar : sit.assignSide)?.length ?? 0} תושבות.`} לעריכה: "פתח בסטודיו".</div>}
             <div className="wiz-check" data-testid="wiz-check">
               {busy ? <div className="hint">בודק…</div> : check && <>
                 <div className={check.clash ? 'fit-no' : 'fit-ok'}>● התנגשויות: {check.clash}</div>
@@ -168,8 +168,9 @@ function WizardBody({ connId }: { connId: string }) {
         <footer>
           <b>החל על:</b>
           {sit.oneLabel !== null && <label className="ss-radio"><input type="radio" data-testid="wiz-scope-one" checked={scope === 'one'} onChange={() => setScope('one')} />{sit.family === 'knee' ? 'המיקום הזה (כל המסגרות)' : sit.family === 'strut' ? 'שורת התמוכות הזו' : sit.oneLabel ?? 'החיבור הזה'}</label>}
-          <label className="ss-radio"><input type="radio" data-testid="wiz-scope-all" checked={scope === 'all'} onChange={() => setScope('all')} />כל החיבורים באותו מצב ({sit.sameCount})</label>
-          <span className="hint" style={{ margin: 0 }} data-testid="wiz-scope-count"><b>{scope === 'all' ? `יוחלו ${sit.sameCount} חיבורים (חריגים קיימים נשמרים)` : 'יוחל על חיבור זה בלבד'}</b></span>
+          <label className="ss-radio"><input type="radio" data-testid="wiz-scope-all" checked={scope === 'all'} onChange={() => setScope('all')} />{sit.family === 'cleat' ? `כל התושבות בשיפוע הזה (${sit.sameCount})` : `כל החיבורים באותו מצב (${sit.sameCount})`}</label>
+          {sit.family === 'cleat' && (sit.assignSimilar?.length ?? 0) > sit.sameCount && <label className="ss-radio"><input type="radio" data-testid="wiz-scope-every" checked={scope === 'every'} onChange={() => setScope('every')} />כל התושבות ({sit.assignSimilar!.length})</label>}
+          <span className="hint" style={{ margin: 0 }} data-testid="wiz-scope-count"><b>{scope === 'every' ? `יוחלו ${sit.assignSimilar?.length ?? 0} תושבות (כל השיפועים)` : scope === 'all' ? `יוחלו ${sit.sameCount} חיבורים (חריגים קיימים נשמרים)` : 'יוחל על חיבור זה בלבד'}</b></span>
           <span style={{ marginInlineStart: 'auto' }} />
           <button className="btn" data-testid="wiz-save" disabled={!pick || pick.fit.status === 'no'} onClick={save}>שמור כהגדרה שמורה</button>
           {pick?.preset && (pick.isDefault ? <span className="sum-pill" data-testid="wiz-is-default">ברירת מחדל ★</span> : <button className="btn" data-testid="wiz-make-default" disabled={pick.fit.status === 'no'} onClick={makeDefault} title="ההגדרה השמורה תוצע ראשונה במצבים מהמשפחה הזו. כדי להחיל אותה על החיבורים הקיימים: &quot;כל החיבורים באותו מצב&quot; ואז החל">קבע כברירת מחדל ★</button>)}
@@ -184,6 +185,55 @@ function WizardBody({ connId }: { connId: string }) {
   );
 }
 
+export const FAM_HE: Record<ConnFamily, string> = { knee: 'אלכסוני עמוד-קורה', strut: 'תמוכות בין הקורות', base: 'בסיסים', eave: 'עמוד-קורה', ridge: 'רכס', side: 'קורה לצד עמוד', roofx: 'קושרות גג', wallx: 'קושרות קיר', portal: 'אגד B', cleat: 'תושבות פטה', psplice: 'חיבורי המשך פטות', bsplice: 'חיבורי המשך קורות/עמודים', tbsup: 'קורה נושאת ↔ עמוד', tbseat: 'קורת גג על קורה נושאת', lock: 'מסבך נעילה' };
+
+/** קובע ★ למשפחה; apply — גם מחיל על כל החיבורים של המשפחה במצבים שבהם ההגדרה מתאימה */
+function applyDefault(p: Project, d: DerivedModel, presetId: string, apply: boolean) {
+  const x = (p.connLibrary ?? []).find((q) => q.id === presetId); if (!x) return;
+  const r = applyFamilyDefault(p, d, presetId, { apply });
+  store.exec({ label: `ברירת מחדל: ${x.name}${apply ? ` (הוחלה על ${r.applied})` : ''}`, run: () => r.project });
+  if (apply) store.toast(r.skipped.length ? 'info' : 'ok', `"${x.name}" הוחלה על ${r.applied} חיבורים${r.skipped.length ? ` · לא הוחלה ב: ${r.skipped.map((q) => `${q.title} (${q.reason})`).join('; ')}` : ''}`);
+}
+
+/** שלב 5: ברירות מחדל לפי משפחה — במקום אחד: מה ברירת המחדל, כמה חיבורים לפיה, שינוי והחלה על כולם */
+function FamilyDefaults() {
+  const p = useStore((s) => s.project), d = useStore((s) => s.derived);
+  const rows = useMemo(() => (Object.keys(FAM_HE) as ConnFamily[]).map((f) => {
+    const conns = d.connections.filter((c) => familyOf(c) === f);
+    if (!conns.length) return null;
+    const def = (p.connLibrary ?? []).find((x) => x.id === p.connDefaults?.[f]);
+    // עם ★: כמה חיבורים תואמים להגדרה (פרט + פרמטרים); בלי ★: כמה לפי הפרט המובנה בלי חריג
+    let byDefault = 0;
+    for (const c of conns) { const a = resolveAssignment(p, d, c.id); if (def ? a?.presetId === def.id : a?.source === 'default') byDefault++; }
+    return { f, total: conns.length, byDefault, presets: (p.connLibrary ?? []).filter((x) => x.family === f), def };
+  }).filter((r): r is NonNullable<typeof r> => !!r), [p, d]);
+  const clear = (f: ConnFamily) => store.exec({ label: `ברירת מחדל: הפרט המובנה (${FAM_HE[f]})`, run: (pp) => { const cd = { ...(pp.connDefaults ?? {}) }; delete cd[f]; return { ...pp, connDefaults: cd }; } });
+  return (
+    <section className="ss-card" data-testid="fam-defaults" style={{ marginBottom: 12 }}>
+      <h4 style={{ marginTop: 0 }}>ברירות מחדל לפי משפחה</h4>
+      <div className="hint">ברירת המחדל של משפחה היא הגדרה שמורה (★), או הפרט המובנה אם לא נבחרה. היא מוצעת ראשונה באשף. "החל על כולם" מחיל אותה על כל החיבורים של המשפחה במצבים שבהם היא מתאימה; חריגים למיקום נשמרים.</div>
+      <table className="tbl" style={{ width: '100%' }}>
+        <thead><tr><th>משפחה</th><th>ברירת מחדל</th><th className="num" title="עם ★: חיבורים שתואמים להגדרה (פרט + פרמטרים). בלי ★: חיבורים לפי הפרט המובנה, בלי חריג">תואמים לברירת המחדל</th><th /></tr></thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.f} data-testid={`fd-${r.f}`}>
+              <td>{FAM_HE[r.f]}</td>
+              <td>
+                <select className="inp" data-testid={`fd-sel-${r.f}`} value={r.def?.id ?? ''} onChange={(e) => (e.target.value ? applyDefault(p, d, e.target.value, false) : clear(r.f))} title={r.presets.length ? '' : 'אין הגדרות שמורות למשפחה — שומרים מתוך אשף החיבורים'}>
+                  <option value="">הפרט המובנה (לפי הגדרות הרכיב)</option>
+                  {r.presets.map((x) => <option key={x.id} value={x.id}>★ {x.name}</option>)}
+                </select>
+              </td>
+              <td className="num" data-testid={`fd-count-${r.f}`}>{r.byDefault} / {r.total}</td>
+              <td><button className="btn small" data-testid={`fd-apply-${r.f}`} disabled={!r.def} onClick={() => r.def && applyDefault(p, d, r.def.id, true)} title={r.def ? `החלת "${r.def.name}" על כל ${r.total} החיבורים של המשפחה` : 'בחרו הגדרה שמורה כברירת מחדל'}>החל על כולם</button></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
+  );
+}
+
 /** ספריית החיבורים (פרויקט פתוח): הגדרות שמורות — שינוי שם, מחיקה, ברירת מחדל, ייצוא/ייבוא סטנדרט חברה */
 export function ConnLibrary() {
   const open = useStore((s) => !!s.connLibraryOpen);
@@ -191,13 +241,10 @@ export function ConnLibrary() {
   if (!open) return null;
   const lib = p.connLibrary ?? [];
   const close = () => store.set({ connLibraryOpen: false });
-  const FAM: Record<ConnFamily, string> = { knee: 'אלכסוני עמוד-קורה', strut: 'תמוכות בין הקורות', base: 'בסיסים', eave: 'עמוד-קורה', ridge: 'רכס', side: 'קורה לצד עמוד', roofx: 'קושרות גג', wallx: 'קושרות קיר', portal: 'אגד B', cleat: 'תושבות פטה', psplice: 'חיבורי המשך פטות', bsplice: 'חיבורי המשך קורות/עמודים', tbsup: 'קורה נושאת ↔ עמוד', tbseat: 'קורת גג על קורה נושאת', lock: 'מסבך נעילה' };
+  const FAM = FAM_HE;
   const setLib = (l: ConnPreset[], label: string, extra?: (pp: Project) => Project) => store.exec({ label, run: (pp) => { const n = { ...pp, connLibrary: l }; return extra ? extra(n) : n; } });
-  const makeDefault = (x: ConnPreset) => {
-    const firstConn = d.connections.find((c) => (x.family === 'knee' ? c.id.startsWith('C.KB.') : x.family === 'strut' ? /^C\.RS\d+\./.test(c.id) : c.type === 'base'));
-    const sit = firstConn ? situationOf(p, d, firstConn.id) : null;
-    store.exec({ label: `ברירת מחדל: ${x.name}`, run: (pp) => { let n: Project = { ...pp, connDefaults: { ...(pp.connDefaults ?? {}), [x.family]: x.id } }; if (sit) n = applyDetail(n, sit, x.detail, { ...readCurrent(n, sit).params, ...x.params }, 'all'); return n; } });
-  };
+  // שלב 5: ★ + החלה על כל החיבורים של המשפחה, בכל מצב שבו ההגדרה מתאימה (תיקון: בעבר משפחות שאינן אלכסון/תמוכה/בסיס הוחלו על מצב של בסיס)
+  const makeDefault = (x: ConnPreset) => applyDefault(p, d, x.id, true);
   const exportLib = () => {
     const blob = new Blob([JSON.stringify({ kind: 'ksp-conn-library', version: 1, presets: lib }, null, 2)], { type: 'application/json' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'connection-standard.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
@@ -213,6 +260,7 @@ export function ConnLibrary() {
   return (
     <Dialog title="הגדרות שמורות לחיבורים — הפרויקט הפתוח" onClose={close} wide testId="conn-library"
       footer={<><span className="hint" style={{ margin: 0 }}>שינוי בהגדרה חל על הפרויקט הפתוח בלבד. סטנדרט החברה מתעדכן רק בייצוא.</span><span style={{ marginInlineStart: 'auto' }} /><button className="btn" data-testid="cp-import" onClick={importLib}>ייבוא סטנדרט חברה</button><button className="btn" data-testid="cp-export" disabled={!lib.length} onClick={exportLib}>ייצוא סטנדרט חברה</button></>}>
+      <FamilyDefaults />
       <div className="hint" data-testid="cp-explain">הגדרה שמורה = פרט (מובנה, או מ"ספריית פרטים") + ערכי הפרמטרים שנבחרו לו. היא אינה פרט בפני עצמה: מחיקת הפרט מספריית הפרטים מסמנת אותה "הפרט חסר בפרויקט". גיאומטריה בלבד — לא תכן חוזק.</div>
       {(Object.keys(FAM) as ConnFamily[]).map((f) => {
         const items = lib.filter((x) => x.family === f);

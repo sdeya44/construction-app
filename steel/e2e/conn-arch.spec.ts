@@ -113,3 +113,38 @@ test('ARCH-E4 (שלב 4): כרטיס הקצה — שורת סיכום עם מק�
   }
   expect(errors).toEqual([]);
 });
+
+test('ARCH-E5 (שלב 5): ברירות מחדל לפי משפחה — סימון ★ בלבד, ואז "החל על כולם": כל חיבורי המשפחה לפי ברירת המחדל; תושבות — היקף השיפוע', async ({ page }) => {
+  const errors = await boot(page);
+  const alt = await page.evaluate(() => {
+    const k = (window as any).__ksp, s = k.store.state;
+    const split = s.project.connectionDefaults.eave?.split !== false;
+    const det = split ? 'eave.single' : 'eave.split';
+    k.store.exec({ label: 'lib', run: (p: any) => ({ ...p, connLibrary: [...(p.connLibrary ?? []), { id: 'CPE2E', family: 'eave', detail: det, name: 'עמוד-קורה E2E', params: { t: 25 } }] }) });
+    k.store.set({ connLibraryOpen: true });
+    return det;
+  });
+  void alt;
+  await expect(page.getByTestId('fam-defaults')).toBeVisible();
+  const total = Number((await page.getByTestId('fd-count-eave').innerText()).split('/')[1]);
+  expect(total).toBeGreaterThan(0);
+  await expect(page.getByTestId('fd-apply-eave')).toBeDisabled();
+  await page.getByTestId('fd-sel-eave').selectOption('CPE2E');
+  expect(await page.evaluate(() => (window as any).__ksp.store.state.project.connDefaults?.eave)).toBe('CPE2E');
+  await expect(page.getByTestId('fd-count-eave')).toHaveText(`0 / ${total}`); // סימון בלבד — החיבורים לא השתנו
+  await page.getByTestId('fd-apply-eave').click();
+  await expect(page.getByTestId('fd-count-eave')).toHaveText(`${total} / ${total}`);
+  // הבסיסים לא נגעו (הבאג הישן)
+  expect(await page.evaluate(() => (window as any).__ksp.store.state.derived.issues.filter((i: any) => i.severity === 'error').length)).toBe(0);
+  // חזרה לפרט המובנה כברירת מחדל
+  await page.getByTestId('fd-sel-eave').selectOption('');
+  expect(await page.evaluate(() => (window as any).__ksp.store.state.project.connDefaults?.eave)).toBeUndefined();
+  await page.getByTestId('conn-library').getByLabel('סגירה').first().click();
+  // תושבת: "כל התושבות בשיפוע הזה" + "כל התושבות"
+  const cc = await page.evaluate(() => (window as any).__ksp.store.state.derived.connections.find((c: any) => c.type === 'purlin-cleat').id);
+  await page.evaluate((i) => (window as any).__ksp.store.set({ connWizard: i }), cc);
+  await expect(page.getByTestId('wiz-scope-all').locator('..')).toContainText('בשיפוע הזה');
+  await page.getByTestId('wiz-scope-every').check();
+  await expect(page.getByTestId('wiz-scope-count')).toContainText('כל השיפועים');
+  expect(errors).toEqual([]);
+});

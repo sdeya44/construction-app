@@ -84,7 +84,7 @@ describe('שלב 4 — האשף מכיל את מה שהיה בבוררי הכר�
     // כבר בפרויקט ⇒ לא מוצע שוב כפרט מוכן
     expect(candidates(n, s).filter((x) => x.fromLib && x.detail === c.detail)).toEqual([]);
   });
-  it('RA-07: תושבת — פרט תושבת מוכן מוצע, ו"כל החיבורים באותו מצב" משייך לכל התושבות (כמו "כל התושבות" בבורר הישן)', async () => {
+  it('RA-07: תושבת — פרט תושבת מוכן מוצע; היקפים: התושבת הזו / השיפוע הזה ("כל החיבורים באותו מצב") / כל התושבות', async () => {
     const { candidates } = await import('../src/model/connRegistry');
     const p = newProject(), d = generate(p);
     const cc = d.connections.find((c) => c.type === 'purlin-cleat')!;
@@ -95,14 +95,63 @@ describe('שלב 4 — האשף מכיל את מה שהיה בבוררי הכר�
     expect(c).toBeTruthy();
     const one = applyDetail(p, s, c.detail, {}, 'one');
     expect(Object.keys(one.detailAssign ?? {})).toEqual([s.assignKey]);
-    const all = applyDetail(p, s, c.detail, {}, 'all');
+    // השיפוע הזה: רק תושבות השיפוע, ומספרן הוא "אותו מצב"
+    expect(s.assignSide!.length).toBe(s.sameCount);
+    expect(s.assignSide!.length).toBeLessThan(s.assignSimilar!.length);
+    const side = applyDetail(p, s, c.detail, {}, 'all');
+    expect(Object.keys(side.detailAssign ?? {}).sort()).toEqual([...s.assignSide!].sort());
+    const all = applyDetail(p, s, c.detail, {}, 'every');
     expect(Object.keys(all.detailAssign ?? {}).sort()).toEqual([...s.assignSimilar!].sort());
     expect(generate(all).issues.filter((i) => i.severity === 'error')).toEqual([]);
+    // סוג תושבת מובנה: השיפוע הזה מול כל השיפועים
+    const bSide = applyDetail(p, s, 'cleat.stand', {}, 'all'), bAll = applyDetail(p, s, 'cleat.stand', {}, 'every');
+    const other = s.side === 'left' ? 'right' : 'left';
+    expect((bSide.building.purlins as any)[s.side!].cleat.style).toBe('stand');
+    expect((bSide.building.purlins as any)[other].cleat.style).not.toBe('stand');
+    expect((bAll.building.purlins as any)[other].cleat.style).toBe('stand');
   });
   it('RA-08: חיבור שמכסה שני קצוות (אלכסון) — situationOf עם קצה מבוקש מחזיר את הקצה הזה; קצה זר מתעלמים ממנו', () => {
     const p = proj(), d = generate(p);
     const cid = kneeConn(p), m = d.connById.get(cid)!.parts[0];
     for (const e of ['start', 'end'] as const) expect(situationOf(p, d, cid, `${m}|${e}`)!.site!.key).toBe(`${m}|${e}`);
     expect(situationOf(p, d, cid, 'NOPE|start')!.site!.key).toBe(situationOf(p, d, cid)!.site!.key);
+  });
+});
+
+describe('שלב 5 — ברירות מחדל לפי משפחה', () => {
+  it('RA-09: הבאג בכפתור הישן — לכל משפחה חוץ מ-knee/strut/base נבחר חיבור בסיס, כלומר מצב ממשפחה אחרת', async () => {
+    // שחזור הכלל הישן מ-ConnLibrary.makeDefault (1.131) — מוכיח את הבאג שתוקן ב-applyFamilyDefault
+    const p = newProject(), d = generate(p);
+    const old = (family: string) => d.connections.find((c) => (family === 'knee' ? c.id.startsWith('C.KB.') : family === 'strut' ? /^C\.RS\d+\./.test(c.id) : c.type === 'base'));
+    const sit = situationOf(p, d, old('eave')!.id)!;
+    expect(sit.family).toBe('base'); // ⇐ הבאג: הגדרת "עמוד-קורה" הייתה מוחלת על מצב של בסיס
+  });
+  it('RA-10: applyFamilyDefault — ★ + החלה על כל המצבים של המשפחה; מקור השיוך "ברירת מחדל"; apply:false רק מסמן', async () => {
+    const { applyFamilyDefault, familySituations } = await import('../src/model/connRegistry');
+    const p0 = newProject(), d0 = generate(p0);
+    const cur = resolveAssignment(p0, d0, d0.connections.find((c) => c.id.startsWith('C.EAVE'))!.id)!;
+    const alt = cur.detail === 'eave.split' ? 'eave.single' : 'eave.split';
+    const p = { ...p0, connLibrary: [{ id: 'CPE', family: 'eave' as const, detail: alt, name: 'עמוד-קורה QA', params: { t: 25 } }] };
+    const mark = applyFamilyDefault(p, d0, 'CPE', { apply: false });
+    expect(mark.project.connDefaults?.eave).toBe('CPE');
+    expect(mark.applied).toBe(0);
+    const r = applyFamilyDefault(p, d0, 'CPE');
+    expect(r.project.connDefaults?.eave).toBe('CPE');
+    expect(r.applied).toBe(familySituations(p, d0, 'eave').reduce((a, s) => a + s.sameCount, 0));
+    expect(r.project.connectionDefaults.base).toEqual(p.connectionDefaults.base); // לא נגע בבסיסים
+    const d1 = generate(r.project);
+    for (const c of d1.connections.filter((x) => x.id.startsWith('C.EAVE'))) {
+      expect(resolveAssignment(r.project, d1, c.id)).toMatchObject({ source: 'default', detail: alt, presetId: 'CPE' });
+    }
+    expect(d1.issues.filter((i) => i.severity === 'error')).toEqual([]);
+  });
+  it('RA-11: הגדרה שלא מתאימה למצב — מדולגת ומדווחת, בלי לשנות את החיבורים', async () => {
+    const { applyFamilyDefault } = await import('../src/model/connRegistry');
+    const p0 = proj('RHS80x80x4'), d0 = generate(p0);
+    const p = { ...p0, connLibrary: [{ id: 'CPK', family: 'knee' as const, detail: 'knee.angle', name: 'זוויתן', params: {} }] };
+    const r = applyFamilyDefault(p, d0, 'CPK');
+    expect(r.applied).toBe(0);
+    expect(r.skipped.length).toBeGreaterThan(0);
+    expect(r.project.building.kneeBraces).toEqual(p.building.kneeBraces);
   });
 });

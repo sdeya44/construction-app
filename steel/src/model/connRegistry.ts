@@ -36,8 +36,10 @@ export interface Situation {
   assignKey?: string;
   /** שלב 4: פרטים (מוכנים מהספרייה המובנית, ופרטי תושבת בפרויקט) שמתאימים לאתר לפי `presetFits` — מחושב ב-`situationOf` */
   libFits?: string[];
-  /** תושבת: כל אתרי התושבות (להחלת פרט סטודיו על "כל החיבורים באותו מצב") */
+  /** תושבת: כל אתרי התושבות (היקף "כל התושבות" — `every`) */
   assignSimilar?: string[];
+  /** תושבת: אתרי התושבות של השיפוע הזה (היקף "כל החיבורים באותו מצב" — המצב של תושבת הוא השיפוע) */
+  assignSide?: string[];
 }
 export interface DetailType {
   id: string; family: ConnFamily; title: string; desc: string; pic: string;
@@ -314,7 +316,9 @@ export function readCurrent(p: Project, s: Situation): { detail: string; params:
 }
 
 /** החלה: scope 'all' = כל החיבורים באותו מצב (ההגדרה הכללית; חריגים נשמרים), 'one' = המיקום הזה בלבד */
-export function applyDetail(p: Project, s: Situation, detail: string, params: Params, scope: 'all' | 'one'): Project {
+/** היקף החלה: one = המיקום הזה; all = כל החיבורים באותו מצב (בתושבת: השיפוע הזה); every = כל התושבות (רק לתושבת) */
+export type ApplyScope = 'all' | 'one' | 'every';
+export function applyDetail(p: Project, s: Situation, detail: string, params: Params, scope: ApplyScope): Project {
   // פרט סטודיו: שיוך לקצה הזה / לכל הקצוות הדומים; מעבר לפרט מובנה מבטל שיוך קיים באותם קצוות
   // תושבת: אין אתר דומים — רק השיוך של התושבת הזו (REV-F06); שאר התושבות שהוקצו להן פרטים נשארות כחריגים
   const keys = s.site ? (scope === 'one' ? [s.site.key] : s.site.similar) : s.assignKey ? [s.assignKey] : [];
@@ -322,8 +326,8 @@ export function applyDetail(p: Project, s: Situation, detail: string, params: Pa
     let det = (p.customDetails ?? []).find((x) => x.id === detail.slice(7));
     // שלב 4: פרט מוכן מהספרייה המובנית (לא בפרויקט עדיין) — מתווסף לפרויקט באותו מזהה, ואז משויך
     if (!det) { const pr = detailPresets().find((x) => x.id === detail.slice(7)); if (pr) { det = structuredClone(pr); p = { ...p, customDetails: [...(p.customDetails ?? []), det] }; } }
-    // תושבת: פרט סטודיו על "כל החיבורים באותו מצב" ⇒ כל התושבות (כמו "כל התושבות" בבורר הישן)
-    const ck = !s.site && s.assignKey && scope === 'all' && s.assignSimilar?.length ? s.assignSimilar : keys;
+    // תושבת: "כל החיבורים באותו מצב" ⇒ התושבות של השיפוע הזה; "כל התושבות" ⇒ כולן (כמו בבורר הישן)
+    const ck = !s.site && s.assignKey && scope !== 'one' ? ((scope === 'every' ? s.assignSimilar : s.assignSide) ?? keys) : keys;
     if (!det || !ck.length) return p;
     return applyCustom(p, ck, det, params);
   }
@@ -344,7 +348,9 @@ function applyCustom(p: Project, keys: string[], det: CustomDetail, params: Para
   }
 }
 
-function applyBuiltin(p: Project, s: Situation, detail: string, params: Params, scope: 'all' | 'one', keys: string[]): Project {
+function applyBuiltin(p: Project, s: Situation, detail: string, params: Params, scope0: ApplyScope, keys: string[]): Project {
+  const every = scope0 === 'every';
+  const scope: 'all' | 'one' = scope0 === 'one' ? 'one' : 'all';
   if (keys.some((k) => p.detailAssign?.[k])) p = assignDetail(keys.filter((k) => p.detailAssign?.[k]), null).run(p);
   const n: Project = structuredClone(p);
   const kind = detail.split('.')[1];
@@ -391,9 +397,10 @@ function applyBuiltin(p: Project, s: Situation, detail: string, params: Params, 
       const cur = n.cleatOverrides[s.local] ?? {};
       n.cleatOverrides[s.local] = { ...cur, ...patch, bolt: { ...(cur.bolt ?? {}), d: num('boltD', 12) } as never };
     } else {
-      const pu = n.building.purlins as unknown as Record<string, { cleat: import('./types').CleatParams }>;
+      const pu = n.building.purlins as unknown as Record<string, { cleat?: import('./types').CleatParams }>;
       const key = pu[s.side ?? 'left'] ? (s.side ?? 'left') : 'left';
-      pu[key].cleat = { ...pu[key].cleat, ...patch, bolt: { ...pu[key].cleat.bolt, d: num('boltD', pu[key].cleat.bolt.d) } };
+      // every: כל השיפועים (כל אגד פטות שיש לו תושבת); אחרת — השיפוע הזה
+      for (const k of every ? Object.keys(pu).filter((x) => pu[x]?.cleat) : [key]) { const c0 = pu[k].cleat!; pu[k].cleat = { ...c0, ...patch, bolt: { ...c0.bolt, d: num('boltD', c0.bolt.d) } }; }
     }
   } else if (s.family === 'tbsup' || s.family === 'tbseat') {
     const defs = n.building.transfers ?? [];
@@ -472,7 +479,10 @@ export function situationOf(p: Project, d: DerivedModel, connId: string, prefSit
     const ak = s.assignKey, pur = d.byId.get(ak.slice(0, ak.lastIndexOf('|')));
     const cs = pur ? findSite(d.members, pur, ak.slice(ak.lastIndexOf('|') + 1) as `x:${string}`) : null;
     const pool = [...detailPresets().filter((x) => x.family === 'cleat'), ...(p.customDetails ?? []).filter((x) => isCleatDetail(p, x))];
-    return { ...s, libFits: cs ? pool.filter((x) => presetFits(x, cs)).map((x) => x.id) : [], assignSimilar: similarSites(d.members, ak, false, d.connections) };
+    const every = similarSites(d.members, ak, false, d.connections);
+    const sideOf = (k: string) => { const m = d.byId.get(k.slice(0, k.lastIndexOf('|'))); return m?.purlin?.paramKey ?? (m?.purlin?.side === 'R' ? 'right' : 'left'); };
+    const assignSide = every.filter((k) => sideOf(k) === s.side);
+    return { ...s, libFits: cs ? pool.filter((x) => presetFits(x, cs)).map((x) => x.id) : [], assignSimilar: every, assignSide, sameCount: assignSide.length || s.sameCount };
   }
   const c = d.connById.get(connId)!;
   // האלמנט המחובר: אלכסון ← קורה ← קורת גג ← עמוד; הקצה הקרוב למרכז החיבור
@@ -546,3 +556,35 @@ export function resolveAssignment(p: Project, d: DerivedModel, connId: string, p
 }
 
 export const ASSIGN_SOURCE_HE: Record<AssignSource, string> = { default: 'ברירת מחדל', preset: 'הגדרה שמורה', manual: 'ידני' };
+
+/** שלב 5: מצב אחד לכל מפתח מצב במשפחה (למשל אלכסונים לפי חתך האלמנט; תושבות לפי שיפוע), עם מספר החיבורים בכל אחד */
+export function familySituations(p: Project, d: DerivedModel, family: ConnFamily): Situation[] {
+  const seen = new Map<string, Situation>();
+  for (const c of d.connections) {
+    if (familyOf(c) !== family) continue;
+    const s = situationOf(p, d, c.id);
+    if (s && !seen.has(s.key)) seen.set(s.key, s);
+  }
+  return [...seen.values()];
+}
+
+/**
+ * שלב 5: ברירת מחדל למשפחה — קובע `connDefaults[family]` ומחיל את ההגדרה השמורה על כל החיבורים של המשפחה,
+ * בכל מצב שבו היא מתאימה ("כל החיבורים באותו מצב" לכל מצב; חריגים קיימים נשמרים כמו באשף).
+ * מצב שבו ההגדרה "לא מתאימה" — מדולג ומדווח. `apply: false` — רק מסמן ★ בלי לשנות חיבורים.
+ */
+export function applyFamilyDefault(p: Project, d: DerivedModel, presetId: string, opts: { apply?: boolean } = {}): { project: Project; applied: number; skipped: { title: string; reason: string }[] } {
+  const x = (p.connLibrary ?? []).find((q) => q.id === presetId);
+  if (!x) return { project: p, applied: 0, skipped: [] };
+  let n: Project = { ...p, connDefaults: { ...(p.connDefaults ?? {}), [x.family]: x.id } };
+  if (opts.apply === false) return { project: n, applied: 0, skipped: [] };
+  let applied = 0;
+  const skipped: { title: string; reason: string }[] = [];
+  for (const s of familySituations(p, d, x.family)) {
+    const fit = candidates(n, s).find((c) => c.preset?.id === x.id)?.fit ?? { status: 'no' as const, reason: 'לא נמצא מועמד' };
+    if (fit.status === 'no') { skipped.push({ title: `${s.title}${s.memberFamily ? ` · ${s.memberFamily}` : ''}`, reason: fit.reason }); continue; }
+    n = applyDetail(n, s, x.detail, { ...readCurrent(n, s).params, ...x.params }, 'all');
+    applied += s.sameCount;
+  }
+  return { project: n, applied, skipped };
+}

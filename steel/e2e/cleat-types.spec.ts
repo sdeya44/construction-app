@@ -26,12 +26,12 @@ test('CT-01: תושבת פטה — בחירת סוג בכרטיסים (זווי�
   // פרט מוכן מהספרייה על כל התושבות ← הופך לפרט מותאם; ואז פתיחה בסטודיו
   const cl2 = await page.evaluate(() => (window as any).__ksp.store.state.derived.connections.find((c: any) => c.type === 'purlin-cleat').parts[0]);
   await page.evaluate((i) => (window as any).__ksp.store.select([i]), cl2);
-  // 1.131: פרט מוכן לתושבת — באשף החיבורים ("כל החיבורים באותו מצב" = כל התושבות)
+  // 1.131: פרט מוכן לתושבת — באשף החיבורים
   await page.getByTestId('ct-wizard').click();
   await expect(page.getByTestId('conn-wizard')).toBeVisible();
   await page.getByTestId('wiz-all').click();
   await page.getByTestId('wiz-c-custom:preset-cleat-plate').click();
-  await page.getByTestId('wiz-scope-all').check();
+  await page.getByTestId('wiz-scope-every').check(); // 1.132: "כל התושבות" ("כל החיבורים באותו מצב" = השיפוע הזה)
   await page.getByTestId('wiz-apply').click();
   s = await st(page);
   expect(s.custom).toBeGreaterThan(0);
