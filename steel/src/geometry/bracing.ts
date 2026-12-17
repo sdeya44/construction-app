@@ -157,11 +157,15 @@ export function buildBracing(b: BuildingParams, topo: SectionTopology, purlins: 
         // לשורות הקשירה (זוויתן שתלוי מתחת לפטות) — אבל נשארים בתחום הווב לריתוך הפח
         const tieDrop = br.purlinTies.enabled ? (tryProfile(br.purlinTies.profile)?.props.h ?? 40) : 0;
         const brLeg = br.roof.type === 'rhs' ? (tryProfile(br.roof.rhs?.strut ?? '')?.props.h ?? 100) : (tryProfile(br.roof.profile)?.props.b ?? 50);
-        const tfR = raf.dims.tf ?? 8;
-        const need = tieDrop + 15 + brLeg, maxD = raf.props.h - tfR - brLeg / 2 - bc.gussetEdge - 3;
+        // מישור אחד לכל המפתח: הקורה הרדודה מבין שתי קורות המפתח קובעת (קורה אישית נמוכה מההגדרה הכללית — אחרת המישור יוצא בשפת/אגף התחתון שלה)
+        const rafPr = [f0, f1].map((f) => { const nm = profOf?.(sl.rid(f.id)); return (nm ? tryProfile(nm) : null) ?? raf; });
+        const shallow = rafPr.reduce((a, c) => (c.props.h < a.props.h ? c : a), rafPr[0]!);
+        const rafH = shallow.props.h;
+        const tfR = shallow.dims.tf ?? 8;
+        const need = tieDrop + 15 + brLeg, maxD = rafH - tfR - brLeg / 2 - bc.gussetEdge - 3;
         // אין מקום לשניהם בקורה רדודה: הקושרת באמצע הגובה, ושורת הקשירה לא נבנית במפתח הזה (הקושרת מייצבת את הפטות)
-        if (tieDrop && need > Math.max(raf.props.h / 2, maxD)) skipTie.add(`${bay}|${sl.pid}`);
-        let depth = need > Math.max(raf.props.h / 2, maxD) ? raf.props.h / 2 : Math.max(raf.props.h / 2, Math.min(need, maxD));
+        if (tieDrop && need > Math.max(rafH / 2, maxD)) skipTie.add(`${bay}|${sl.pid}`);
+        let depth = need > Math.max(rafH / 2, maxD) ? rafH / 2 : Math.max(rafH / 2, Math.min(need, maxD));
         // מוט הברגה ושני מפתחים סמוכים עם קושרות: המוטות מגיעים לאותה נקודה משני צדי הווב — מישור הקושרות במפתחים
         // לסירוגין גבוה/נמוך, כך שהחורים יוצאים זה מעל זה (מרווח adjGap)
         const rodMode = (br.roof.endDetail ?? 'gusset') === 'rod' && br.roof.type !== 'rhs';
