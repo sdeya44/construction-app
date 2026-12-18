@@ -108,3 +108,16 @@
 @media(max-width:1500px){.k4 .studio-title .k3logo small{display:none}.k4 .studio-title select{max-width:200px}}
 /* 1.145: בעריכה מקצועית סרגל הנוסחאות (ds-ctx) מעוגן למעלה במרכז הבמה — לא מכסה את תגיות המידה ליד הפלטה */
 .k4[data-mode=pro] .ds-ctx{left:50%!important;top:122px!important;z-index:6}
+/* 1.146: חלונית שמאל מסודרת — ניווט דביק בראש, החלה/שמירה דביקה בתחתית, כרטיסים מצומצמים */
+.k4 .nav4{position:sticky;top:-12px;z-index:6;display:flex;gap:4px;padding:8px 0 6px;margin:-12px 0 0;background:linear-gradient(#f1f5fa 82%,transparent)}
+.k4 .nav4 button{flex:1 1 auto;border:1px solid #cfd9e6;background:#fff;color:#27445f;border-radius:999px;padding:5px 9px;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:5px}
+.k4 .nav4 button:hover{border-color:#0a8f86;color:#067a72}
+.k4 .nav4 button i{font-style:normal;font-size:11px;min-width:16px;border-radius:9px;padding:0 4px;background:#e3a21a;color:#fff}
+.k4 .nav4 button.bad i{background:#c9402a}
+.k4 .nav4 button.bad{border-color:#e5a79d}
+.k4 .studio-side [data-grp]{scroll-margin-top:52px}
+.k4 .studio-side .ss-save{position:sticky;bottom:-12px;z-index:5;margin:0 -4px -12px;border-radius:12px 12px 0 0;border:1px solid #9ccfc9;box-shadow:0 -8px 18px #14304a1c;background:#fff;padding:9px 12px}
+.k4 .studio-side .ss-save h4{margin:0 0 6px;font-size:13px}
+.k4 .studio-side .ss-card h4{font-size:14px;color:#17354f;letter-spacing:.2px;margin:0 0 8px}
+.k4 .studio-side .ss-card{padding:11px 12px}
+.k4 .studio-side .ss-card .hint,.k4 .studio-side .ss-card .muted{font-size:12px;line-height:1.45}

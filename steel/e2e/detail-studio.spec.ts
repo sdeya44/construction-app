@@ -289,3 +289,19 @@ test('DS-DIRECT: עריכה ישירה על השרטוט — סרגל הקשר �
   await expect(page.getByTestId('ds-op-F1')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+test('DS-NAV: חלונית שמאל — ניווט דביק (רכיב/מידות/בדיקות/קצה אחר/החלה) ושמירה והחלה נשארת גלויה בגלילה', async ({ page }) => {
+  const errors = await boot(page);
+  await openStudio(page);
+  await page.getByTestId('ds-op-F1').click();
+  const nav = page.getByTestId('cs-sidenav');
+  await expect(nav).toBeVisible();
+  await expect(page.getByTestId('ds-apply')).toBeInViewport();
+  await nav.getByRole('button', { name: /בדיקות/ }).click();
+  await expect(page.getByTestId('ds-checks')).toBeInViewport();
+  await expect(nav).toBeInViewport();
+  await expect(page.getByTestId('ds-apply')).toBeInViewport(); // הכפתור לא נעלם בגלילה
+  await nav.getByRole('button', { name: /רכיב/ }).click();
+  await expect(page.getByTestId('ds-props')).toBeVisible();
+  expect(errors).toEqual([]);
+});

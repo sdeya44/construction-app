@@ -629,10 +629,13 @@ function Studio({ siteKey: key }: { siteKey: string }) {
         }}/>}
         </div>
         <aside className="studio-side" ref={side}>
+          {det.ops.length>0&&<nav className="nav4" data-testid="cs-sidenav" aria-label="ניווט בחלונית">{([['part','רכיב'],['dims',`מידות · ${det.vars.length}`],['checks','בדיקות'],['other','קצה אחר'],['save','החלה']] as const).map(([g,t])=>{
+            const bad=g==='checks'?errors.length:0,warn=g==='checks'?res.issues.filter(i=>i.severity==='warning').length:0;
+            return <button key={g} type="button" className={`${bad?'bad':warn?'warn':''}`} onClick={()=>{const el=side.current?.querySelector<HTMLElement>(`[data-grp="${g}"]`);if(el instanceof HTMLDetailsElement)el.open=true;el?.scrollIntoView({block:'start',behavior:'smooth'})}}>{t}{bad>0&&<i>{bad}</i>}{!bad&&warn>0&&<i>{warn}</i>}</button>})}</nav>}
           {!det.ops.length&&<section className="intro31"><ToolArt kind="plate:rect"/><h3>מתחילים בפלטה</h3><p>בחרו פאה במודל כדי להצמיד אליה פלטה. אחר כך לחצו על המידות כדי לערוך אותן.</p>
           <button className="btn primary" data-testid="start31" onClick={()=>{setArmed(null);setSurface(true);setPicking(true);setMsg('לחצו על פאה בפרופיל')}}>בחירת פאה במודל</button>
           <button className="btn" onClick={()=>{guide(true);gotoStage(0)}}>יצירה מודרכת</button></section>}
-          {plate&&<section className="ss-card k3part"><b>פלטה <bdi>{plate.id}</bdi></b>
+          {plate&&<section className="ss-card k3part" data-grp="part"><b>פלטה <bdi>{plate.id}</bdi></b>
           <PartPrint g={plate} r={res}/>
           <div className="k3sizes">{(['w','h','t'] as const).map(field=>{
             const o=det.ops.find(x=>x.id===sel);if(o?.k!=='plate'&&o?.k!=='endplate')return null;
@@ -655,15 +658,15 @@ function Studio({ siteKey: key }: { siteKey: string }) {
            {selectedOp&&<OpProps op={selectedOp} det={det} res={res} patch={p=>patchOp(plate.id,p)} mate={fn=>{const r=fn(det);if('error'in r)setMsg(r.error);else{setDet(()=>r.det);setSel(r.sel);setMsg('')}}}/>}
           </details>}
           {(!plate||adv)&&sel && det.ops.find((o) => o.id === sel) && <OpProps refs={refsOf(det.ops.find((o) => o.id === sel)!, res.values)} onVar={(n) => { setTagInfo(n); setHl(opsUsing(det, n)); }} desc={opDesc(det.ops.find((o) => o.id === sel)!, res, main.label, site.host?.label ?? 'קצה חופשי')} op={det.ops.find((o) => o.id === sel)!} det={det} res={res} patch={(p) => patchOp(sel, p)} mate={(fn) => { const r = fn(det); if ('error' in r) setMsg(r.error); else { setDet(() => r.det); setSel(r.sel); setMsg(''); } }} />}
-          {adv?<VarsCard adv={adv} det={det} res={res} setDet={setDet} onHover={(n) => setHl(n ? opsUsing(det, n) : [])} />:<details className="ss-card fold4"><summary>פרמטרים של המחבר</summary><VarsCard adv={adv} det={det} res={res} setDet={setDet} onHover={n=>setHl(n?opsUsing(det,n):[])}/></details>}
+          {adv?<VarsCard adv={adv} det={det} res={res} setDet={setDet} onHover={(n) => setHl(n ? opsUsing(det, n) : [])} />:<details className="ss-card fold4" data-grp="dims"><summary>פרמטרים של המחבר</summary><VarsCard adv={adv} det={det} res={res} setDet={setDet} onHover={n=>setHl(n?opsUsing(det,n):[])}/></details>}
           {adv && <ParamsCard det={det} res={res} setDet={setDet} />}
-          <section className="ss-card"><h4>בדיקות</h4>
+          <section className="ss-card" data-grp="checks"><h4>בדיקות</h4>
             <ul className="ss-checks" data-testid="ds-checks">
               {res.issues.filter((i) => i.severity !== 'info').map((i, k) => <li key={k} className={i.severity}>{i.message.replace(/^פרט [^:]*: /, '').replace(/< 1\.2·d0 = (\d+) מ"מ/, '— נדרש לפחות $1 מ"מ (1.2 × קוטר החור)')}{i.code === 'CD_BOLT' && <span className="hint" data-testid="ds-hint-bolt"> ← הפלטות כנראה לא נפגשות: "פלטה זהה מעליה" או "הצמד את קצה האלמנט אליה" בפלטה שנבחרה.</span>}{i.studioFix && <> <button className="btn small" data-testid="ds-fix" onClick={() => { const f = i.studioFix!; const r = growPlate(det, f.op, f.field, f.add); if ('error' in r) setMsg(r.error); else { setDet(() => r.det); setSel(r.sel); setMsg(''); } }}>תקן: {i.studioFix.label}</button></>}</li>)}
               {!res.issues.some((i) => i.severity !== 'info') && <li className="ok">אין התנגשויות ואין שגיאות. {res.conn.bolts.length ? `${res.conn.bolts.length} ברגים · ` : ''}{res.conn.welds.filter((w) => w.location === 'shop').length} ריתוכי מסגריה</li>}
             </ul>
           </section>
-          <section className="ss-card"><h4>בדיקה על קצה אחר</h4>
+          <section className="ss-card" data-grp="other"><h4>בדיקה על קצה אחר</h4>
             <select className="inp" value={preview} onChange={(e) => setPreview(e.target.value)} data-testid="ds-preview">
               {[...new Set([key, ...similar.any])].slice(0, 60).map((k) => { const pp = parseSiteKey(k); const m = base.byId.get(pp.id); return <option key={k} value={k}>{m?.label ?? pp.id} · {m?.profile} · {pp.end.startsWith('x:')?pp.end.slice(2):pp.end === 'start' ? 'התחלה' : 'סוף'}</option>; })}
             </select>
@@ -674,7 +677,7 @@ function Studio({ siteKey: key }: { siteKey: string }) {
           {stdConn && <details className="ss-card" open={!!studioConn} data-testid="ds-plate-wizard"><summary><h4 style={{ display: 'inline' }}>מידות הפלטות של החיבור המובנה — {stdConn.label}</h4></summary>
             <Help>זה לא הפרט שאתם בונים כאן: אלו הפלטות של החיבור הקיים בקצה הזה (לפני הפרט המותאם), לעריכת מידות מהירה. שינוי כאן חל על כל הפלטות מאותו סוג בפרויקט.</Help>
             <PlateWizard c={stdConn} /></details>}
-          <section className="ss-card ss-save"><h4>שמירה והחלה</h4>
+          <section className="ss-card ss-save" data-grp="save"><h4>שמירה והחלה</h4>
             <label className="ef"><span className="ef-l">היקף</span><select className="inp" value={scope} onChange={(e) => setScope(e.target.value as typeof scope)} data-testid="ds-scope" aria-label="היקף ההחלה">
               <option value="one">רק הקצה הזה</option>
               <option value="similar">כל הקצוות הדומים, אותו חתך ({similar.similar.length})</option>
@@ -1009,7 +1012,7 @@ function VarsCard({ det, res, setDet, onHover, adv }: { det: CustomDetail; res: 
   const main = idx.filter(({ v }) => paramSet.has(v.name)), rest = idx.filter(({ v }) => !paramSet.has(v.name));
   const full = adv || main.length === 0; // פרט בלי פרמטרים (נבנה ידנית) — מציגים הכול גם במצב פשוט
   return (
-    <section className="ss-card"><h4>מידות ונוסחאות</h4>
+    <section className="ss-card" data-grp="dims"><h4>מידות ונוסחאות</h4>
       {full && <input className="inp" placeholder="חיפוש מידה…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="חיפוש משתנה" data-testid="ds-var-search" />}
       {main.length > 0 && <div className="vr-grp"><div className="vr-h">מידות עיקריות — אלה שמופיעות באשף ({main.length})</div>{main.map(({ v, i }) => line(v, i, true))}</div>}
       {!full && rest.length > 0 && <div className="hint" data-testid="ds-vars-hidden">עוד {rest.length} מידות נגזרות אוטומטית — מוצגות בתצוגה "מתקדמת" (הכפתור למעלה).</div>}
