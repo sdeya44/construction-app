@@ -69,7 +69,7 @@
 .k4 .k3zoom{top:98px;left:17px}
 .k4 .k3zoom button{font-size:20px;padding:3px}
 .k4 .compass31{left:6px;top:13px}
-.k4 .ds-ctx,.k4 .studio-status,.k4 .ssc-cards{display:none!important}
+.k4 .studio-status{display:none!important}.k4:not([data-mode=pro]) :is(.ds-ctx,.ssc-cards){display:none!important}
 .k4[data-tone=night]:not([data-finish=ink]) .dim-svg line{stroke:#e3f4ff;filter:drop-shadow(0 1px 1px #0d1c31)}
 .k4[data-tone=night]:not([data-finish=ink]) .dim-svg circle{fill:#c4f6f2}
 .k4 .dim-tags:not(.pick) .dim-tag:not(.sticker){font-size:15px;padding:4px 9px;border-color:#354959;border-radius:6px}
@@ -98,3 +98,13 @@
 .overview4{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;font-size:12px}
 .overview4 b{grid-column:1/-1;padding:2px 6px}
 .overview4 span{text-align:center;background:#dfeaf6;border-radius:7px;padding:9px 1px;color:#214365;font-weight:bold}
+
+/* 1.145: ליטוש — כרטיס "פרמטרים באשף" לא גולש מהחלונית; כותרת הסטודיו לא קוטמת את בוררי הקצה בצג צר */
+.k4 [data-testid="ds-params"]{overflow:hidden}
+.k4 [data-testid="ds-params"] .ss-var{display:flex;flex-wrap:wrap;gap:6px;align-items:center;max-width:100%}
+.k4 [data-testid="ds-params"] .ss-var>div,.k4 [data-testid="ds-params"] .ss-var>span{display:flex;flex-wrap:wrap;gap:6px;min-width:0;max-width:100%}
+.k4 [data-testid="ds-params"] .ss-var .inp{width:auto!important;min-width:0!important;max-width:100%;flex:1 1 88px}
+.k4 [data-testid="ds-params"] .ss-var select.inp{flex:1 1 110px}
+@media(max-width:1500px){.k4 .studio-title .k3logo small{display:none}.k4 .studio-title select{max-width:200px}}
+/* 1.145: בעריכה מקצועית סרגל הנוסחאות (ds-ctx) מעוגן למעלה במרכז הבמה — לא מכסה את תגיות המידה ליד הפלטה */
+.k4[data-mode=pro] .ds-ctx{left:50%!important;top:122px!important;z-index:6}

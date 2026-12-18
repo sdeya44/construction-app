@@ -206,10 +206,12 @@ test('DS-SIMPLE: תצוגה פשוטה כברירת מחדל (בלי נגזרו�
   await page.getByTestId('cs-mode').selectOption('quick'); // 4.0: מחזירים לתצוגה הפשוטה (ברירת המחדל) שהבדיקה בוחנת
   await expect(page.getByTestId('ds-adv')).toContainText('פשוטה');
   await expect(page.getByTestId('ds-params')).toHaveCount(0);
+  await page.getByText('פרמטרים של המחבר', { exact: true }).click(); // 4.0: כרטיס המידות בקיפול
   await expect(page.getByTestId('ds-vars-hidden')).toBeVisible();
   // קבוע/מחושב
   await expect(page.getByTestId('ds-var-d')).toContainText('קבוע');
   // מידות הפעולה הנבחרת — צ'יפים, ולחיצה פותחת חלונית מידה
+  await page.getByTestId('cs-mode').selectOption('pro'); // 4.0: צ'יפי המידות של הפעולה (ds-op-refs) בתצוגה המקצועית; בתצוגה המהירה לפלטה — סרגל הקשר
   await page.getByTestId('ds-op-F1').click();
   await expect(page.getByTestId('ds-op-refs')).toBeVisible();
   await page.getByTestId('ds-op-refs').getByRole('button').first().click();
@@ -232,8 +234,8 @@ test('DS-EMPTY: פרט ריק מציג את שלבי העבודה; פרט מוכ
   await expect(page.getByTestId('detail-studio')).toBeVisible();
   await expect(page.getByTestId('ds-preset-preset-fin')).toContainText('פרמטרי');
   const del = page.getByTestId('ds-ops').getByLabel('מחיקה');
-  for (let i = 0; i < 20 && await del.count(); i++) await del.first().click();
-  await expect(page.getByTestId('ds-steps')).toContainText('איך בונים פרט');
+  for (let i = 0; i < 20 && await del.count(); i++) { await page.getByTestId('ds-ops').locator('li').first().hover(); await del.first().click(); } // 4.0: כפתורי הפעולה מופיעים בריחוף
+  await expect(page.getByTestId('ds-steps')).toContainText('בחרו כלי ולחצו במודל'); // 4.0: נוסח מצב ריק חדש
   expect(errors).toEqual([]);
 });
 

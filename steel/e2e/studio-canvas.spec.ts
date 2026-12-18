@@ -9,12 +9,12 @@ test('CANVAS-S: קיטום וצלע חיזוק — הנחה בלחיצה, חסי
   await page.waitForTimeout(800);
   // קיטום קצה: לחיצה על הקורה
   await page.getByTestId('ds-tool-cope').click();
-  await page.mouse.click(960, 408); // 1.139.0: הכותרת נמוכה יותר — הקנבס זז כ-12–23px למעלה
+  await page.mouse.click(1030, 330); // 4.0: נקודה על הקורה הכחולה שלא מכוסה בפתקיות המידה
   await expect(page.getByTestId('ds-op-K1')).toBeVisible();
   await expect(page.getByTestId('ds-op-K1')).not.toHaveClass(/bad/);
   // צלע חיזוק: מונחת על הווב (לא על הפנים שנלחצו); הנחה גאומטרית נבדקת ב-STIFF-09
   await page.getByTestId('ds-tool-plate:stiff').click();
-  await page.mouse.click(940, 428);
+  await page.mouse.click(1010, 390);
   await expect(page.getByTestId('ds-op-P1')).toBeVisible();
   await expect(page.getByTestId('ds-op-P1')).not.toHaveClass(/bad/);
   await shot(page, 'CANVAS_S_studio');
