@@ -52,7 +52,8 @@ export function StudioToolbar5({ groups, armedGroup, left, right }: { groups: Tb
 export type TreeRow = { id: string; kind: string; title: string; desc: string; group: string; hidden: boolean; bad: boolean; clash: boolean; art: ReactNode; deps: string[]; usedBy: string[]; canRename: boolean; canDup: boolean; name: string };
 
 /** עץ המחבר: קבוצות, בחירה, הסתרה, בידוד, שינוי שם, שכפול, מחיקה, תלויות */
-export function ComponentTree5({ rows, parts, sel, isolated, onSelect, onToggle, onIsolate, onRename, onDup, onDel, onUnisolate }: {
+export function ComponentTree5({ rows, parts, sel, isolated, onSelect, onToggle, onIsolate, onRename, onDup, onDel, onUnisolate, onHover }: {
+  onHover?: (id: string | null) => void;
   rows: TreeRow[]; parts: { id: string; label: string; hidden: boolean }[]; sel: string | null; isolated: string | null;
   onSelect: (id: string) => void; onToggle: (id: string) => void; onIsolate: (id: string) => void; onRename: (id: string, name: string) => void;
   onDup: (id: string) => void; onDel: (id: string) => void; onUnisolate: () => void;
@@ -66,7 +67,7 @@ export function ComponentTree5({ rows, parts, sel, isolated, onSelect, onToggle,
   const row = (r: TreeRow) => {
     const s = sel === r.id;
     return (
-      <li key={r.id} className={'t5-row' + (s ? ' sel' : '') + (r.hidden ? ' hid' : '') + (r.bad ? ' bad' : '') + (r.clash ? ' clash' : '')} data-testid={`t5-row-${r.id}`} onClick={() => onSelect(r.id)}>
+      <li key={r.id} className={'t5-row' + (s ? ' sel' : '') + (r.hidden ? ' hid' : '') + (r.bad ? ' bad' : '') + (r.clash ? ' clash' : '')} data-testid={`t5-row-${r.id}`} onClick={() => onSelect(r.id)} onMouseEnter={() => onHover?.(r.id)} onMouseLeave={() => onHover?.(null)}>
         <div className="t5-main">
           <span className="t5-art">{r.art}</span>
           <span className="t5-lab"><b><span className="mono">{r.id}</span> · {r.title}</b><small>{r.desc}</small></span>

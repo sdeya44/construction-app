@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { boot, shot, openNav } from './helpers';
+import { boot, shot, openNav, pickProfile } from './helpers';
 
 // Connection Studio 5.0 — פריסה חדשה (סרגל עליון, עץ מחבר, ספרייה בחלון, מצב מיקוד). הפריסה הקלאסית נבדקת בשאר קבצי הסטודיו.
 test.beforeEach(async ({ page }) => { await page.addInitScript(() => { (window as unknown as { __KSP_L5?: boolean }).__KSP_L5 = true; }); });
@@ -190,5 +190,35 @@ test('S5-08: רזולוציות 1366×768 · 1600×900 · 1920×1080 — אין 
     for (const k of ['plates', 'library', 'undo']) await expect(page.getByTestId(`tb5-${k}`)).toBeVisible();
     await shot(page, `S5_08_${w}x${h}`);
   }
+  expect(errors).toEqual([]);
+});
+
+test('S5-09: ריחוף על רכיב בעץ מדגיש אותו במודל (לפני בחירה)', async ({ page }) => {
+  const errors = await boot(page);
+  await openStudio(page);
+  await loadFin(page);
+  await page.getByTestId('t5-row-T1').locator('.t5-lab').hover();
+  await expect.poll(() => page.evaluate(() => (window as any).__kspStudio.hl() as string[])).toEqual(['T1']);
+  await page.mouse.move(700, 450);
+  await expect.poll(() => page.evaluate(() => (window as any).__kspStudio.hl() as string[])).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test('S5-10: התאמת המחבר לחתך אחר של האלכסון — הסטודיו נפתח תקין, בלי התנגשות ושגיאות', async ({ page }) => {
+  const errors = await boot(page);
+  await openNav(page, 'b:knee');
+  await page.getByTestId('kb-on').check();
+  await page.evaluate(() => (window as any).__ksp.store.select(['KB.F2.L.L.R']));
+  await page.getByTestId('pscope-one').click(); await page.getByTestId('ks-sec-conn').click();
+  await pickProfile(page, 'prop-profile', 'SHS100x5', 'SHS');
+  expect(await page.evaluate(() => (window as any).__ksp.store.state.derived.byId.get('KB.F2.L.L.R')?.profile)).toBe('SHS100x5');
+  await page.getByTestId('ks-sec-conn').click();
+  await page.getByTestId('studio-start').click();
+  await expect(page.getByTestId('detail-studio')).toHaveAttribute('data-lay', '5');
+  await expect(page.locator('.ds-info')).toContainText('SHS100x5');
+  await expect(page.locator('[data-testid^="t5-row-"]').first()).toBeVisible();
+  await expect(page.getByTestId('ds-clash-badge')).toHaveCount(0);
+  await expect(page.locator('[data-testid="ds-checks"] li.error')).toHaveCount(0);
+  await shot(page, 'S5_10_other_profile');
   expect(errors).toEqual([]);
 });

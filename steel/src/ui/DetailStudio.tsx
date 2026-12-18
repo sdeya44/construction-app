@@ -580,7 +580,7 @@ function Studio({ siteKey: key }: { siteKey: string }) {
     <aside className="studio-lib tree5" data-testid="ds-lib5" aria-label="עץ המחבר">
       <ComponentTree5 rows={rows5} parts={[{ id: 'main', label: `אלמנט · ${main.label}`, hidden: hid.includes('main') }, ...(site.host ? [{ id: 'host', label: `מארח · ${site.host.label}`, hidden: hid.includes('host') }] : [])]} sel={sel} isolated={isolated}
         onSelect={(id) => { setSel(id); setArmed(null); setPicking(false); }} onToggle={toggleHid} onIsolate={isolate} onUnisolate={() => { setHid([]); setIsolated(null); }}
-        onRename={(id, name) => patchOp(id, { name: name || undefined })}
+        onHover={(id) => setHl(id ? [id] : [])} onRename={(id, name) => patchOp(id, { name: name || undefined })}
         onDup={(id) => doMate((d) => stackPlate(d, id))} onDel={(id) => { delOp(id); if (sel === id) setSel(null); setHid((h) => h.filter((x) => x !== id)); }} />
     </aside>
   );
@@ -1449,6 +1449,7 @@ function Viewer({ onPart,hid,finish,fine,spread,picking,focusMember,ctxPlate, on
   // נקודת חיבור לבדיקות: מיקום מסך של נקודת עולם ומרכזי הפלטות
   (window as unknown as { __kspStudio?: unknown }).__kspStudio = {
     screenOf: (p: Vec3) => { const c = ctx.current, cv = cvRef.current; if (!c || !cv) return null; c.cam.updateMatrixWorld(); const v = new THREE.Vector3(p.x, p.y, p.z).project(c.cam); const r = cv.getBoundingClientRect(); return { x: r.left + ((v.x + 1) / 2) * r.width, y: r.top + ((1 - v.y) / 2) * r.height }; },
+    hl: () => hl,
     beads: () => ctx.current?.world.children.filter(o=>o.userData.bead).length??0,
     shown: () => [...new Set((ctx.current?.world.children??[]).filter(o=>(o as THREE.Mesh).isMesh&&!o.userData.bead).map(o=>String(o.userData.op??o.userData.role)))],
     welds: () => res.conn.welds.map(w=>({id:w.id,a:w.a,from:w.from,to:w.to,loc:w.location})),
