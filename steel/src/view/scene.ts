@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { memberSolid, type Solid } from '../geometry/solid';
+import { memberSolid, slotsRegisteredOf, type Solid } from '../geometry/solid';
 import type { DerivedModel, Member, MemberKind } from '../model/types';
 
 export const KIND_COLOR: Record<MemberKind, number> = {
@@ -20,7 +20,7 @@ export function groupColor(m: Member): number | undefined {
 
 const solidCache = new Map<string, Solid>();
 function solidKey(m: Member) {
-  return JSON.stringify([m.start, m.end, m.profile, m.rollDeg, m.mirror, m.anchor, m.refUp, m.startCut, m.endCut, m.snip, m.cope]);
+  return JSON.stringify([m.start, m.end, m.profile, m.rollDeg, m.mirror, m.anchor, m.refUp, m.startCut, m.endCut, m.snip, m.cope, slotsRegisteredOf(m)]);
 }
 export function clearSceneCache() { solidCache.clear(); }
 export function cachedSolid(m: Member): Solid {

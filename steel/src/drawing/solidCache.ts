@@ -6,7 +6,7 @@ const cache = new Map<string, Solid>();
 export function cachedSolidPure(m: Member): Solid {
   const k = JSON.stringify([m.start, m.end, m.profile, m.rollDeg, m.mirror, m.anchor, m.refUp, m.startCut, m.endCut, m.snip, m.cope]);
   let s = cache.get(k);
-  if (!s) { s = memberSolid(m); if (cache.size > 60000) cache.clear(); cache.set(k, s); }
+  if (!s) { s = memberSolid(m, []); if (cache.size > 60000) cache.clear(); cache.set(k, s); }
   return s;
 }
 

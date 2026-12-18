@@ -21,6 +21,7 @@ import { buildBracing } from './bracing';
 import { buildHaunches } from './haunch';
 import { applyPlan, planMap } from './plan';
 import { applyCustomDetails } from './detail';
+import { registerSlots } from './solid';
 
 const HEB_LETTERS = 'אבגדהוזחטיכלמנסעפצקרשת';
 export const xAxisLabel = (i: number) => HEB_LETTERS[i] ?? `X${i + 1}`;
@@ -344,6 +345,7 @@ export function generateBase(project: Project): DerivedModel {
     // פרטי חיבור מותאמים מהספרייה: מחליפים את החיבור שנבנה בקצה האלמנט
     if ((project.detailAssign && Object.keys(project.detailAssign).length) || connections.some((c) => c.recipe)) issues.push(...applyCustomDetails(projEff, out, connections));
     byId = new Map(out.map((m) => [m.id, m]));
+    registerSlots(out, connections);
     issues.push(...checkClashes(connections, byId));
   }
   const valid = out.filter((m) => m.kind !== 'bolt' && getProfileSafe(m.profile));

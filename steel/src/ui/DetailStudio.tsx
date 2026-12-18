@@ -355,7 +355,7 @@ function Studio({ siteKey: key }: { siteKey: string }) {
   const patchOp = (opId: string, patch: Partial<DetailOp> & Record<string, unknown>) => setDet((d) => ({ ...d, ops: d.ops.map((o) => (o.id === opId ? ({ ...o, ...patch } as DetailOp) : o)) }));
   const delOp = (opId: string) => setDet((d) => {
     const kill = new Set([opId]);
-    for (let ch = true; ch;) { ch = false; for (const o of d.ops) if (!kill.has(o.id) && ((('ref' in o) && kill.has(o.ref.on)) || (o.k === 'bolts' && kill.has(o.holes)) || (o.k === 'weld' && kill.has(o.part)))) { kill.add(o.id); ch = true; } }
+    for (let ch = true; ch;) { ch = false; for (const o of d.ops) if (!kill.has(o.id) && ((('ref' in o) && kill.has(o.ref.on)) || (o.k === 'bolts' && kill.has(o.holes)) || (o.k === 'weld' && kill.has(o.part)) || (o.k === 'slot' && !!o.for && kill.has(o.for)))) { kill.add(o.id); ch = true; } }
     return { ...d, ops: d.ops.filter((o) => !kill.has(o.id)) };
   });
   const moveOp = (opId: string, dir: -1 | 1) => setDet((d) => { const i = d.ops.findIndex((o) => o.id === opId), j = i + dir; if (j < 0 || j >= d.ops.length) return d; const ops = [...d.ops]; [ops[i], ops[j]] = [ops[j], ops[i]]; return { ...d, ops }; });
@@ -878,7 +878,7 @@ function OpProps({ refs, onVar, desc, op, det, res, patch, mate }: { refs?: stri
         <EF label={op.kind === 'host' ? 'מרחק מפני המארח' : 'מרחק לאורך הציר'} value={op.at} onChange={(v) => patch({ at: v })} vkey={k('at')} res={res} testId={`ds-${op.id}-at`} />
       </>}
       {op.k === 'shift' && <EF label="הסטה ניצבת למישור (לאורך w)" value={op.by} onChange={(v) => patch({ by: v })} vkey={k('by')} res={res} hint="למשל חצי עובי הפח+הלשונית — הציר זז, פלטות על 'axis' נשארות" />}
-      {op.k === 'slot' && <><EF label="אורך" value={op.L} onChange={(v) => patch({ L: v })} vkey={k('L')} res={res} /><EF label="רוחב" value={op.w} onChange={(v) => patch({ w: v })} vkey={k('w')} res={res} hint="עובי הלשונית + 2" /></>}
+      {op.k === 'slot' && <><EF label="אורך" value={op.L} onChange={(v) => patch({ L: v })} vkey={k('L')} res={res} /><EF label="רוחב" value={op.w} onChange={(v) => patch({ w: v })} vkey={k('w')} res={res} hint="עובי הלשונית + 2" /><label className="ef"><span className="ef-l">משרת פלטה</span><select className="inp" data-testid={`ds-${op.id}-for`} value={op.for ?? ''} onChange={(e) => patch({ for: e.target.value || undefined })}><option value="">ללא (עצמאי)</option>{det.ops.filter((x) => x.k === 'plate' || x.k === 'endplate').map((x) => <option key={x.id} value={x.id}>{x.id}</option>)}</select></label></>}
       {op.k === 'vent' && <><EF label="קוטר" value={op.d} onChange={(v) => patch({ d: v })} vkey={k('d')} res={res} /><EF label="מרחק מהקצה" value={op.at} onChange={(v) => patch({ at: v })} vkey={k('at')} res={res} /></>}
       {op.k === 'cope' && <>
         <EF label="עליון: אורך (ריק = בלי)" value={op.topC} onChange={(v) => patch({ topC: v })} vkey={k('topC')} res={res} testId={`ds-${op.id}-topC`} />
@@ -1231,7 +1231,7 @@ function Viewer({ finish,fine,spread,picking,focusMember,ctxPlate, onResize, onF
     if(ghost)for(const m of [mats.main,mats.host]){m.transparent=true;m.opacity=.18;m.depthWrite=false}
     const clashIds = new Set(res.issues.filter((i) => i.code === 'CLASH').map((i) => i.elementId));
     const add3 = (m: Member, mat: THREE.Material, ud: Record<string, unknown>, edges = true) => {
-      let s; try { s = memberSolid(m); } catch {failed.push(m.id); return; }
+      let s; try { s = memberSolid(m, res.conn.slots?.filter((x) => x.memberId === m.id)); } catch {failed.push(m.id); return; }
       const pg=ud.role==='plate'?res.plates.get(String(ud.op)):null;
       let drilled;
       if(pg&&m.id===pg.memberId){try{drilled=piercedPlate(pg,res)}catch{failed.push('קידוח '+pg.id)}}

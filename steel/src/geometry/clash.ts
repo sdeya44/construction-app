@@ -33,7 +33,7 @@ export class PrismTester {
   constructor(public m: Member) {
     const prof = getProfile(m.profile);
     if (m.contour && prof.family === 'PL') { this.cont = m.contour.map((p) => ({ u: p.s, v: p.u })); this.th = prof.dims.t; }
-    const s = memberSolid(m);
+    const s = memberSolid(m, []);
     this.f = localFrame(m); this.du = s.du; this.dv = s.dv;
     this.outer = prof.outline.outer; this.holes = prof.outline.holes;
     this.sp = m.startCut ?? { point: m.start, normal: this.f.ex };
@@ -66,7 +66,7 @@ export class PrismTester {
 
 /** נקודות דגימה של מוצק: קודקודים, אמצעי צלעות ונקודות לאורך הצלעות האורכיות. */
 function samples(m: Member): Vec3[] {
-  const s = memberSolid(m);
+  const s = memberSolid(m, []);
   const pts: Vec3[] = [];
   if (m.contour) {
     // פלטה חופשית: גם רשת פנימית על שני הפנים — התנגשות באמצע הפלטה
@@ -134,7 +134,7 @@ function depth2D(q: P2, outer: P2[], holes: P2[][]): number {
  * חפיפה לאורך הציר + חיתוך פוליגונים דו־ממדי. מניח חיתוכי קצה ניצבים (כמו בפטות ותומכים).
  */
 function clashParallel(a: Member, b: Member): number {
-  const sa = memberSolid(a), sb = memberSolid(b);
+  const sa = memberSolid(a, []), sb = memberSolid(b, []);
   const fa = localFrame(a);
   const ax = (pts: Vec3[]) => pts.map((p) => dot(sub(p, a.start), fa.ex));
   const ia = ax([...sa.startRing, ...sa.endRing]), ib = ax([...sb.startRing, ...sb.endRing]);
@@ -175,7 +175,7 @@ export function clash(a: Member, b: Member): Clash | null {
 
 /** תיבה חוסמת של מוצק (לסינון מהיר). */
 export function aabb(m: Member): { min: Vec3; max: Vec3 } {
-  const s = memberSolid(m);
+  const s = memberSolid(m, []);
   const pts = [...s.startRing, ...s.endRing];
   return {
     min: { x: Math.min(...pts.map((p) => p.x)), y: Math.min(...pts.map((p) => p.y)), z: Math.min(...pts.map((p) => p.z)) },

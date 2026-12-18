@@ -51,14 +51,14 @@ const r2 = (n: number) => { const v = Math.round(n * 10) / 10; return (Object.is
 const centerCache = new WeakMap<Member, Vec3>();
 function solidCenter(m: Member): Vec3 {
   const hit = centerCache.get(m); if (hit) return hit;
-  const pts = [...memberSolid(m).startRing, ...memberSolid(m).endRing];
+  const pts = [...memberSolid(m, []).startRing, ...memberSolid(m, []).endRing];
   const c = scale(pts.reduce((a, q) => add(a, q), { x: 0, y: 0, z: 0 }), 1 / Math.max(1, pts.length));
   centerCache.set(m, c); return c;
 }
 const vMidCache = new WeakMap<Member, number>();
 function vMid(m: Member): number {
   const hit = vMidCache.get(m); if (hit !== undefined) return hit;
-  const f = localFrame(m), s = memberSolid(m);
+  const f = localFrame(m), s = memberSolid(m, []);
   const vs = [...s.startRing, ...s.endRing].map((q) => dot(sub(q, m.start), f.v));
   const r = (Math.min(...vs) + Math.max(...vs)) / 2; vMidCache.set(m, r); return r;
 }
@@ -138,7 +138,7 @@ export function ventHoles(m: Member, d: DerivedModel): VentHole[] {
   if (!HOLLOW.has(pr.family) || m.kind === 'plate') return out;
   const f = localFrame(m);
   const { tMin, tMax } = axialExtent(m);
-  const s = memberSolid(m);
+  const s = memberSolid(m, []);
   const cen = s.startRing.reduce((a, q) => add(a, q), { x: 0, y: 0, z: 0 } as Vec3);
   const c0 = scale(cen, 1 / Math.max(1, s.startRing.length));
   const r0 = sub(c0, m.start);
@@ -151,7 +151,7 @@ export function ventHoles(m: Member, d: DerivedModel): VentHole[] {
   for (const id of welded) {
     const pm = d.byId.get(id);
     if (!pm || pm.kind !== 'plate') continue;
-    const ps = memberSolid(pm);
+    const ps = memberSolid(pm, []);
     const vs = [...ps.startRing, ...ps.endRing].map((q) => { const r = sub(q, m.start); return { t: dot(r, f.ex), u: dot(r, f.u) - uC, v: dot(r, f.v) - vC }; });
     const tLo = Math.min(...vs.map((q) => q.t)), tHi = Math.max(...vs.map((q) => q.t));
     const uR = Math.max(...vs.map((q) => q.u)) - Math.min(...vs.map((q) => q.u)), vR = Math.max(...vs.map((q) => q.v)) - Math.min(...vs.map((q) => q.v));
@@ -439,7 +439,7 @@ void memberSolid;
  */
 export function plateDesc(m: Member, desc: string): string {
   if (m.kind !== 'plate' || !/PL\d/.test(desc)) return desc;
-  const f = localFrame(m), s = memberSolid(m), pts = [...s.startRing, ...s.endRing];
+  const f = localFrame(m), s = memberSolid(m, []), pts = [...s.startRing, ...s.endRing];
   const ext = [f.ex, f.u, f.v].map((a) => { const w = pts.map((q) => dot(q, a)); return Math.max(...w) - Math.min(...w); }).sort((a, b) => a - b);
   const [T, W, L] = ext.map((x) => Math.round(x));
   return desc.replace(/PL\d+(?:\.\d+)?[×x]\d+(?:\.\d+)?[×x]\d+(?:\.\d+)?/, `PL${T}×${W}×${L}`);

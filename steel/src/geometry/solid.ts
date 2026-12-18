@@ -3,7 +3,7 @@ import { ShapeUtils, Vector2 } from 'three';
 import { add, cross, dot, linePlaneT, scale, sub, type Plane, type Vec3 } from '../core/vec';
 import { getProfile } from '../profiles/library';
 import type { P2 } from '../profiles/section';
-import type { Member } from '../model/types';
+import type { Member, SlotCut } from '../model/types';
 import { localFrame } from './frame';
 import { webCenterU } from './purlins';
 
@@ -24,7 +24,87 @@ export interface Solid {
  * מוצק של אלמנט: אקסטרוזיה של חתך לאורך קו הייחוס, עם חיתוכי קצה מישוריים מדויקים.
  * כל קודקוד של החתך מוקרן לאורך ציר האלמנט אל מישור החיתוך — חיתוך מישורי מדויק לפריזמה.
  */
-export function memberSolid(m: Member): Solid {
+export function memberSolid(m: Member, slots?: SlotCut[]): Solid {
+  const sl = slots ?? slotReg.get(m);
+  if (sl && sl.length) { const r = slottedSolid(m, sl); if (r) return r; }
+  return baseSolid(m);
+}
+
+/** חריצי קצה (`Connection.slots`) לפי אלמנט — נרשמים אחרי בניית החיבורים (`registerSlots`) כדי שהמוצק יחתוך אותם. WeakMap: מודל הנתונים של האלמנט לא משתנה. */
+const slotReg = new WeakMap<Member, SlotCut[]>();
+export const slotsRegisteredOf = (m: Member): SlotCut[] | undefined => slotReg.get(m);
+export function registerSlots(members: Member[], conns: { slots?: SlotCut[] }[]): void {
+  const by = new Map<string, SlotCut[]>();
+  for (const c of conns) for (const sl of c.slots ?? []) { const l = by.get(sl.memberId); if (l) l.push(sl); else by.set(sl.memberId, [sl]); }
+  for (const m of members) { const l = by.get(m.id); if (l) slotReg.set(m, l); else slotReg.delete(m); }
+}
+
+/**
+ * 1.147: חריץ בקצה פרופיל חלול (RHS/SHS/CHS) — פס ברוחב `w` (ניצב ל-`nrm`) לעומק `L` מהקצה, חותך את שני הדפנות שהפלטה עוברת בהן.
+ * בנייה בלי חיסור בוליאני: הצינור המלא מהעומק ועד הקצה השני + שני "C" פריזמטיים בעומק החריץ (חתך פחות הפס).
+ * מחזיר null (⇒ מוצק רגיל) כשהפרופיל/הגאומטריה אינם מתאימים.
+ */
+function slottedSolid(m: Member, slots: SlotCut[]): Solid | null {
+  const prof = getProfile(m.profile);
+  if (!['RHS', 'SHS', 'CHS'].includes(prof.family) || prof.outline.holes.length !== 1 || m.contour) return null;
+  const f = localFrame(m), L = f.length, [sl, ...rest] = slots;
+  const nu = dot(sl.nrm, f.u), nv = dot(sl.nrm, f.v), nn = Math.hypot(nu, nv);
+  if (nn < 0.98 || !(sl.L > 1) || !(sl.w > 0.1) || sl.L >= L * 0.8) return null;
+  const full = baseSolid(m), du = full.du, dv = full.dv;
+  const atStart = dot(sub(sl.p, m.start), f.ex) < L / 2;
+  const plane1: Plane = { point: add(sl.p, scale(f.ex, atStart ? sl.L : -sl.L)), normal: f.ex };
+  const m2: Member = { ...m, ...(atStart ? { startCut: plane1 } : { endCut: plane1 }) };
+  const A = (rest.length ? slottedSolid(m2, rest) : null) ?? baseSolid(m2);
+  // s2 = u·nu + v·nv ; a(q) = dot(q − p, nrm) = s2 + K
+  const K = dot(sub(m.start, sl.p), sl.nrm) + du * nu + dv * nv;
+  const lo = -K - sl.w / 2, hi = -K + sl.w / 2;
+  const sOf = (p: P2) => p.u * nu + p.v * nv;
+  const chain = (r: P2[], side: 1 | -1, th: number): P2[] | null => {
+    const n = r.length, flags = r.map((p) => side * (sOf(p) - th) >= 0);
+    if (flags.every(Boolean) || !flags.some(Boolean)) return null;
+    const entries = flags.filter((fl, i) => fl && !flags[(i + n - 1) % n]).length;
+    if (entries !== 1) return null;
+    const i0 = flags.findIndex((fl, i) => fl && !flags[(i + n - 1) % n]);
+    const cr = (a: P2, b: P2): P2 => { const sa = sOf(a) - th, sb = sOf(b) - th, t = sa / (sa - sb); return { u: a.u + (b.u - a.u) * t, v: a.v + (b.v - a.v) * t }; };
+    const out: P2[] = [cr(r[(i0 + n - 1) % n], r[i0])];
+    let i = i0;
+    while (flags[i % n]) { out.push(r[i % n]); i++; if (i - i0 > n) return null; }
+    out.push(cr(r[(i - 1) % n], r[i % n]));
+    return out;
+  };
+  const area = (p: P2[]) => p.reduce((t, q, i) => { const o = p[(i + 1) % p.length]; return t + q.u * o.v - o.u * q.v; }, 0);
+  const outer = prof.outline.outer, hole = prof.outline.holes[0];
+  const dist = (a: P2, b: P2) => Math.hypot(a.u - b.u, a.v - b.v);
+  const pieces: P2[][] = [];
+  for (const [side, th] of [[1, hi], [-1, lo]] as const) {
+    const oc = chain(outer, side, th), ic = chain(hole, side, th);
+    if (!oc && !ic) continue;
+    if (!oc || !ic) return null;
+    const icO = dist(oc[oc.length - 1], ic[0]) <= dist(oc[oc.length - 1], ic[ic.length - 1]) ? ic : [...ic].reverse();
+    let poly = [...oc, ...icO];
+    if (Math.sign(area(poly)) !== Math.sign(area(outer))) poly = poly.reverse();
+    pieces.push(poly);
+  }
+  if (!pieces.length) return null;
+  const placeAt = (p: P2, plane: Plane): Vec3 => {
+    const q = add(m.start, add(scale(f.u, p.u + du), scale(f.v, p.v + dv)));
+    const t = linePlaneT(q, f.ex, plane);
+    return t === null ? q : add(q, scale(f.ex, t));
+  };
+  const sPlane: Plane = atStart ? (m.startCut ?? { point: m.start, normal: f.ex }) : plane1;
+  const ePlane: Plane = atStart ? plane1 : (m.endCut ?? { point: m.end, normal: f.ex });
+  const tris = [...A.tris], edges = [...A.edges];
+  const pushTri = (a: Vec3, b: Vec3, c: Vec3) => tris.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);
+  const seg = (a: Vec3, b: Vec3) => edges.push(a.x, a.y, a.z, b.x, b.y, b.z);
+  for (const poly of pieces) {
+    const S = poly.map((p) => placeAt(p, sPlane)), E = poly.map((p) => placeAt(p, ePlane)), n = poly.length;
+    for (let i = 0; i < n; i++) { const j = (i + 1) % n; pushTri(S[i], S[j], E[j]); pushTri(S[i], E[j], E[i]); seg(S[i], S[j]); seg(E[i], E[j]); seg(S[i], E[i]); }
+    for (const [a, b, c] of ShapeUtils.triangulateShape(poly.map((p) => new Vector2(p.u, p.v)), [])) { pushTri(S[a], S[c], S[b]); pushTri(E[a], E[b], E[c]); }
+  }
+  return { tris, edges, startRing: full.startRing, endRing: full.endRing, du, dv };
+}
+
+function baseSolid(m: Member): Solid {
   const prof = getProfile(m.profile);
   const f = localFrame(m);
   if (m.contour && m.contour.length >= 3 && prof.family === 'PL') return contourSolid(m, f, prof.dims.t);

@@ -69,7 +69,7 @@ export function parseSiteKey(k: string): { id: string; end: End } { const i = k.
 
 /** תיבת החתך של אלמנט במערכת המקומית שלו */
 function secBox(m: Member) {
-  const prof = getProfile(m.profile), s = memberSolid(m);
+  const prof = getProfile(m.profile), s = memberSolid(m, []);
   const us = prof.outline.outer.map((p) => p.u + s.du), vs = prof.outline.outer.map((p) => p.v + s.dv);
   return { u0: Math.min(...us), u1: Math.max(...us), v0: Math.min(...vs), v1: Math.max(...vs) };
 }
@@ -120,7 +120,7 @@ function rayHit(o: Vec3, d: Vec3, m: Member): { t: number; n: Vec3; depth: numbe
 /** כניסת הקרן למתאר החתך האמיתי (מערכת מקומית u,v של המארח) — לחתך I/U שבו פני התיבה אינם פני החומר. null כשאין שוני מהתיבה */
 function trueHit(o: Vec3, d: Vec3, m: Member, tBox: number): { t: number; n: Vec3 } | null {
   const { f } = rayGeom(m);
-  const prof = getProfile(m.profile), s = memberSolid(m);
+  const prof = getProfile(m.profile), s = memberSolid(m, []);
   const ring = prof.outline.outer.map((p) => ({ u: p.u + s.du, v: p.v + s.dv }));
   const r0 = sub(o, m.start);
   const p0 = { u: dot(r0, f.u), v: dot(r0, f.v) }, dd = { u: dot(d, f.u), v: dot(d, f.v) };
@@ -722,6 +722,7 @@ export function buildDetail(site: Site, det: CustomDetail, opts: { connId?: stri
         if (top || bottom) main.cope = { ...(main.cope ?? {}), [s.end]: { ...(top ? { top } : {}), ...(bottom ? { bottom } : {}), r: rr } };
         issues.push({ code: 'CD_COPE_PROD', severity: 'info', elementId: cid, message: `פרט ${det.name}: קיטום קצה מופיע במוצק, בסימון ובהערה בשרטוט החלק; הוא אינו מצויר בקווי המתאר של שרטוט החלק והמשקל מחושב לפי חתך מלא (שמרני)` });
       } else if (op.k === 'slot') {
+        if (op.for && !det.ops.some((x) => x.id === op.for && (x.k === 'plate' || x.k === 'endplate'))) continue; // 1.147: החריץ משרת פלטה שאינה קיימת בפרט — לא נוצר
         vals[`${op.id}.L`] = ev(op.L, `${op.id}.L`, 100); vals[`${op.id}.w`] = ev(op.w, `${op.id}.w`, 12);
         // G12: החריץ נרשם כנתון ייצור על האלמנט (פתח בקצה החתוך, עומק פנימה לאורך הציר). `dir` = כיוון מישור הלשונית, ולכן הרוחב ניצב לו: dir 'a' ⇒ רוחב לאורך w, dir 'w' ⇒ לאורך a; באתר רציף אין קצה
         if (!planar) slotCuts.push({ memberId: s.main.id, p: endPt, axis: s.u, nrm: op.dir === 'w' ? s.a : s.w, L: vals[`${op.id}.L`], w: vals[`${op.id}.w`] });
@@ -1066,7 +1067,7 @@ function basePresets(): CustomDetail[] {
       params: [pBolt([12, 16, 20]), pNum('p', 'מרווח בין ברגים', 40, 150, 'ברגים'), pNum('tk', 'עובי לשונית', 6, 25, 'פלטות'), pNum('tg', 'עובי סנפיר', 6, 25, 'פלטות'), pNum('kh', 'גובה לשונית', 60, 400, 'פלטות')],
       ops: [
         { k: 'cut', id: 'C1', kind: 'perp', at: 'cutAt' },
-        { k: 'slot', id: 'S1', L: 'ins+10', w: 'tk+2', dir: 'a' },
+        { k: 'slot', id: 'S1', L: 'ins+10', w: 'tk+2', dir: 'a', for: 'T1' },
         { k: 'plate', id: 'T1', name: 'לשונית', ref: R('main', 'end'), mode: 'stand', spin: '0', off: '-ins', shape: 'rect', w: 'cutAt - stip + ins', h: 'kh', t: 'tk', ch: '0', corners: [false, false, false, false] },
         { k: 'plate', id: 'G1', name: 'סנפיר', ref: R('host', 'hit', 'sm*cos(ang)', '-(tg+tk)/2'), mode: 'stand', spin: '0', off: '0', shape: 'rect', w: 'gw', h: 'gh', t: 'tg', ch: '0', corners: [false, false, false, false] },
         { k: 'holes', id: 'H1', ref: R('T1', 'z+', '0', 'sm - (cutAt - T1.w/2 + ins)'), rows: '1', cols: '2', px: 'p', py: '60', d0: 'd0' },
