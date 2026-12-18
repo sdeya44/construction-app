@@ -203,6 +203,7 @@ function Studio({ siteKey: key }: { siteKey: string }) {
   const [fx, setFx] = useState<FxTarget | null>(null);
   const [fxTokens, setFxTokens] = useState<string[]>([]);
   const [showDims, setShowDims] = useState(true);
+  const [tagAll, setTagAll] = useState(false); // 1.148: ברירת מחדל — רק מידות הרכיב הנבחר; "הכול" מציג גם מידות האלמנטים והאתר
   const [dimMode, setDimMode] = useState<'stick' | 'lines'>('stick');
   const pKey = parseSiteKey(preview);
   const pMain = base.byId.get(pKey.id);
@@ -601,8 +602,9 @@ function Studio({ siteKey: key }: { siteKey: string }) {
           <div className="views4" aria-label="סגנון תצוגה">{(Object.keys(modes) as Finish[]).map(f=><button key={f} disabled={f==='split'&&(!res.plates.size||!!armed||picking||!!fx||surface)} data-testid={f==='ray'?'ghost31':'style-'+f} aria-pressed={finish===f} onClick={()=>{setFinish(f===finish?'steel':f);editDirect(null);adjusting(false);setTagInfo(null);setHl([])}}><i className={'v4-'+f}/>{modes[f]}</button>)}</div>
           {finish==='split'&&<div className="split4"><b>המחשת פירוק</b><input type="range" aria-label="מרחק פירוק" min="10" max="155" value={spread} onChange={e=>explode(+e.target.value)}/><button onClick={()=>setFinish('steel')}>חזרה לעריכה</button></div>}
           <Viewer finish={finish} fine={fine} spread={spread} ctxPlate={(() => { const o = det.ops.find((x) => x.id === sel); return o && o.k === 'plate' ? { id: o.id, name: o.name || 'פלטה', w: o.w, h: o.h, t: o.t } : null; })()} onResize={resizeOp} onField={(f, v) => sel && patchOp(sel, { [f]: v })} onDup={() => { const r = stackPlate(det, sel!); if ('error' in r) setMsg(r.error); else { setDet(() => r.det); setSel(r.sel); } }} onDel={() => { if (sel) { delOp(sel); setSel(null); } }} hl={hl} res={res} site={site} others={surface?[...nearMembers,...others.filter(x=>!structural(x))]:neighbors} focusMember={surface?activeMember:''} picking={picking} sel={sel} armed={picking?'plate:rect':armed} onSelect={setSel} onPlace={(h) => { if(picking){pickSkin(h);return} if (armed && place(armed, h)) setArmed(null); }} onMove={moveSel}
-            tags={showDims || fx ? (() => { const base = adv && dimMode === 'stick' && stickTags.length ? stickTags : tags; return sel && !fx ? base.filter((t) => t.grp === sel || ((adv || !plate) && t.grp === 'site')) : base; })() : []} tagLabel={(k) => !adv && !fx ? fmt(res.values[k]) : `${varLabel(k, det)} = ${fmt(res.values[k])}`} onTag={onTag} pickMode={!!fx} />
-          <button className={`btn small studio-dims${showDims ? ' on' : ''}`} onClick={() => setShowDims(!showDims)} data-testid="ds-dims">{showDims?'הסתר מידות':'הצג מידות'}</button>
+            tags={showDims || fx ? (() => { const base = adv && dimMode === 'stick' && stickTags.length ? stickTags : tags; return sel && !fx && !tagAll ? base.filter((t) => t.grp === sel) : base; })() : []} tagLabel={(k) => !adv && !fx ? fmt(res.values[k]) : `${varLabel(k, det)} = ${fmt(res.values[k])}`} onTag={onTag} pickMode={!!fx} />
+          <button className={`btn small studio-dims${showDims ? ' on' : ''}`} onClick={() => setShowDims(!showDims)} data-testid="ds-dims">{showDims?'הסתר מידות':'הצג מידות'}</button>{showDims&&sel&&<button className={`btn small studio-tagall${tagAll?' on':''}`} onClick={()=>setTagAll(!tagAll)} data-testid="ds-tagall" title="בחירת היקף המידות על המודל: הרכיב הנבחר בלבד, או כל המידות (כולל האלמנטים והאתר)">{tagAll?'מידות: הכול':'מידות: הנבחר'}</button>}
+          {res.issues.some(i=>i.code==='CLASH')&&<button className="clash4" data-testid="ds-clash-badge" onClick={()=>{const c=res.issues.find(i=>i.code==='CLASH');const id=c?.elementId?c.elementId.slice(res.conn.id.length+1).split('.')[0]:'';if(id&&det.ops.some(o=>o.id===id))setSel(id)}} title="מסומנים באדום בבמה — לחיצה בוחרת את הרכיב">⚠ {(n=>n===1?'התנגשות אחת':n+' התנגשויות')(res.issues.filter(i=>i.code==='CLASH').length)}</button>}
           {finish!=='split'&&selectedOp?.k==='plate'&&!armed&&!picking&&!direct&&!fx&&<div className="context4">
             {adjust&&<form className="move4" onSubmit={e=>{e.preventDefault();const data=new FormData(e.currentTarget);
               const n=(field:string)=>Number(data.get(field));const ref=selectedOp.ref;
@@ -664,7 +666,7 @@ function Studio({ siteKey: key }: { siteKey: string }) {
           {adv && <ParamsCard det={det} res={res} setDet={setDet} />}
           <section className="ss-card" data-grp="checks"><h4>בדיקות</h4>
             <ul className="ss-checks" data-testid="ds-checks">
-              {res.issues.filter((i) => i.severity !== 'info').map((i, k) => <li key={k} className={i.severity}>{i.message.replace(/^פרט [^:]*: /, '').replace(/< 1\.2·d0 = (\d+) מ"מ/, '— נדרש לפחות $1 מ"מ (1.2 × קוטר החור)')}{i.code === 'CD_BOLT' && <span className="hint" data-testid="ds-hint-bolt"> ← הפלטות כנראה לא נפגשות: "פלטה זהה מעליה" או "הצמד את קצה האלמנט אליה" בפלטה שנבחרה.</span>}{i.studioFix && <> <button className="btn small" data-testid="ds-fix" onClick={() => { const f = i.studioFix!; const r = growPlate(det, f.op, f.field, f.add); if ('error' in r) setMsg(r.error); else { setDet(() => r.det); setSel(r.sel); setMsg(''); } }}>תקן: {i.studioFix.label}</button></>}</li>)}
+              {res.issues.filter((i) => i.severity !== 'info').map((i, k) => <li key={k} className={i.severity+(i.code==='CLASH'?' clickable':'')} onClick={i.code==='CLASH'?()=>{const id=i.elementId?i.elementId.slice(res.conn.id.length+1).split('.')[0]:'';if(id&&det.ops.some(o=>o.id===id))setSel(id)}:undefined}>{i.message.replace(/^פרט [^:]*: /, '').replace(/< 1\.2·d0 = (\d+) מ"מ/, '— נדרש לפחות $1 מ"מ (1.2 × קוטר החור)')}{i.code === 'CD_BOLT' && <span className="hint" data-testid="ds-hint-bolt"> ← הפלטות כנראה לא נפגשות: "פלטה זהה מעליה" או "הצמד את קצה האלמנט אליה" בפלטה שנבחרה.</span>}{i.studioFix && <> <button className="btn small" data-testid="ds-fix" onClick={() => { const f = i.studioFix!; const r = growPlate(det, f.op, f.field, f.add); if ('error' in r) setMsg(r.error); else { setDet(() => r.det); setSel(r.sel); setMsg(''); } }}>תקן: {i.studioFix.label}</button></>}</li>)}
               {!res.issues.some((i) => i.severity !== 'info') && <li className="ok">אין התנגשויות ואין שגיאות. {res.conn.bolts.length ? `${res.conn.bolts.length} ברגים · ` : ''}{res.conn.welds.filter((w) => w.location === 'shop').length} ריתוכי מסגריה</li>}
             </ul>
           </section>
@@ -1236,7 +1238,7 @@ function Viewer({ finish,fine,spread,picking,focusMember,ctxPlate, onResize, onF
       m.polygonOffset=true;m.polygonOffsetFactor=1;m.polygonOffsetUnits=1;
     }
     if(ghost)for(const m of [mats.main,mats.host]){m.transparent=true;m.opacity=.18;m.depthWrite=false}
-    const clashIds = new Set(res.issues.filter((i) => i.code === 'CLASH').map((i) => i.elementId));
+    const clashIds = new Set(res.issues.filter((i) => i.code === 'CLASH').flatMap((i) => [i.elementId, ...(i.relatedIds ?? [])]));
     const add3 = (m: Member, mat: THREE.Material, ud: Record<string, unknown>, edges = true) => {
       let s; try { s = memberSolid(m, res.conn.slots?.filter((x) => x.memberId === m.id)); } catch {failed.push(m.id); return; }
       const pg=ud.role==='plate'?res.plates.get(String(ud.op)):null;
@@ -1265,8 +1267,8 @@ function Viewer({ finish,fine,spread,picking,focusMember,ctxPlate, onResize, onF
       const ex = scale(d, 1 / L), t = dot(sub(site.P, m.start), ex), a = Math.max(0, t - 1200), b = Math.min(L, t + 1200);
       return { ...m, start: add(m.start, scale(ex, a)), end: add(m.start, scale(ex, b)), startCut: a > 1 ? undefined : m.startCut, endCut: b < L - 1 ? undefined : m.endCut };
     };
-    if (site.host) add3(crop(site.host), mats.host, { role: 'host' });
-    add3(crop(res.main), mats.main, { role: 'main' });
+    if (site.host) add3(crop(site.host), clashIds.has(site.host.id) ? mats.clash : mats.host, { role: 'host' });
+    add3(crop(res.main), clashIds.has(res.main.id) ? mats.clash : mats.main, { role: 'main' });
     for (const m of res.members) {
       const op = m.id.slice(res.conn.id.length + 1).split('.')[0];
       if (m.kind === 'bolt') { const bop = op; add3(m, [sel, ...hl].some((q) => q && res.conn.bolts.some((b) => b.id.startsWith(`${res.conn.id}.${q}.`) && m.id.startsWith(b.id))) ? mats.sel : /\.(N|W|W2)$/.test(m.id)?mats.nut:mats.bolt, { role: 'bolt', op: bop }, true); continue; }

@@ -125,3 +125,8 @@
 .k4 .op-embed{margin-top:10px;padding-top:10px;border-top:1px solid #dfe7f2;display:flex;flex-direction:column;gap:6px}
 .k4 .k3part .op-embed .ef,.k4 .k3part .op-embed .ss-row{width:100%}
 .k4 .k3part .op-embed button{width:auto;margin-top:0}
+/* 1.148: מתג היקף מידות + תג התנגשות על הבמה */
+.k4 .studio-tagall{position:absolute;top:122px;right:14px;z-index:4}
+.k4 .clash4{position:absolute;top:92px;left:50%;transform:translateX(-50%);z-index:8;background:#b3261e;color:#fff;border:1px solid #ff9a90;border-radius:999px;padding:6px 16px;font:bold 13px inherit;box-shadow:0 4px 14px #b3261e66;cursor:pointer;animation:clash4p 1.6s ease-in-out infinite}
+@keyframes clash4p{50%{box-shadow:0 4px 22px #ff5a4d}}
+.k4 .ss-checks li.error.clickable{cursor:pointer}.k4 .ss-checks li.error.clickable:hover{background:#fde9e6}

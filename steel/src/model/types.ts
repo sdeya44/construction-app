@@ -980,6 +980,8 @@ export interface ValidationIssue {
   severity: Severity;
   message: string;
   elementId?: string;
+  /** אלמנטים נוספים הקשורים לממצא (בהתנגשות: הצד השני) — להדגשה בתצוגה */
+  relatedIds?: string[];
   field?: string;
   /** הצעת תיקון בלחיצה: עדכון פרמטרי פטות לסט מסוים */
   fix?: { label: string; purlinKey: string; patch: Partial<PurlinSideParams> };

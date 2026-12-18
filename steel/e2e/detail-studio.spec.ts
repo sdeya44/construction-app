@@ -339,3 +339,35 @@ test('DS-ONECARD: בעריכה מקצועית כרטיס הרכיב אחד — �
   await expect(page.getByRole('heading', { name: /^פלטה\s*F1/ })).toHaveCount(0); // אין כותרת כפולה בכרטיס נפרד
   expect(errors).toEqual([]);
 });
+
+test('DS-TAGSCOPE: עם רכיב נבחר מוצגות על המודל רק המידות שלו; "מידות: הכול" מוסיף את מידות האלמנטים והאתר', async ({ page }) => {
+  const errors = await boot(page);
+  await openStudio(page);
+  await page.getByTestId('ds-op-F1').click();
+  await expect(page.getByTestId('tag-F1.w')).toBeVisible();
+  await expect(page.getByTestId('tag-mb')).toHaveCount(0);
+  await expect(page.getByTestId('ds-tagall')).toContainText('הנבחר');
+  await page.getByTestId('ds-tagall').click();
+  await expect(page.getByTestId('ds-tagall')).toContainText('הכול');
+  await expect(page.getByTestId('tag-F1.w')).toBeVisible();
+  await expect(page.getByTestId('tag-mb')).toHaveCount(1);
+  expect(errors).toEqual([]);
+});
+
+test('DS-CLASH: התנגשות מודגשת — תג אדום על הבמה, מונה בניווט, שני הצדדים באדום, ושורת הבדיקה בוחרת את הרכיב', async ({ page }) => {
+  const errors = await boot(page);
+  await openStudio(page);
+  await page.getByTestId('ds-op-F1').click();
+  await expect(page.getByTestId('ds-clash-badge')).toHaveCount(0);
+  const cb = page.locator('label[title*="נחתך במישור פני המארח"] input[type=checkbox]');
+  await cb.uncheck();
+  await expect(page.getByTestId('ds-clash-badge')).toBeVisible();
+  await expect(page.getByTestId('ds-clash-badge')).toContainText('התנגשות');
+  await expect(page.getByTestId('cs-sidenav').getByRole('button', { name: /בדיקות/ })).toContainText('1');
+  await page.getByTestId('ds-op-T1').click();
+  await page.getByTestId('ds-clash-badge').click();
+  await expect(page.getByTestId('ds-op-F1')).toHaveClass(/sel/);
+  await cb.check();
+  await expect(page.getByTestId('ds-clash-badge')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
