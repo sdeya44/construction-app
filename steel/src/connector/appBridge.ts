@@ -65,7 +65,7 @@ export function boltRuleIssues(o: { detName: string; elementId: string; label: s
 /** קודי מנוע ← קודי QA של S11; קוד שאינו ממופה נשמר כמות שהוא */
 const QA_OF: Record<string, string> = {
   CLASH: 'QA-CLASH', BOLT_OUTSIDE: 'QA-HOLE-OUT', CD_BOLT: 'QA-BOLT-MISS', CD_EXPR: 'QA-GEOM-INVALID', CD_OUTLINE: 'QA-GEOM-INVALID',
-  PROFILE: 'QA-PROFILE-CHANGED', BOLT_ACCESS: 'QA-ACCESS', CD_MISSING: 'QA-REF-LOST',
+  PROFILE: 'QA-PROFILE-CHANGED', BOLT_ACCESS: 'QA-ACCESS', CD_MISSING: 'QA-REF-LOST', CD_OWNER: 'QA-REF-LOST',
 };
 
 export function issuesToQa(issues: readonly ValidationIssue[], checked = true): QaInput {

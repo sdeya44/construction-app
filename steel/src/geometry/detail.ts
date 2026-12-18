@@ -773,9 +773,21 @@ export function applyCustomDetails(project: Project, members: Member[], connecti
     const site = findSite(sees(), m, end, ctx);
     if (!site) continue;
     // הסרת חלקי חיבור קיימים בקצה הזה
-    const ownConn = site.cross?.conn ?? own[key] ?? site.mid?.conn;
-    const kill = partsToReplace(members, connections, m, site.E, site.O, ownConn, index);
-    if (ownConn) { const i = connections.findIndex((c) => c.id === ownConn); if (i >= 0) connections.splice(i, 1); }
+    // בעלות: החיבור שהקצה הזה שייך לו — מפורש (חציה/אמצע/מתכון) או נגזר (אלמנט + סוג + קרבה). לא נמחק דבר לפי קרבה בלבד
+    const explicit = site.cross?.conn ?? own[key] ?? site.mid?.conn;
+    let owners: string[] = explicit ? [explicit] : [];
+    if (!explicit) {
+      const o = siteOwner(connections, index, m, site);
+      if ('error' in o) { issues.push({ code: 'CD_OWNER', severity: 'error', elementId: id, message: `${key} · ${o.error}` }); continue; }
+      owners = o.ids;
+    }
+    const kill = new Set<string>();
+    for (const oc of owners) for (const x of partsToReplace(members, connections, m, site.E, site.O, explicit ? oc : undefined, index, explicit ? undefined : oc)) kill.add(x);
+    // חלק שחיבור אחר משתמש בו — לא נמחק בשקט: ההחלפה נעצרת וממתינה לתכנון משותף
+    const shared = explicit ? null : sharedWithOthers(connections, kill, owners);
+    if (shared) { issues.push({ code: 'CD_OWNER', severity: 'error', elementId: id, message: `${key} · החלק ${shared.part} משותף גם לחיבור ${shared.conn} — ההחלפה נעצרה. יש לתאם את שני החיבורים לפני ההחלפה` }); continue; }
+    // בעלים מפורש מוסר כולו; בעלים נגזר מאבד רק את חלקי הקצה הזה — והחיבור נמחק בניקוי שלמטה כשלא נשאר בו דבר (קצה שני של אותו חיבור נשאר עד שיוחלף)
+    if (explicit) { const i = connections.findIndex((c) => c.id === explicit); if (i >= 0) connections.splice(i, 1); }
     const touched = new Set<Connection>();
     for (const c of connections) {
       if (!c.parts.some((p) => kill.has(p)) && !c.bolts.some((b) => kill.has(b.id))) continue;
@@ -804,7 +816,7 @@ export function applyCustomDetails(project: Project, members: Member[], connecti
       const pp = parseSiteKey(pk), pm = members.find((x) => x.id === pp.id), ps = pm ? findSite(members, pm, pp.end, ctx) : null;
       if (ps) extra = buildDetail(ps, det, { material: project.building.material, others, overrides: ovr(pk) }).members.filter((x) => x.kind === 'plate');
     }
-    const r = buildDetail(site2, det, { material: project.building.material, others, overrides: ovr(key), extra, ...(site2.mid && ownConn ? { connId: ownConn } : {}) });
+    const r = buildDetail(site2, det, { material: project.building.material, others, overrides: ovr(key), extra, ...(site2.mid && explicit ? { connId: explicit } : {}) });
     const k = members.findIndex((x) => x.id === m.id);
     if (k >= 0) {
       const merged: Member = site2.cross || site2.mid ? r.main : { ...members[k]!, ...(end === 'start' ? { start: r.main.start, startCut: r.main.startCut } : { end: r.main.end, endCut: r.main.endCut }), ...(copeOf(r.main, end) ? { cope: { ...(members[k]!.cope ?? {}), [end === 'start' ? 'start' : 'end']: copeOf(r.main, end) } } : {}), connId: r.main.connId };
@@ -845,8 +857,44 @@ function recipeSites(project: Project, connections: Connection[]): { assign: Rec
   return { assign, params, pairs, own, anchors };
 }
 
+/** סוגי חיבור שאינם "חיבור הקצה" של אלמנט ראשי כללי: תושבות/אחוזות פטה, הצלבות ואלכסונים — אסור שיימחקו בגלל קרבה בלבד */
+const NOT_END_OWNER = new Set(['purlin-cleat', 'purlin-splice', 'brace-cross', 'brace']);
+/** חיבורי קצה "קלאסיים": בכל קצה יש לכל היותר אחד. שאר הסוגים (למשל `knee` — אגד B, מסבך נעילה, צלעות) נבנים כמכלול של כמה חיבורים בקצה */
+const CLASSIC_END = new Set(['eave', 'ridge', 'base', 'brace-end', 'rafter-side']);
+/**
+ * מי הבעלים של חיבור הקצה: חיבורים מחושבים (לא פרט מותאם) שהאלמנט הראשי חבר בהם וחלק מהם יושב בקצה זה.
+ * חיבור קלאסי אחד — הוא הבעלים (חיבורי knee סמוכים נשארים); יותר מאחד — עמימות, לא בוחרים ולא מוחקים לפי קרבה;
+ * בלי קלאסי — כל חיבורי המכלול בקצה (knee) מוחלפים יחד; אפס — אין מה להחליף.
+ */
+export function siteOwner(connections: Connection[], byId: Map<string, Member>, m: Member, site: Site): { ids: string[] } | { error: string } {
+  const near = (p: Vec3) => len(sub(p, site.E)) < 800 && len(sub(p, site.E)) < len(sub(p, site.O));
+  const cands: Connection[] = [];
+  for (const c of connections) {
+    if (c.type === 'custom' || !(c.members.includes(m.id) || c.parts.includes(m.id))) continue;
+    const pts = [...c.bolts.map((b) => b.p), ...c.parts.map((id) => byId.get(id)).filter((x): x is Member => !!x && REMOVABLE.has(x.kind)).map((x) => scale(add(x.start, x.end), 0.5))];
+    if (!pts.some(near)) continue;
+    if (NOT_END_OWNER.has(c.type)) continue;
+    if (c.type === 'brace-end' && m.kind !== 'brace') continue;
+    if (c.type === 'base' && m.kind !== 'column') continue;
+    cands.push(c); // המארח הגיאומטרי (`site.host`) הוא לא בהכרח שותף החיבור (למשל פטה סמוכה בקצה קורה) — לכן לא נדרש
+  }
+  const classic = cands.filter((c) => CLASSIC_END.has(c.type));
+  if (classic.length > 1) return { error: `אין זיהוי חד־משמעי של חיבור הקצה (${classic.map((c) => c.id).join(', ')}). בחרו את החיבור במודל לפני ההחלפה` };
+  if (classic.length === 1) return { ids: [classic[0]!.id] };
+  return { ids: cands.map((c) => c.id) };
+}
+/** חלק שנמחק עם חיבורי הבעלים אך חיבור אחר (שאינו פרט מותאם) משתמש בו */
+function sharedWithOthers(connections: Connection[], kill: Set<string>, owners: string[]): { part: string; conn: string } | null {
+  for (const c of connections) {
+    if (owners.includes(c.id) || c.type === 'custom') continue;
+    for (const id of [...c.parts, ...c.bolts.map((b) => b.id)]) if (kill.has(id)) return { part: id, conn: c.id };
+    for (const w of c.welds) for (const id of w.between) if (kill.has(id)) return { part: id, conn: c.id };
+  }
+  return null;
+}
+
 /** חלקי החיבורים הקיימים בקצה האלמנט (פלטות, זוויתנים, ברגים, עיגונים) — מוחלפים בפרט המותאם */
-export function partsToReplace(members: Member[], connections: Connection[], m: Member, E: Vec3, O: Vec3, crossConn?: string, index?: Map<string, Member>): Set<string> {
+export function partsToReplace(members: Member[], connections: Connection[], m: Member, E: Vec3, O: Vec3, crossConn?: string, index?: Map<string, Member>, only?: string): Set<string> {
   if (crossConn) {
     const c = connections.find((x) => x.id === crossConn), kill = new Set<string>();
     if (c) { for (const p of c.parts) kill.add(p); for (const b of c.bolts) { kill.add(b.id); for (const k of ['H', 'S', 'N', 'W']) kill.add(`${b.id}.${k}`); } }
@@ -857,6 +905,7 @@ export function partsToReplace(members: Member[], connections: Connection[], m: 
   const byId = index ?? new Map(members.map((x) => [x.id, x]));
   for (const c of connections) {
     if (c.type === 'custom' || !(c.parts.includes(m.id) || c.members.includes(m.id))) continue;
+    if (only !== undefined && c.id !== only) continue;
     for (const pid of c.parts) {
       const pm = byId.get(pid);
       if (pm && REMOVABLE.has(pm.kind) && near(scale(add(pm.start, pm.end), 0.5))) kill.add(pid);

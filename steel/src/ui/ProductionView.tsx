@@ -119,7 +119,7 @@ export function ProductionView() {
           <span className="badge blue" data-testid="total-weight">משקל כולל {Math.round(bom.totalWeight).toLocaleString('en-US')} ק"ג</span>
           <button className="btn small" data-testid="export-dstv" title="קבצי NC1 ללייזר — פלטות בלבד (פרופילים נחתכים במסגריה). גרסת בטא, לאמת מול המכונה" onClick={() => {
             const { zip, count, unsupported } = dstvZip(p, store.state.derived, fab);
-            if (unsupported.length) { store.toast('error', `ייצוא NC1 נחסם — גאומטריה שאינה נתמכת: ${unsupported.slice(0, 3).join(' · ')}${unsupported.length > 3 ? ` (+${unsupported.length - 3})` : ''}`); return; }
+            if (unsupported.length) { store.toast('error', `ייצוא NC1 נחסם: ${unsupported.slice(0, 3).join(' · ')}${unsupported.length > 3 ? ` (+${unsupported.length - 3})` : ''}`); return; }
             const blob = new Blob([zip as BlobPart], { type: 'application/zip' });
             const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `${safeFileName(p.meta.name)}_DSTV.zip`; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
             store.toast('ok', `הופקו ${count} קבצי NC1 לפלטות (בטא — לאמת מול המכונה)`);

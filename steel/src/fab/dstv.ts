@@ -63,6 +63,38 @@ export function partToNc1(p: MarkedPart, project: Project, d: DerivedModel, qty:
   return lines.join('\r\n') + '\r\n';
 }
 
+/**
+ * קריאה חוזרת של NC1 שנכתב והשוואה לחלק: סימון, כמות, אורך, מספר חורים, מיקום וקוטר של כל חור.
+ * ⚠ שיכון הנחות: הציפיות מחושבות מאותו חלק ואותו ייחוס קואורדינטות כמו הכתיבה — תופסת כשל כתיבה (חור שנשמט, שורה פגומה, כמות/סימון שגויים),
+ * לא טעות מוסכמה משותפת, ואינה מאמתת את קונטור ה-AK. אי-התאמה — שגיאה (לא קובץ שגוי בשקט).
+ */
+export function verifyNc1(raw: string, p: MarkedPart, d: DerivedModel, qty: number): string {
+  const fail = (why: string): never => { throw new Error(`אי התאמה בקריאה חוזרת של NC1 · ${p.mark} · ${why}`); };
+  const lines = raw.split(/\r?\n/).map((x) => x.trim());
+  if (lines.at(0) !== 'ST') fail('חסר ST');
+  const end = lines.lastIndexOf('EN');
+  if (end < 0) fail('חסר EN');
+  if (lines[5] !== p.mark) fail(`סימון ${lines[5]}`);
+  if (Number(lines[7]) !== qty) fail(`כמות ${lines[7]}`);
+  if (Math.abs(Number(lines[10]) - p.length) > 0.006) fail(`אורך ${lines[10]}`);
+  const bo = lines.indexOf('BO');
+  const rows = bo < 0 ? [] : lines.slice(bo + 1, end).filter((x) => x !== '');
+  const want = p.holes.filter((h) => h.face !== 'section');
+  if (rows.length !== want.length) fail(`חורים ${rows.length} במקום ${want.length}`);
+  const m = d.byId.get(p.memberId);
+  if (p.kind === 'plate' && m) {
+    const pc = plateContour(m);
+    const f = localFrame(m), s = cachedSolidPure(m);
+    const umin = Math.min(...[...s.startRing, ...s.endRing].map((q) => dot(sub(q, m.start), f.u)));
+    const eq = (a: string | undefined, b: number) => Math.abs(Number(a) - b) < 0.006;
+    rows.forEach((row, i) => {
+      const [face, x, y, dia] = row.split(/\s+/), h = want[i]!;
+      if (face !== 'v' || !eq(dia, h.d) || !eq(x, pc ? h.t + p.t0 - pc.smin : h.t) || !eq(y, h.c - (pc ? pc.umin : umin))) fail(`חור ${i + 1}`);
+    });
+  }
+  return raw;
+}
+
 /** קונטור פלטה בקואורדינטות NC1 (מוסט לפינה 0,0) — F5-02. null = מלבן (ללא קונטור חופשי). */
 function plateContour(m: { contour?: { s: number; u: number }[] } | undefined): { pts: [number, number][]; smin: number; umin: number } | null {
   const c = m?.contour;
@@ -89,16 +121,26 @@ export function nc1Unsupported(_project: Project, d: DerivedModel, fab: Fabricat
   return out;
 }
 
+/** קודים שחוסמים ייצוא גם כשהם באזהרה: בורג שלא עובר בשני חלקים, פרט שלא נמצא/לא תקין, בורג מחוץ לחלק */
+const NC1_CRITICAL = new Set(['CD_BOLT', 'CD_MISSING', 'CD_EXPR', 'CD_OUTLINE', 'BOLT_OUTSIDE']);
+/** שער ייצוא NC1: שגיאות במודל, או מודל בלי פלטות לייצא — הייצוא נחסם (התראות ברמת אזהרה/מידע אינן חוסמות) */
+export function nc1Gate(d: DerivedModel, fab: Fabrication): string[] {
+  const out = d.issues.filter((i) => i.severity === 'error' || NC1_CRITICAL.has(i.code)).map((i) => `${i.severity === 'error' ? 'שגיאה' : 'תקלה קריטית'} במודל: ${i.message}`);
+  if (!fab.parts.some((p) => p.kind === 'plate')) out.push('אין פלטות לייצוא');
+  return out;
+}
+
 /** קובץ ZIP עם NC1 לכל סימון פלטה — **פלטות בלבד** (הלייזר חותך פלטות; פרופילים נחתכים במסגריה לפי שרטוט החלק, ולכן אינם בייצוא; ללא מוטות עיגון). `partToNc1` עצמו עדיין יודע פרופילים (בדיקות). */
 export function dstvZip(project: Project, d: DerivedModel, fab: Fabrication): { zip: Uint8Array; count: number; unsupported: string[] } {
-  const unsupported = nc1Unsupported(project, d, fab);
+  const unsupported = [...nc1Gate(d, fab), ...nc1Unsupported(project, d, fab)];
   if (unsupported.length) return { zip: zipSync({}), count: 0, unsupported }; // F5-08: אין ייצוא חלקי/שגוי
   const byMark = new Map<string, MarkedPart[]>();
   for (const p of fab.parts) byMark.set(p.mark, [...(byMark.get(p.mark) ?? []), p]);
   const files: Record<string, Uint8Array> = {};
   for (const [mark, ps] of byMark) {
     if (ps[0].kind !== 'plate') continue;
-    files[`${mark}.nc1`] = strToU8(partToNc1(ps[0], project, d, ps.length));
+    try { files[`${mark}.nc1`] = strToU8(verifyNc1(partToNc1(ps[0], project, d, ps.length), ps[0], d, ps.length)); }
+    catch (e) { return { zip: zipSync({}), count: 0, unsupported: [(e as Error).message] }; } // כשל כתיבה/קריאה חוזרת — אין ייצוא חלקי
   }
   return { zip: zipSync(files, { level: 6 }), count: Object.keys(files).length, unsupported };
 }
