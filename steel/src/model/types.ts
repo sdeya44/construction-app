@@ -677,6 +677,8 @@ export interface Project {
   connDefaults?: Partial<Record<import('./connRegistry').ConnFamily, string>>;
   /** שיוך פרט מותאם לקצה אלמנט: "מזהה אלמנט|start" או "|end" ⇒ מזהה פרט */
   detailAssign?: Record<string, string>;
+  /** בחירת בעלי חיבור הקצה במפורש (1.143): מפתח אתר ⇒ מזהה חיבור מחושב שיוחלף. אופציונלי — אין מיגרציה; חיבור שנעלם ⇒ CD_OWNER (בחירה מחדש) */
+  detailOwner?: Record<string, string>;
   /** ערכי פרמטרים למופע (מתכון v2): "מזהה אלמנט|start/end" ⇒ { שם משתנה ⇒ ערך }. דורסים את ברירות המחדל של הפרט */
   detailParams?: Record<string, Record<string, number>>;
   /** הודעות שהוסתרו: "קוד|*" לסוג שלם, או מפתח הודעה (issueKey) */

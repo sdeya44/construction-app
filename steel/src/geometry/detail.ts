@@ -776,7 +776,12 @@ export function applyCustomDetails(project: Project, members: Member[], connecti
     // בעלות: החיבור שהקצה הזה שייך לו — מפורש (חציה/אמצע/מתכון) או נגזר (אלמנט + סוג + קרבה). לא נמחק דבר לפי קרבה בלבד
     const explicit = site.cross?.conn ?? own[key] ?? site.mid?.conn;
     let owners: string[] = explicit ? [explicit] : [];
-    if (!explicit) {
+    const chosen = project.detailOwner?.[key];
+    if (!explicit && chosen) {
+      // בחירה מפורשת של המשתמש: לא מחפשים לפי קרבה. מוחלפים חלקי הקצה הזה בלבד (כמו בעלים נגזר); חיבור שנעלם ⇒ שגיאה, לא ניחוש
+      if (!connections.some((c) => c.id === chosen && c.type !== 'custom')) { issues.push({ code: 'CD_OWNER', severity: 'error', elementId: id, message: `${key} · החיבור שנבחר (${chosen}) לא קיים עוד — יש לבחור מחדש את חיבור הקצה` }); continue; }
+      owners = [chosen];
+    } else if (!explicit) {
       const o = siteOwner(connections, index, m, site);
       if ('error' in o) { issues.push({ code: 'CD_OWNER', severity: 'error', elementId: id, message: `${key} · ${o.error}` }); continue; }
       owners = o.ids;
@@ -873,7 +878,8 @@ export function siteOwner(connections: Connection[], byId: Map<string, Member>, 
     if (c.type === 'custom' || !(c.members.includes(m.id) || c.parts.includes(m.id))) continue;
     const pts = [...c.bolts.map((b) => b.p), ...c.parts.map((id) => byId.get(id)).filter((x): x is Member => !!x && REMOVABLE.has(x.kind)).map((x) => scale(add(x.start, x.end), 0.5))];
     if (!pts.some(near)) continue;
-    if (NOT_END_OWNER.has(c.type)) continue;
+    // חיבור `brace` הוא של האלמנט עצמו כשהוא אלכסון/תמוכה (RS בין קורות, kind=beam); רק כשהראשי הוא עמוד/קורת מסגרת — האלכסון שכן ואסור למחוק אותו
+    if (NOT_END_OWNER.has(c.type) && !(c.type === 'brace' && m.kind !== 'column' && m.kind !== 'rafter')) continue;
     if (c.type === 'brace-end' && m.kind !== 'brace') continue;
     if (c.type === 'base' && m.kind !== 'column') continue;
     cands.push(c); // המארח הגיאומטרי (`site.host`) הוא לא בהכרח שותף החיבור (למשל פטה סמוכה בקצה קורה) — לכן לא נדרש

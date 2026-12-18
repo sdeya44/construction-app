@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { assignDetail } from '../src/commands/commands';
 import { newProject } from '../src/model/defaults';
 import { generate } from '../src/geometry/generate';
 import { detailPresets } from '../src/geometry/detail';
@@ -51,10 +52,6 @@ describe('SC — חוזה הסטודיו', () => {
     // הפרט התקין לא חסום, וההחלה השנייה על אותו פרויקט (בעיות קיימות) לא נחסמת בגללן
     const ok = evaluateProposal(p0, prop()); expect(ok.ok).toBe(true); if (ok.ok) expect(evaluateProposal(ok.project, prop()).ok).toBe(true);
   });
-  it('SC-06b: ownerOverrides לא ריק נדחה בגלוי (טרם נתמך) ולא מתעלמים ממנו', () => {
-    const r = evaluateProposal(p0, prop({ ownerOverrides: { 'F1.COL.L|end': 'C.EAVE.F1.L' } }));
-    expect(r.ok).toBe(false); if (!r.ok) expect(r.reason).toMatch(/ownerOverrides/);
-  });
   it('SC-07: save-copy — מזהה דטרמיניסטי: אותה החלה פעמיים לא יוצרת שני פרטים; id שונה מהמקור', () => {
     const a = evaluateProposal(p0, prop({ mode: 'save-copy' })); if (!a.ok) throw new Error('a');
     const b = evaluateProposal(a.project, prop({ mode: 'save-copy', keys: ['F1.COL.R|end'] })); if (!b.ok) throw new Error('b');
@@ -74,5 +71,44 @@ describe('SC — חוזה הסטודיו', () => {
     expect(evaluateProposal(p0, { ...prop(), contract: '9' as never }).ok).toBe(false);
     expect(evaluateProposal(p0, prop({ keys: [] })).ok).toBe(false);
     expect(evaluateProposal(p0, prop({ det: { ...det, name: ' ' } })).ok).toBe(false);
+  });
+  it('SC-10: ownerOverrides — בחירה מפורשת נשמרת ב-detailOwner, ownershipOf מדווח fixedByUser; חיבור לא קיים / לא של האלמנט נדחה', () => {
+    const r = evaluateProposal(p0, prop({ ownerOverrides: { 'F1.COL.L|end': 'C.EAVE.F1.L' } })); expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.project.detailOwner).toEqual({ 'F1.COL.L|end': 'C.EAVE.F1.L' });
+    expect(r.impact.connections.removed).toEqual(['C.EAVE.F1.L']); expect(r.impact.after.derived.connections.length).toBe(192);
+    expect(ownershipOf(r.project, r.impact.after.derived, 'F1.COL.L|end')).toMatchObject({ status: 'owned', fixedByUser: 'C.EAVE.F1.L' });
+    for (const bad of ['NOPE', 'C.RIDGE.F1']) { const x = evaluateProposal(p0, prop({ ownerOverrides: { 'F1.COL.L|end': bad } })); expect(x.ok, bad).toBe(false); }
+    expect(evaluateProposal(p0, prop({ ownerOverrides: { 'F2.COL.L|end': 'C.EAVE.F2.L' } })).ok).toBe(false); // אתר שלא ברשימת keys
+  });
+  it('SC-11: בחירה מפורשת מחליפה את החיבור שנבחר ולא את הקרוב — קורה F1.RAF.L|start עם בעלים C.EAVE.F1.L; בחירה אחרת של חיבור שבקצה', () => {
+    const d = generate({ ...p0, detailAssign: { 'F1.RAF.L|start': det.id }, customDetails: [det], detailOwner: { 'F1.RAF.L|start': 'C.EAVE.F1.L' } });
+    expect(d.connections.some((c) => c.id === 'C.EAVE.F1.L')).toBe(false);
+    expect(d.connections.length).toBe(192); expect(d.issues.filter((i) => i.code === 'CD_OWNER')).toEqual([]);
+  });
+  it('SC-12: detailOwner שהחיבור שלו נעלם ⇒ CD_OWNER (שגיאה), ownershipOf=broken, ושום חיבור לא נמחק', () => {
+    const p = { ...p0, detailAssign: { 'F1.COL.L|end': det.id }, customDetails: [det], detailOwner: { 'F1.COL.L|end': 'C.GONE' } };
+    const d = generate(p);
+    expect(d.issues.some((i) => i.code === 'CD_OWNER' && i.severity === 'error')).toBe(true);
+    expect(d.connections.length).toBe(192 - 0); expect(d.connections.some((c) => c.id === 'C.EAVE.F1.L')).toBe(true);
+    expect(ownershipOf(p, d, 'F1.COL.L|end').status).toBe('broken');
+  });
+  it('SC-13: ביטול הפרט בקצה (assignDetail null) מסיר גם את detailOwner של הקצה', () => {
+    const r = evaluateProposal(p0, prop({ ownerOverrides: { 'F1.COL.L|end': 'C.EAVE.F1.L' } })); if (!r.ok) throw new Error('x');
+    const n = assignDetail(['F1.COL.L|end'], null).run(r.project);
+    expect(n.detailOwner).toBeUndefined(); expect(n.detailAssign?.['F1.COL.L|end']).toBeUndefined();
+  });
+  it('SC-14: הארכת פטות לתושבת מותאמת רק בקצה הרלוונטי — פרט על פטה במסגרת אמצעית לא מאריך; במסגרת ראשונה — רק קצה אחד', () => {
+    const ext = (assign: Record<string, string>) => {
+      const d = generate({ ...p0, detailAssign: assign, customDetails: [det] });
+      const ys = d.members.filter((m) => m.kind === 'purlin').flatMap((m) => [m.start.y, m.end.y]);
+      return [Math.min(...ys), Math.max(...ys)];
+    };
+    const [b0, b1] = ext({}), fr = p0.building.frames;
+    expect(ext({ 'PL.L.07|x:F3': det.id })).toEqual([b0, b1]);
+    const [s0, s1] = ext({ [`PL.L.07|x:${fr[0]!.id}`]: det.id });
+    expect(s0).toBeLessThan(b0); expect(s1).toBe(b1);
+    const [e0, e1] = ext({ [`PL.L.07|x:${fr[fr.length - 1]!.id}`]: det.id });
+    expect(e0).toBe(b0); expect(e1).toBeGreaterThan(b1);
   });
 });

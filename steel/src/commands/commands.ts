@@ -784,6 +784,8 @@ export function assignDetail(keys: string[], det: CustomDetail | null): Command 
       n.detailAssign = a;
       // ערכי מופע שייכים לפרט שנבחר — החלפת פרט (או חזרה לפרט הרגיל) מאפסת אותם
       n.detailParams = dropKeys(n.detailParams, changed);
+      // ביטול הפרט בקצה — גם בחירת הבעלים שלו מתבטלת (אין יתומים)
+      if (!det && n.detailOwner) { const o = Object.fromEntries(Object.entries(n.detailOwner).filter(([k]) => !keys.includes(k))); n.detailOwner = Object.keys(o).length ? o : undefined; }
       return n;
     },
   };

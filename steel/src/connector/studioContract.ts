@@ -1,6 +1,6 @@
 /**
  * חוזה הסטודיו (1.142.0, `STUDIO_CONTRACT_VERSION = '0.1'`): הממשק היחיד שדרכו סטודיו הרכיב מבקש הקשר, מציג השפעה ומחיל.
- * כל הפונקציות כאן טהורות (לא נוגעות ב-store). אין שינוי במודל הנתונים: `ownerOverrides` ו-`Project.detailOwner` טרם קיימים (סעיף 3 בחוזה).
+ * כל הפונקציות כאן טהורות (לא נוגעות ב-store). אין שינוי במודל הנתונים: `ownerOverrides` נשמר ב-`Project.detailOwner` (1.143).
  *  - `ownershipOf`        — מי בעלי חיבור הקצה (עוטף `siteOwner`; אינו מוחק דבר)
  *  - `buildStudioContext` — מה הסטודיו מקבל על אתר
  *  - `previewImpact`      — before/after של הפרויקט המלא, פעם אחת
@@ -19,6 +19,8 @@ export interface SiteOwnership {
   /** חיבורים (מחושבים) שיוחלפו; בפרט מותאם קיים — מזהה החיבור המותאם */
   owners: string[];
   candidates: { connId: string; type: string; parts: string[] }[];
+  /** בחירה מפורשת של המשתמש (`Project.detailOwner`) */
+  fixedByUser?: string;
   reason?: string;
 }
 
@@ -38,7 +40,7 @@ export interface StudioProposal {
   keys: string[];
   /** ערכי מופע לפי אתר (= `Project.detailParams`) */
   paramValues?: Record<string, Record<string, number>>;
-  /** טרם נתמך (דורש `Project.detailOwner`): ערך לא ריק נדחה ב-`blocked` ולא מתעלמים ממנו בשקט */
+  /** siteKey ⇒ מזהה חיבור מחושב שיוחלף (נשמר ב-`Project.detailOwner`). חיבור שאינו קיים/אינו של האלמנט הראשי ⇒ נדחה */
   ownerOverrides?: Record<string, string>;
   /** apply: החלה; save-library: עדכון אותו id (משפיע על כל המופעים); save-copy: עותק עם id דטרמיניסטי */
   mode: 'apply' | 'save-library' | 'save-copy';
@@ -78,6 +80,12 @@ export function ownershipOf(project: Project, derived: DerivedModel, siteKey: st
   if (!site) return { status: 'broken', owners: [], candidates: [], reason: `לא נמצא אתר חיבור ב-${siteKey}` };
   const explicit = site.cross?.conn ?? site.mid?.conn;
   if (explicit) return { status: 'owned', owners: [explicit], candidates: [] };
+  const fixed = project.detailOwner?.[siteKey];
+  if (fixed) {
+    return base.connections.some((c) => c.id === fixed && c.type !== 'custom')
+      ? { status: 'owned', owners: [fixed], candidates: [], fixedByUser: fixed }
+      : { status: 'broken', owners: [], candidates: [], fixedByUser: fixed, reason: `החיבור שנבחר (${fixed}) לא קיים עוד — יש לבחור מחדש` };
+  }
   const index = new Map(base.members.map((x) => [x.id, x] as const));
   const o = siteOwner(base.connections, index, m, site);
   const near = (c: Connection) => ({ connId: c.id, type: c.type, parts: [...c.parts] });
@@ -123,6 +131,11 @@ function buildProject(project: Project, p: StudioProposal): { project: Project; 
     const prev = (project.customDetails ?? []).find((d) => d.id === det.id);
     if (prev) { const v = (prev.version ?? 1) + (JSON.stringify([prev.ops, prev.vars]) === JSON.stringify([det.ops, det.vars]) ? 0 : 1); n = { ...n, customDetails: (n.customDetails ?? []).map((d) => (d.id === det.id ? { ...d, version: v } : d)) }; }
   }
+  if (p.ownerOverrides && Object.keys(p.ownerOverrides).length) {
+    const o = { ...(n.detailOwner ?? {}) };
+    for (const [k, c] of Object.entries(p.ownerOverrides)) if (p.keys.includes(k)) o[k] = c;
+    n = { ...n, detailOwner: o };
+  }
   if (p.paramValues) {
     const all = { ...(n.detailParams ?? {}) };
     for (const [k, v] of Object.entries(p.paramValues)) if (p.keys.includes(k) && Object.keys(v).length) all[k] = { ...v };
@@ -160,7 +173,12 @@ export function previewImpact(project: Project, p: StudioProposal, before?: Deri
 export function evaluateProposal(project: Project, p: StudioProposal): ApplyResult {
   if (p.contract !== STUDIO_CONTRACT_VERSION) return { ok: false, reason: `גרסת חוזה לא נתמכת (${p.contract})`, blocked: [] };
   if (!p.keys.length) return { ok: false, reason: 'לא נבחרו אתרים', blocked: [] };
-  if (p.ownerOverrides && Object.keys(p.ownerOverrides).length) return { ok: false, reason: 'בחירת בעלים מפורשת (ownerOverrides) טרם נתמכת — דורשת Project.detailOwner', blocked: [] };
+  for (const [k, c] of Object.entries(p.ownerOverrides ?? {})) {
+    if (!p.keys.includes(k)) return { ok: false, reason: `ownerOverrides: ${k} אינו ברשימת האתרים של ההצעה`, blocked: [] };
+    const { id } = parseSiteKey(k), base = project.detailAssign?.[k] ? generate(withoutAssign(project, k)) : generate(project);
+    const cand = base.connections.find((x) => x.id === c);
+    if (!cand || cand.type === 'custom' || !(cand.members.includes(id) || cand.parts.includes(id))) return { ok: false, reason: `ownerOverrides: החיבור ${c} אינו חיבור מחושב של ${id}`, blocked: [] };
+  }
   if (!p.det.name.trim()) return { ok: false, reason: 'לפרט חייב להיות שם', blocked: [] };
   let impact: ImpactReport;
   try { impact = previewImpact(project, p); } catch (e) { return { ok: false, reason: e instanceof Error ? e.message : String(e), blocked: [] }; }

@@ -3,6 +3,9 @@ import { newProject } from '../src/model/defaults';
 import { generate } from '../src/geometry/generate';
 import { detailPresets, siteOwner, findSite, parseSiteKey } from '../src/geometry/detail';
 import { assignDetail } from '../src/commands/commands';
+import { defaultBuilding } from '../src/model/defaults';
+import { defaultRafterStruts } from '../src/geometry/rafterStruts';
+import { strutFinRecipe } from '../src/geometry/convRecipes';
 import type { Project } from '../src/model/types';
 
 /** בעלות על קצה (שלב 1.141): החלפת חיבור בקצה אחד לא נוגעת בחיבורים אחרים שקרובים אליו */
@@ -36,5 +39,15 @@ describe('OWN — בעלות על חיבור הקצה', () => {
     const idx = new Map(base.members.map((x) => [x.id, x]));
     expect(siteOwner(base.connections, idx, m, site)).toEqual({ ids: ['C.EAVE.F1.L'] });
     expect(siteOwner(dup, idx, m, site)).toHaveProperty('error');
+  });
+  it('OWN-06: תמוכה בין קורות (RS, kind=beam, חיבור brace) — חיבור הקצה שלה כן מוחלף (רגרסיה 1.141: נשארו פלטות כפולות)', () => {
+    const b = defaultBuilding();
+    b.bracing.rafterStruts = { ...defaultRafterStruts(), detail: 'fin', profile: 'RHS80x80x4', plateT: 10, bolts: 2, rows: [{ id: 'r1', from: 'L', toward: 'R', dist: 4000 } as never] } as never;
+    const q = { ...p0, building: b }, d0 = generate(q);
+    const before = d0.connections.filter((c) => c.parts.some((x) => x.startsWith('C.RS1.F1.A'))).length;
+    expect(before).toBe(1);
+    const d1 = generate(assignDetail(['RS1.1|start'], strutFinRecipe()).run(q));
+    expect(d1.members.some((m) => m.id.startsWith('C.RS1.F1.A.PL'))).toBe(false); // הפלטה המקורית הוסרה
+    expect(d1.connections.some((c) => c.custom?.site === 'RS1.1|start')).toBe(true);
   });
 });

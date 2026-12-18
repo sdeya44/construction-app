@@ -81,11 +81,14 @@ export function generateBase(project: Project): DerivedModel {
       return c.width / 2;
     };
     // תושבת מפרט מותאם (סטודיו) — מרווח שמרני לברגים בקצה הפטה
-    const customCleat = Object.keys(project.detailAssign ?? {}).some((k) => k.includes('|x:')) ? 80 : 0;
-    const cw = Math.max(halfW(pu.left.cleat), b.roofType === 'gable' ? halfW(pu.right.cleat) : 0, customCleat);
-    const pS = Math.max(b.purlinOverhangStart, cw), pE = Math.max(b.purlinOverhangEnd, cw);
+    // 1.143: הארכה רק בקצה שבו באמת הוחל פרט מותאם על פטה במסגרת הקיצונית (ולא בשני הקצוות עבור כל פרט `|x:` בכל מסגרת)
+    const fr = [...b.frames].sort((a, c) => a.y - c.y);
+    const xAt = (f?: { id: string }) => !!f && Object.keys(project.detailAssign ?? {}).some((k) => k.endsWith(`|x:${f.id}`));
+    const cStart = xAt(fr[0]) ? 80 : 0, cEnd = xAt(fr[fr.length - 1]) ? 80 : 0;
+    const cw = Math.max(halfW(pu.left.cleat), b.roofType === 'gable' ? halfW(pu.right.cleat) : 0);
+    const pS = Math.max(b.purlinOverhangStart, cw, cStart), pE = Math.max(b.purlinOverhangEnd, cw, cEnd);
     if (pS > b.purlinOverhangStart || pE > b.purlinOverhangEnd) {
-      issues.push({ code: 'PURLIN_EXT', severity: 'info', message: `לידיעה, אין צורך בפעולה: הפטות בולטות ${cw} מ"מ מעבר למסגרות הקיצוניות, עד קצה הזוויתן, כדי ששני הברגים יעברו בפטה. לשינוי — "קונזולת פטות"` });
+      issues.push({ code: 'PURLIN_EXT', severity: 'info', message: `לידיעה, אין צורך בפעולה: הפטות בולטות ${Math.max(pS > b.purlinOverhangStart ? pS : 0, pE > b.purlinOverhangEnd ? pE : 0)} מ"מ מעבר למסגרות הקיצוניות, עד קצה הזוויתן, כדי ששני הברגים יעברו בפטה. לשינוי — "קונזולת פטות"` });
     }
     bEff = { ...b, rafterOverhangLeft: exL, rafterOverhangRight: exR, purlinOverhangStart: pS, purlinOverhangEnd: pE };
   }
