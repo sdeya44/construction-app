@@ -305,3 +305,14 @@ test('DS-NAV: חלונית שמאל — ניווט דביק (רכיב/מידות
   await expect(page.getByTestId('ds-props')).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test('DS-WELDVIS: ריתוך שנוסף בסטודיו מופיע על המדגם (חרוז לאורך שפת הפלטה) גם כשאין קו מגע מחושב', async ({ page }) => {
+  const errors = await boot(page);
+  await openStudio(page);
+  await page.getByTestId('ds-op-F1').click();
+  await page.getByTestId('cs-mode').selectOption('quick');
+  const before = await page.evaluate(() => (window as any).__kspStudio.beads());
+  await page.getByTestId('cs-add-weld').click();
+  await expect.poll(() => page.evaluate(() => (window as any).__kspStudio.beads())).toBeGreaterThan(before);
+  expect(errors).toEqual([]);
+});

@@ -1268,7 +1268,23 @@ function Viewer({ finish,fine,spread,picking,focusMember,ctxPlate, onResize, onF
     if(!split)for (const o of others) add3(crop(o), o.id===focusMember||res.conn.members.includes(o.id)?mats.host:mats.other, { role: 'other' }, o.id===focusMember);
     // ריתוכים
     if(!split)for (const wd of res.conn.welds) {
-      if (len(sub(wd.to, wd.from)) < 1) continue;
+      if (len(sub(wd.to, wd.from)) < 1) {
+        // ריתוך בלי קו מגע מחושב (נקודה אחת) — תצוגה בלבד: חרוז לאורך שפת הפלטה (קצה ההצמדה לפלטת-עמידה; היקף לפלטה שטוחה/פלטת קצה)
+        const wop=curOps.current.find(o=>o.k==='weld'&&`${res.conn.id}.${o.id}`===wd.id),g=wop&&wop.k==='weld'?res.plates.get(wop.part):undefined;
+        if(!g||!g.poly.length)continue;
+        const pop=curOps.current.find(o=>o.id===g.id),stand=pop?.k==='plate'&&pop.mode==='stand';
+        const P=(x:number,y:number,z:number)=>new THREE.Vector3(g.center.x+g.X.x*x+g.Y.x*y+g.Z.x*z,g.center.y+g.X.y*x+g.Y.y*y+g.Z.y*z,g.center.z+g.X.z*x+g.Y.z*y+g.Z.z*z);
+        const x0=-g.w/2,col=wd.location==='shop'?0x9c50dc:0xe073e0,r=Math.max(2,wd.a*.8);
+        for(let i=0;i<g.poly.length;i++){
+          const a=g.poly[i],b=g.poly[(i+1)%g.poly.length];
+          if(stand&&!(Math.abs(a[0]-x0)<.5&&Math.abs(b[0]-x0)<.5))continue;
+          for(const z of stand?[-g.t/2,g.t/2]:[g.t/2]){
+            const m=new THREE.Mesh(new THREE.TubeGeometry(new THREE.LineCurve3(P(a[0],a[1],z),P(b[0],b[1],z)),1,r,8,false),new THREE.MeshStandardMaterial({color:ink?0x253544:steel?0xaebacd:col,emissive:col,emissiveIntensity:.35,metalness:.2,roughness:.4}));
+            m.userData.bead=true;world.add(m);
+          }
+        }
+        continue;
+      }
 
       const from=new THREE.Vector3().copy(wd.from),to=new THREE.Vector3().copy(wd.to);
       const n=wd.stitch?.n??1, length=from.distanceTo(to);
@@ -1321,6 +1337,8 @@ function Viewer({ finish,fine,spread,picking,focusMember,ctxPlate, onResize, onF
   // נקודת חיבור לבדיקות: מיקום מסך של נקודת עולם ומרכזי הפלטות
   (window as unknown as { __kspStudio?: unknown }).__kspStudio = {
     screenOf: (p: Vec3) => { const c = ctx.current, cv = cvRef.current; if (!c || !cv) return null; c.cam.updateMatrixWorld(); const v = new THREE.Vector3(p.x, p.y, p.z).project(c.cam); const r = cv.getBoundingClientRect(); return { x: r.left + ((v.x + 1) / 2) * r.width, y: r.top + ((1 - v.y) / 2) * r.height }; },
+    beads: () => ctx.current?.world.children.filter(o=>o.userData.bead).length??0,
+    welds: () => res.conn.welds.map(w=>({id:w.id,a:w.a,from:w.from,to:w.to,loc:w.location})),
     plate: (id: string) => res.plates.get(id)?.center ?? null,
     site: () => cbs.current.site.P,
   };
