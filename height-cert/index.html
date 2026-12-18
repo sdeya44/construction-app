@@ -92,6 +92,15 @@ main.v-home{padding-bottom:190px}
  header{background:rgba(246,242,234,.82);-webkit-backdrop-filter:blur(20px) saturate(160%);backdrop-filter:blur(20px) saturate(160%)}}
 @media(prefers-reduced-transparency:reduce){nav,header{background:#fff!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}}
 @media(prefers-reduced-motion:no-preference){.btn,.ft,.cta,nav button{transition:transform .12s ease-out,background-color .15s}.btn:active,.ft:active,.cta:active{transform:scale(.97)}}
+/* issue form: live preview + editable details */
+.dt{background:#fff;border-radius:16px;padding:4px 14px;margin:10px 0;box-shadow:var(--sh)}
+.dt>summary{cursor:pointer;font-weight:700;padding:10px 0;min-height:44px;display:flex;align-items:center}
+.dt[open]>summary{border-bottom:1px solid var(--line);margin-bottom:8px}
+.sv{display:flex;gap:8px;align-items:flex-start;font-size:13px;margin:6px 0 10px;color:var(--mut)}
+.lv{background:#d9d4c8;border-radius:12px;padding:4px;overflow:hidden}
+.lv .pagewrap{margin:4px auto;box-shadow:0 2px 10px rgba(0,0,0,.25)}
+@media(min-width:900px){.sheet.wide{max-width:1180px}.iss{display:grid;grid-template-columns:minmax(0,1fr) 480px;gap:18px;align-items:start}.iss-p{position:sticky;top:0}}
+@media print{.modal{display:none!important}}
 /* ---------- preview + print ---------- */
 #preview{position:fixed;inset:0;background:#525659;z-index:30;overflow:auto;display:none}
 #preview.on{display:block}
@@ -200,7 +209,11 @@ function certErr(date,until,topics){
   if(!date||!until)return 'חסר תאריך';if(!topics.length)return 'סמן לפחות תחום אחד';
   if(until<=date)return 'תאריך התפוגה חייב להיות אחרי תאריך מתן התעודה';
   if(until>addYears(date,2))return 'התוקף לא יכול לעלות על שנתיים';
-  if(insIssues(date).length)return 'תעודת המדריך לא בתוקף בתאריך ההדרכה';return ''}
+  return ''}
+function certWarns(date,until,topics,I){const w=[];
+  if(!topics.length)w.push('לא סומן אף תחום הדרכה');
+  if(date&&until&&until>addYears(date,2))w.push('התוקף עולה על שנתיים');
+  w.push(...insIssuesOf(I,date).map(x=>x));return w}
 function signPad(initial,cb){
   const m=modal(`<h3>חתימת העובד</h3><div class="mut">לחתום בתוך המסגרת, באצבע או בעט</div><canvas id="pad" width="900" height="300" style="width:100%;aspect-ratio:3/1;background:#fff;border:1px solid #cfcac0;border-radius:10px;touch-action:none;display:block;margin:8px 0"></canvas><div class="actions"><button class="btn" id="ok">אישור</button><button class="btn sec" id="clr">נקה</button><button class="btn sec" id="cx">ביטול</button></div>`);
   const cv=$('#pad',m),x=cv.getContext('2d');let st=(initial||[]).map(a=>a.slice()),cur=null;
@@ -223,12 +236,13 @@ function toast(t,undo){const e=document.createElement('div');e.className='toast'
   if(undo){const b=document.createElement('button');b.textContent=undo.label;b.style.cssText='margin-inline-start:12px;background:none;border:0;color:#ffd98a;font-weight:700;font-size:14px;cursor:pointer';b.onclick=()=>{undo.fn();e.remove()};e.appendChild(b)}
   document.body.appendChild(e);setTimeout(()=>e.remove(),undo?8000:2600)}
 function waLink(phone,text){let p=String(phone||'').replace(/\D/g,'');if(!p)return '';if(p.startsWith('0'))p='972'+p.slice(1);return 'https://wa.me/'+p+'?text='+encodeURIComponent(text)}
-function insIssues(onDate){
-  const I=S.instructor,o=[];
+const insIssues=onDate=>insIssuesOf(S.instructor,onDate);
+function insIssuesOf(I,onDate){
+  const o=[];
   if(!I.name)o.push('שם המדריך');if(!I.id)o.push('ת.ז. המדריך');if(!I.address)o.push('כתובת');if(!I.phone)o.push('טלפון');
   if(!I.certNo)o.push('מספר תעודת מדריך');
   if(!I.certExpiry)o.push('תוקף תעודת המדריך');
-  else if(I.certExpiry<(onDate||today()))o.push('תעודת המדריך פגה ב-'+fmt(I.certExpiry));
+  else if(I.certExpiry<(onDate||today()))o.push(onDate?'תעודת המדריך פגה ב-'+fmt(I.certExpiry)+', לפני תאריך ההדרכה':'תעודת המדריך פגה ב-'+fmt(I.certExpiry));
   return o}
 const backupDue=()=>S.certs.length>0&&(!S.lastBackup||(Date.now()-new Date(S.lastBackup))>30*864e5);
 
@@ -325,8 +339,8 @@ function homeV(){
   const L=latestAll(),cnt={ok:0,soon:0,expired:0};L.forEach(x=>cnt[st(x.until)]++);
   let h='';
   const iss=insIssues();
-  if(iss.length)h+=`<div class="banner bad"><span>לא ניתן להנפיק עד שתושלם הגדרת המדריך: ${iss.join(', ')}</span><button class="btn sm" data-act="go" data-v="settings">להגדרות</button></div>`;
-  else if(daysUntil(S.instructor.certExpiry)<=REMIND_DAYS)h+=`<div class="banner warn"><span>תעודת המדריך פגה בעוד ${daysUntil(S.instructor.certExpiry)} ימים (${fmt(S.instructor.certExpiry)}). אחרי התאריך ההנפקה תיחסם.</span></div>`;
+  if(iss.length)h+=`<div class="banner warn"><span>בהגדרות המדריך: ${iss.join(', ')}. אפשר להנפיק, תוצג אזהרה לאישור. להנפקה לתאריך קודם עדכן את הפרטים בטופס ההנפקה.</span><button class="btn sm" data-act="go" data-v="settings">להגדרות</button></div>`;
+  else if(daysUntil(S.instructor.certExpiry)<=REMIND_DAYS)h+=`<div class="banner warn"><span>תעודת המדריך פגה בעוד ${daysUntil(S.instructor.certExpiry)} ימים (${fmt(S.instructor.certExpiry)}). אחרי התאריך תוצג אזהרה בהנפקה.</span></div>`;
   h+=installBanner();
   if(backupDue())h+=`<div class="banner warn"><span>לא בוצע גיבוי ב-30 הימים האחרונים. הנתונים שמורים רק במכשיר הזה.</span><button class="btn sm" data-act="export">ייצא גיבוי</button></div>`;
   h+=`<input id="q" class="search" aria-label="חיפוש" placeholder="חיפוש עובד לפי שם, ת.ז. או מעסיק" data-q="home" value="${esc(q)}">`;
@@ -759,34 +773,82 @@ function importHist(){
 function topicsHtml(sel){return TOPICS.slice(1).map((t,i)=>`<label><input type="checkbox" name="t" value="${i+1}" ${sel.includes(i+1)?'checked':''}>(${i+1}) ${t}</label>`).join('')}
 function issueForm(ids){
   if(!ids.length)return;
-  const ws=ids.map(getW).filter(Boolean);
-  const iss=insIssues();if(iss.length){modal(`<h3>אי אפשר להנפיק</h3><p>חסר או לא תקין בהגדרות המדריך: <b>${iss.join(', ')}</b></p><div class="actions"><button class="btn" id="g">להגדרות</button></div>`).querySelector('#g').onclick=function(){this.closest('.modal').remove();go('settings')};return}
-  const m=modal(`<h3>הנפקת אישור – ${ws.length===1?esc(wName(ws[0])):ws.length+' עובדים'}</h3>
-   <form id="f"><div class="g2"><label class="fld">תאריך מתן התעודה<input type="date" name="date" value="${today()}" required></label><label class="fld">תאריך תפוגה (עד שנתיים)<input type="date" name="until" required></label></div>
-   <div class="mut">התפוגה מחושבת אוטומטית לשנתיים, וניתן לשנות אותה ידנית.</div>
+  const ws=ids.map(getW).filter(Boolean);if(!ws.length)return;
+  const one=ws.length===1,sameE=ws.every(w=>w.employerId===ws[0].employerId)&&!!getE(ws[0].employerId);
+  const I0=S.instructor,E0=sameE?getE(ws[0].employerId):null,W0=ws[0];
+  const inp=(n,l,v,a='')=>`<label class="fld">${l}<input name="${n}" value="${esc(v||'')}" ${a}></label>`;
+  const m=modal(`<h3>הנפקת אישור – ${one?esc(wName(ws[0])):ws.length+' עובדים'}</h3>
+   <form id="f" class="iss"><div class="iss-f">
+   <div class="g2"><label class="fld">תאריך מתן התעודה<input type="date" name="date" value="${today()}" required></label><label class="fld">תאריך תפוגה (עד שנתיים)<input type="date" name="until" required></label></div>
+   <div class="mut">התפוגה מחושבת אוטומטית לשנתיים, וניתן לשנות אותה ידנית. אפשר להנפיק לתאריך קודם.</div>
+   <div id="wrn"></div>
    <label class="fld">מספר סידורי${ws.length>1?' (התחלתי, מתקדם לכל עובד)':''}<input name="serial" value="${esc(nextSerial())}"></label>
    <div class="mut" style="margin:6px 0 2px"><b>תחומי ההדרכה</b> (מה שלא יסומן יימחק בדפוס) <a href="#" id="all">הכל</a> · <a href="#" id="none">נקה</a></div>
    <div class="topics">${topicsHtml(S.lastTopics||[])}</div>
+   <details class="dt"><summary>פרטי המדריך באישור זה</summary>
+    <div class="g2">${inp('i_name','שם המדריך',I0.name)}${inp('i_id','ת.ז.',I0.id,'inputmode="numeric"')}</div>
+    <div class="g3">${inp('i_certNo','מס׳ תעודה',I0.certNo,'inputmode="numeric"')}<label class="fld">בתוקף עד<input type="date" name="i_certExpiry" value="${esc(I0.certExpiry||'')}"></label>${inp('i_years','ותק (שנים)',I0.years,'inputmode="numeric"')}</div>
+    <div class="g2">${inp('i_address','כתובת',I0.address)}${inp('i_phone','טלפון',I0.phone,'inputmode="tel"')}</div>
+    <label class="sv"><input type="checkbox" id="sv_i"> שמור גם בהגדרות המדריך (ברירת מחדל: רק באישור זה)</label></details>
+   ${sameE?`<details class="dt"><summary>פרטי המעסיק באישור זה</summary>
+    <label class="fld">סוג<select name="e_type">${ETYPES.map(t=>`<option ${t===E0.type?'selected':''}>${t}</option>`).join('')}</select></label>
+    ${inp('e_typeOther','אם "אחר": פירוט',E0.typeOther)}
+    <div class="g2">${inp('e_company','שם המפעל',E0.company)}${inp('e_contact','שם ומשפחה',E0.contact)}</div>
+    <div class="g3">${inp('e_idnum','ת.ז.',E0.idnum,'inputmode="numeric"')}${inp('e_phone','טלפון',E0.phone,'inputmode="tel"')}${inp('e_zip','מיקוד',E0.zip,'inputmode="numeric"')}</div>
+    ${inp('e_address','כתובת',E0.address)}
+    <label class="sv"><input type="checkbox" id="sv_e"> שמור גם בכרטיס המעסיק</label></details>`:''}
+   ${one?`<details class="dt"><summary>פרטי העובד באישור זה</summary>
+    <div class="g3">${inp('w_last','שם משפחה',W0.last)}${inp('w_first','שם פרטי',W0.first)}${inp('w_father','שם האב',W0.father)}</div>
+    <div class="g3">${inp('w_idnum','ת.ז.',W0.idnum,'inputmode="numeric"')}${inp('w_birthYear','שנת לידה',W0.birthYear,'inputmode="numeric"')}${inp('w_profession','מקצוע',W0.profession)}</div>
+    ${inp('w_address','כתובת',W0.address)}
+    <label class="sv"><input type="checkbox" id="sv_w"> שמור גם בכרטיס העובד</label></details>`:''}
+   ${one?'':'<div class="mut">לעריכת פרטי עובד בנפרד, הנפק לעובד אחד.</div>'}
    <h2 style="margin:14px 0 2px">חתימת העובד</h2><div class="mut">בחידוש מומלץ שהעובד יחתום מחדש.</div><div id="wsl"></div>
-   <div class="actions"><button class="btn" type="submit">הנפק והצג להדפסה</button><button type="button" class="btn sec" id="cx">ביטול</button></div></form>`);
-  const D=$('[name=date]',m),U=$('[name=until]',m);
-  const sync=()=>{if(D.value)U.value=addYears(D.value,2)};sync();D.onchange=sync;
+   <div class="actions"><button class="btn" type="submit">הנפק והצג להדפסה</button><button type="button" class="btn sec" id="cx">ביטול</button></div>
+   </div><div class="iss-p"><details class="dt" id="lvd" open><summary>תצוגה חיה של הטופס</summary><div id="lv" class="lv"></div><div class="actions"><button type="button" class="btn sm sec" id="big">הגדלה</button></div></details></div></form>`);
+  m.firstChild.classList.add('wide');
+  const D=$('[name=date]',m),U=$('[name=until]',m),F=$('#f',m);
+  const val=n=>{const e=F.elements[n];return e?e.value.trim():''};
+  const pick=(pre,ks)=>ks.reduce((a,k)=>(a[k]=val(pre+k),a),{});
+  const getI=()=>pick('i_',['name','id','certNo','certExpiry','years','address','phone']);
+  const getE2=()=>sameE?pick('e_',['type','typeOther','company','contact','idnum','phone','zip','address']):null;
+  const getW2=()=>one?pick('w_',['first','last','father','idnum','birthYear','profession','address']):null;
+  const snapFor=w=>{const sn=makeSnap(w,getE(w.employerId));sn.i=getI();if(sameE)sn.e=getE2();if(one)sn.w=getW2();return sn};
+  const topicsNow=()=>[...m.querySelectorAll('[name=t]:checked')].map(c=>+c.value);
+  const tmpCert=()=>({id:'tmp',workerId:ws[0].id,date:D.value,until:U.value,topics:topicsNow(),serial:val('serial'),signature:ws[0].signature||null,snap:snapFor(ws[0])});
+  const warnsNow=()=>certWarns(D.value,U.value,topicsNow(),getI());
+  const lv=$('#lv',m);let tm=0;
+  const refresh=()=>{
+    const wr=warnsNow();$('#wrn',m).innerHTML=wr.length?`<div class="banner warn"><span><b>אזהרות (אפשר להנפיק בכל זאת):</b><br>${wr.map(x=>'• '+esc(x)).join('<br>')}</span></div>`:'';
+    if(!$('#lvd',m).open)return;
+    const t=tmpCert();lv.innerHTML=certPage(t);
+    const w=lv.clientWidth||300;lv.style.setProperty('--z',Math.min(1,(w-6)/(210*3.7795)).toFixed(3));fitFields(lv)};
+  const later=()=>{clearTimeout(tm);tm=setTimeout(refresh,120)};
+  F.addEventListener('input',later);F.addEventListener('change',later);$('#lvd',m).addEventListener('toggle',later);
+  const sync=()=>{if(D.value)U.value=addYears(D.value,2);later()};sync();D.onchange=sync;
   const wsl=()=>{$('#wsl',m).innerHTML=ws.map(w=>`<div class="row" style="padding:6px 0;border-bottom:1px solid var(--line)"><div class="grow">${esc(wName(w))}</div><div style="width:90px;height:30px">${sigSvg(w.signature,'height:30px;width:90px')}</div><button type="button" class="btn sm sec" data-sg="${w.id}">${w.signature?'חתימה מחדש':'חתימה'}</button></div>`).join('')};wsl();
-  $('#wsl',m).onclick=e=>{const b=e.target.closest('[data-sg]');if(!b)return;const w=getW(b.dataset.sg);signPad(w.signature,s=>{w.signature=s;save();wsl()})};
-  $('#all',m).onclick=e=>{e.preventDefault();m.querySelectorAll('[name=t]').forEach(c=>c.checked=true)};
-  $('#none',m).onclick=e=>{e.preventDefault();m.querySelectorAll('[name=t]').forEach(c=>c.checked=false)};
+  $('#wsl',m).onclick=e=>{const b=e.target.closest('[data-sg]');if(!b)return;const w=getW(b.dataset.sg);signPad(w.signature,s=>{w.signature=s;save();wsl();later()})};
+  $('#all',m).onclick=e=>{e.preventDefault();m.querySelectorAll('[name=t]').forEach(c=>c.checked=true);later()};
+  $('#none',m).onclick=e=>{e.preventDefault();m.querySelectorAll('[name=t]').forEach(c=>c.checked=false);later()};
+  $('#big',m).onclick=()=>{const b=modal(`<div class="actions" style="margin-top:0"><button class="btn" id="bc">סגירה</button></div><div style="overflow:auto;max-height:80vh;border-radius:10px"><div style="--z:.95;width:max-content;margin:0 auto">${certPage(tmpCert())}</div></div>`);fitFields(b);$('#bc',b).onclick=b.close};
   $('#cx',m).onclick=m.close;
-  $('#f',m).onsubmit=ev=>{ev.preventDefault();
-    const date=D.value,until=U.value,topics=[...m.querySelectorAll('[name=t]:checked')].map(c=>+c.value),s0=$('[name=serial]',m).value.trim();
+  F.onsubmit=ev=>{ev.preventDefault();
+    const date=D.value,until=U.value,topics=topicsNow(),s0=val('serial');
     const err=certErr(date,until,topics);if(err)return toast(err);
+    const wr=warnsNow();
+    if(wr.length&&!confirm('שים לב:\n'+wr.map(x=>'• '+x).join('\n')+'\n\nלהנפיק בכל זאת?'))return;
     if(daysUntil(date)>0&&!confirm('תאריך ההדרכה בעתיד. להמשיך?'))return;
     if(ws.some(w=>!w.signature)&&!confirm('לחלק מהעובדים אין חתימה. תודפס שורת חתימה ריקה לחתימה ידנית. להמשיך?'))return;
-    const yr=+date.slice(0,4),minors=ws.filter(w=>/^(19|20)\d\d$/.test(w.birthYear||'')&&yr-(+w.birthYear)<18);
+    const yr=+date.slice(0,4),minors=ws.filter(w=>{const by=one?val('w_birthYear'):w.birthYear;return /^(19|20)\d\d$/.test(by||'')&&yr-(+by)<18});
     if(minors.length&&!confirm('לפי שנת הלידה, העובדים הבאים מתחת לגיל 18: '+minors.map(wName).join(', ')+'.\nיש לוודא שמותר להעסיקם בעבודה בגובה. להמשיך?'))return;
     const sers=ws.map((w,i)=>s0?incSerial(s0,i):'');
     if(sers.some(x=>x&&S.certs.some(c=>c.serial===x))&&!confirm('מספר סידורי כבר קיים באישור אחר. להמשיך?'))return;
+    const snaps=ws.map(snapFor);
+    if($('#sv_i',m)&&$('#sv_i',m).checked)Object.assign(S.instructor,getI());
+    if(sameE&&$('#sv_e',m)&&$('#sv_e',m).checked)Object.assign(E0,getE2());
+    if(one&&$('#sv_w',m)&&$('#sv_w',m).checked)Object.assign(W0,getW2());
     const out=[];
-    ws.forEach((w,i)=>{const c={id:uid(),workerId:w.id,employerId:w.employerId,date,until,topics,serial:sers[i],signature:w.signature||null,snap:makeSnap(w,getE(w.employerId)),createdAt:new Date().toISOString()};S.certs.push(c);out.push(c.id)});
+    ws.forEach((w,i)=>{const c={id:uid(),workerId:w.id,employerId:w.employerId,date,until,topics,serial:sers[i],signature:w.signature||null,snap:snaps[i],createdAt:new Date().toISOString()};S.certs.push(c);out.push(c.id)});
     if(s0)S.nextSerialStr=incSerial(sers[sers.length-1],1);
     S.lastTopics=topics;if(!save())return;m.close();sel=new Set();render();preview(out)}}
 function certEdit(id){
@@ -807,6 +869,8 @@ function certEdit(id){
   $('#f',m).onsubmit=ev=>{ev.preventDefault();
     const date=D.value,until=U.value,topics=[...m.querySelectorAll('[name=t]:checked')].map(x=>+x.value),ser=$('[name=serial]',m).value.trim();
     const err=certErr(date,until,topics);if(err)return toast(err);
+    const wr=certWarns(date,until,topics,{...S.instructor,...((c.snap&&c.snap.i)||{})});
+    if(wr.length&&!confirm('שים לב:\n'+wr.map(x=>'• '+x).join('\n')+'\n\nלשמור בכל זאת?'))return;
     if(ser&&S.certs.some(x=>x.serial===ser&&x.id!==id)&&!confirm('מספר סידורי כבר קיים באישור אחר. להמשיך?'))return;
     Object.assign(c,{date,until,topics,serial:ser,signature:sig});if($('#rs',m).checked)c.snap=makeSnap(w,getE(c.employerId)||getE(w.employerId));if(sig&&sig!==w.signature)w.signature=sig;
     save();m.close();render();toast('נשמר')}}
