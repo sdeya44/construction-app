@@ -1,0 +1,66 @@
+/* Connection Studio 5.0 — סרגל כלים עליון, עץ מחבר, ספרייה בחלון, מצב מיקוד. תצוגה בלבד. */
+.k4[data-lay="5"]{--tb5-bg:#fff;--tb5-line:#d3deea;--tb5-ink:#173247;--tb5-teal:#087e79;--tb5-tealbg:#e3f6f3}
+.k4[data-lay="5"] .tb5{position:relative;z-index:30;display:flex;align-items:stretch;gap:4px;padding:6px 12px;background:var(--tb5-bg);border-bottom:1px solid var(--tb5-line);flex:none;color:var(--tb5-ink);flex-wrap:wrap}
+.k4 .tb5 button{font:600 12.5px/1.1 inherit;color:var(--tb5-ink,#173247);background:transparent;border:1px solid transparent;border-radius:8px;cursor:pointer}
+.k4 .tb5 button:hover:not(:disabled){background:#edf3f8}
+.k4 .tb5 button:focus-visible{outline:2px solid #0aa79d;outline-offset:2px}
+.k4 .tb5 button:disabled{opacity:.42;cursor:not-allowed}
+.k4 .tb5-fam,.k4 .tb5-sel,.k4 .tb5-dir{display:inline-flex;flex-direction:column;align-items:center;gap:3px;padding:6px 10px 5px;min-width:64px;position:relative}
+.k4 .tb5 svg{width:22px;height:22px;stroke:currentColor;stroke-width:1.6;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.k4 .tb5-fam i{position:absolute;top:4px;inset-inline-start:5px;font-size:8px;color:#70879a;font-style:normal}
+.k4 .tb5-fam.open,.k4 .tb5-fam.armed,.k4 .tb5 .on{background:var(--tb5-tealbg);color:#075d59;border-color:#b4ddd7}
+.k4 .tb5-sp{flex:1}.k4 .tb5-sep{width:1px;background:var(--tb5-line);margin:5px 4px}
+.k4 .tb5-menu{position:absolute;top:100%;inset-inline-end:auto;margin-top:2px;min-width:290px;max-width:340px;background:#fff;border:1px solid var(--tb5-line);border-radius:12px;box-shadow:0 14px 34px #10304a2b;padding:8px;z-index:60}
+.k4 .tb5-menu h4{margin:4px 8px 6px;font-size:12px;color:#5d7387}
+.k4 .tb5-note{margin:0 8px 6px;font-size:11.5px;color:#8a6a1f;background:#fbf3df;border-radius:6px;padding:5px 8px}
+.k4 .tb5-it{display:flex;width:100%;gap:11px;align-items:center;text-align:start;padding:7px 8px;min-height:50px}
+.k4 .tb5-it .tb5-art{width:50px;height:38px;flex:none;display:grid;place-items:center;background:#f2f6fa;border-radius:8px;overflow:hidden}
+.k4 .tb5-it .tb5-art svg{width:34px;height:30px}
+.k4 .tb5-tx{display:flex;flex-direction:column;gap:3px;min-width:0}.k4 .tb5-tx b{font-size:13px}.k4 .tb5-tx small{font-weight:400;color:#6a8092;font-size:11px;white-space:normal}
+.k4 .hint5{display:flex;gap:9px;align-items:center;min-height:34px;padding:5px 16px;background:#f2faf8;border-bottom:1px solid #d3e6e3;color:#235b59;font-size:12.5px;flex:none}
+.k4 .hint5.armed{background:#fff6e3;color:#7a5410;border-color:#f0dcae}
+.k4 .hint5 span{flex:1;min-width:0}.k4 .hint5 button{background:#fff;border:1px solid #c9e0dc;border-radius:7px;padding:3px 9px;font-size:12px;cursor:pointer}
+/* עץ המחבר */
+.k4 .tree5{padding:10px 10px 18px;background:#fff!important;overflow:auto}
+.k4 .t5-head{display:flex;justify-content:space-between;align-items:center;padding:2px 4px 8px}.k4 .t5-head strong{font-size:15px}
+.k4 .t5-q{width:100%;margin-bottom:6px}
+.k4 .t5-iso{background:#fff6e3;border:1px solid #f0dcae;color:#7a5410;border-radius:8px;padding:6px 9px;font-size:12px;margin:4px 0;display:flex;gap:8px;align-items:center;justify-content:space-between}
+.k4 .t5-iso button{border:1px solid #e3cb92;background:#fff;border-radius:6px;padding:3px 8px;cursor:pointer}
+.k4 .t5-grp h4{display:flex;gap:6px;align-items:center;margin:12px 4px 4px;font-size:12px;color:#5d7387;cursor:pointer;user-select:none}.k4 .t5-grp h4 span{margin-inline-start:auto;font-weight:400;font-size:11px;background:#edf2f6;border-radius:9px;padding:1px 7px}
+.k4 .t5-grp ul{list-style:none;margin:0;padding:0}
+.k4 .t5-row{border:1px solid transparent;border-radius:9px;margin:2px 0;padding:3px 4px;cursor:pointer}
+.k4 .t5-row:hover{background:#f3f7fa}
+.k4 .t5-row.sel{background:#e3f6f3;border-color:#a9d8d1}
+.k4 .t5-row.hid .t5-lab,.k4 .t5-row.hid .t5-art{opacity:.45}
+.k4 .t5-row.bad{border-inline-start:3px solid #d5a031}.k4 .t5-row.clash{border-inline-start:3px solid #d44}
+.k4 .t5-main{display:flex;align-items:center;gap:8px;min-height:38px}
+.k4 .t5-art{width:30px;flex:none}.k4 .t5-art svg{width:28px}
+.k4 .t5-lab{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.k4 .t5-lab b{font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.k4 .t5-lab small{font-size:10.5px;color:#718799;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.k4 .t5-eye{border:0;background:none;font-size:15px;cursor:pointer;color:#5d7387;padding:4px 7px;border-radius:6px}.k4 .t5-eye:hover{background:#dde8f0}.k4 .t5-eye[aria-pressed=true]{color:#a0623a}
+.k4 .t5-act{display:flex;flex-wrap:wrap;gap:4px;padding:4px 2px 6px;border-top:1px dashed #b6d6d1;margin-top:3px}
+.k4 .t5-act button{border:1px solid #c8d8d6;background:#fff;border-radius:7px;padding:4px 9px;font-size:12px;cursor:pointer}.k4 .t5-act button:disabled{opacity:.4;cursor:not-allowed}.k4 .t5-act button.danger{color:#aa403e}.k4 .t5-act button[aria-pressed=true]{background:#fff6e3;border-color:#e3cb92}
+.k4 .t5-act form{display:flex;gap:5px;width:100%}.k4 .t5-act form input{flex:1;min-width:0}
+.k4 .t5-deps{display:flex;flex-direction:column;gap:2px;width:100%;font-size:11px;color:#5d7387;margin-top:3px}
+.k4 .t5-empty{color:#6a8092;font-size:12.5px;line-height:1.7;padding:10px 6px}
+/* ספרייה בחלון */
+.lib5-bg{position:fixed;inset:0;z-index:140;background:#0f203385;display:grid;place-items:center;padding:14px}
+.lib5{background:#fff;color:#173247;border-radius:14px;width:min(980px,96vw);max-height:88vh;display:flex;flex-direction:column;box-shadow:0 18px 60px #0a1d3250;direction:rtl}
+.lib5>header{display:flex;gap:10px;align-items:center;padding:14px 16px;border-bottom:1px solid #d9e3ec}.lib5>header h3{margin:0;font-size:18px}.lib5>header input{flex:1}
+.lib5-body{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:14px;padding:14px 16px;overflow:auto}
+.lib5-col h4{margin:0 0 8px;font-size:14px}.lib5-col .sl-tool{display:flex;width:100%;margin:3px 0;padding:9px;border:1px solid #d5dfec;border-radius:10px;background:#fff;cursor:pointer;gap:8px;align-items:center;justify-content:space-between}.lib5-col .sl-tool.on,.lib5-col .sl-tool:hover{background:#e3f6f3;border-color:#0a9b92}
+.lib5-save{margin-top:12px}
+/* תפריט הקשר לפרופיל */
+.pm5-bg{position:fixed;inset:0;z-index:120}
+.pm5{position:fixed;background:#fff;border:1px solid #cddae6;border-radius:11px;box-shadow:0 12px 30px #10304a33;padding:6px;display:flex;flex-direction:column;gap:2px;min-width:190px;color:#173247;z-index:121}
+.pm5 b{font-size:12px;color:#5d7387;padding:5px 8px}.pm5 button{text-align:start;border:0;background:none;padding:8px 10px;border-radius:7px;font-size:13px;cursor:pointer}.pm5 button:hover{background:#e3f6f3}
+/* פריסה 5.0: ניקוי כפילויות מהכותרת (הפעולות עברו לסרגל העליון) */
+.k4[data-lay="5"] .studio-actions [data-testid=cs-undo],.k4[data-lay="5"] .studio-actions [data-testid=cs-redo]{display:none}
+/* מצב מיקוד */
+.k4[data-lay="5"] .studio-body.foc5{grid-template-columns:0 minmax(0,1fr) 0!important}
+.k4[data-lay="5"] .studio-body.foc5 .studio-lib,.k4[data-lay="5"] .studio-body.foc5 .studio-side{visibility:hidden;width:0;padding:0;overflow:hidden}
+.k4[data-lay="5"] .studio-body.foc5.props5{position:relative}
+.k4[data-lay="5"] .studio-body.foc5.props5 .studio-side{visibility:visible;position:absolute;inset-block:0;inset-inline-start:0;width:min(360px,92vw);padding:12px;z-index:25;box-shadow:0 0 28px #10304a38;overflow:auto}
+/* רזולוציות */
+@media (max-width:1500px){.k4[data-lay="5"] .tb5{padding:4px 8px}.k4 .tb5-fam,.k4 .tb5-sel,.k4 .tb5-dir{min-width:56px;padding:5px 7px 4px;font-size:12px}}
+@media (max-width:1366px){.k4[data-lay="5"] .tb5-fam,.k4[data-lay="5"] .tb5-sel,.k4[data-lay="5"] .tb5-dir{min-width:50px;font-size:11.5px}.k4[data-lay="5"] .tb5 svg{width:19px;height:19px}.k4[data-lay="5"] .studio-actions .btn.small{padding:3px 6px;font-size:12px}}
+@media (max-width:900px){.lib5-body{grid-template-columns:1fr}.k4 .tb5-menu{min-width:240px}}
