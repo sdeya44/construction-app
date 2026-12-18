@@ -38,7 +38,7 @@ describe('ACC5-07 שינוי זווית האלמנט ובדיקת תלויות',
     // תלות: לפחות מידת פלטה אחת משתנה עם הזווית
     expect(new Set(rows.map((x) => x.plates.join(','))).size, JSON.stringify(rows)).toBeGreaterThan(1);
   });
-  it('תלות הפוכה: שינוי רוחב פלטה משנה את אורך הריתוך התלוי בה ורק אותו', () => {
+  it('תלות הפוכה: ריתוך לפי קו המגע — הרחבת הפלטה לא משנה אותו, ורק ריתוך אחר לא מושפע', () => {
     const { s } = siteOf(proj()), d = preset('preset-plate-plate');
     const r0 = buildDetail(s, d);
     const op = d.ops.find((o) => o.k === 'plate' && o.id === 'P1')!;
@@ -49,7 +49,8 @@ describe('ACC5-07 שינוי זווית האלמנט ובדיקת תלויות',
     expect(r1.errors).toEqual({});
     expect(r1.plates.get('P1')!.w).toBeCloseTo(w0 + 20, 6);
     const wl = (r: typeof r0, k: string) => r.conn.welds.find((w) => w.id.endsWith('.' + k))!.length;
-    expect(wl(r1, 'W1')).toBeGreaterThan(wl(r0, 'W1') + 15);
+    // 1.151: האורך הוא קו המגע בפועל — הרחבת הפלטה מעבר למגע לא משנה אותו (קודם: היקף הפלטה)
+    expect(wl(r1, 'W1')).toBeCloseTo(wl(r0, 'W1'), 6);
     expect(wl(r1, 'W2')).toBeCloseTo(wl(r0, 'W2'), 6);
   });
 });

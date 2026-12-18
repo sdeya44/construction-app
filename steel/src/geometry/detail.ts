@@ -1,5 +1,5 @@
 import {plateEdgeContact,capContact} from './weldContact';
-import {bodyFromTris,bodyOfPlate,seamCandidates,seamFrame,matchPicks,type SeamBody} from './weldSeam';
+import {bodyFromTris,bodyOfPlate,seamCandidates,seamFrame,matchPicks,defaultSeam,type SeamBody,type SeamLine} from './weldSeam';
 import {horizontalBraceSite} from './studioBrace';
 import { externalIds, faceList, nearby, resolveDimensions, structural } from './studioFaces';
 import { add, cross, dot, len, norm, rotateAxis, scale, sub, v3, type Plane, type Vec3 } from '../core/vec';
@@ -645,12 +645,24 @@ export function buildDetail(site: Site, det: CustomDetail, opts: { connId?: stri
       } else if (op.k === 'weld') {
         const a = ev(op.a, `${op.id}.a`, 5);
         // ריתוך כתפר בין שני חלקים (A = part, B = to): האורך = סך קווי המגע/מרווח שנבחרו
+        // ריתוך בלי תפר מפורש (מתכונים/פרטים ישנים) מומר אוטומטית לתפר: ברירת המחדל = כל קווי המגע (בהיעדרם — המרווח הקטן ביותר).
+        // לא מומרים: אורך/מיקום מפורשים (`len`/`ax`), ריתוך ישיר main→host, ופלטות בלי קו מגע (נשארים בחישוב לפי הפלטה)
+        // פלטה עומדת על פלטה אחרת (`plateEdgeContact`): קו המגע כבר מחושב כך בגרסה הקודמת (שתי רגליים) — לא מומר
+        const legacyEdge = (() => { const tp = op.to ? plates.get(op.to) : undefined, g0 = plates.get(op.part), po = det.ops.find((x) => x.id === op.part), to0 = det.ops.find((x) => x.id === op.to);
+          return !!(tp && g0 && po?.k === 'plate' && po.mode === 'stand' && !po.clipHost && to0?.k === 'plate' && !to0.clipHost && plateEdgeContact(g0, tp)); })();
+        const autoSeam = !op.seam && !legacyEdge && op.part !== 'main' && (op.len === undefined || op.len === '') && op.ax === undefined;
+        const aOn = op.part, bOn = op.to ?? (op.part === 'main' ? 'host' : plates.get(op.part)?.target ?? '');
+        let mt: { lines: SeamLine[]; missing: number } | null = null;
         if (op.seam) {
-          const aOn = op.part, bOn = op.to ?? (op.part === 'main' ? 'host' : plates.get(op.part)?.target ?? '');
           if (!bOn || !seamBody(aOn) || !seamBody(bOn)) { errors[op.id] = 'בחרו את שני החלקים של הריתוך'; continue; }
-          const cands = seamLines(aOn, bOn), fr = seamFrame(s.P, s.u, s.a), mt = matchPicks(cands, op.seam.picks, fr);
+          const cands = seamLines(aOn, bOn);
+          mt = matchPicks(cands, op.seam.picks, seamFrame(s.P, s.u, s.a));
           if (!mt.lines.length) { errors[op.id] = cands.length ? 'קווי התפר שנבחרו לא נמצאו — בחרו שוב' : 'אין מגע או מרווח עבודה בין שני החלקים'; continue; }
-          if (mt.missing) issues.push({ code: 'CD_SEAM_MISSING', severity: 'warning', elementId: cid, message: `פרט ${det.name}: ${mt.missing} קווי תפר שנבחרו כבר לא קיימים (הגיאומטריה השתנתה)` });
+        } else if (autoSeam && bOn && seamBody(aOn) && seamBody(bOn)) {
+          const lines = defaultSeam(seamLines(aOn, bOn).filter((c) => c.gap === 0)); // בהמרה אוטומטית רק מגע ממשי; מרווח — בבחירה ידנית
+          if (lines.length) mt = { lines, missing: 0 };
+        }
+        if (mt) {
           const Lraw = mt.lines.reduce((x, l) => x + l.length, 0), st = stitchOf(op, op.exact ? Lraw : Math.round(Lraw));
           const maxGap = Math.max(...mt.lines.map((l) => l.gap));
           if (maxGap > 0 && a < maxGap) issues.push({ code: 'CD_SEAM_GAP', severity: 'warning', elementId: cid, message: `פרט ${det.name}: מרווח עבודה ${Math.round(maxGap * 10) / 10} מ"מ גדול מגרון הריתוך a=${a} — נדרש ריתוך גישור` });

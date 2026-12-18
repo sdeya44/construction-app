@@ -147,11 +147,25 @@ export function matchPicks(cands: SeamLine[], picks: SeamPick[], f: SeamFrame) {
   return { lines, missing };
 }
 
-/** ברירת מחדל מוצעת: כל הקווים עם מגע ממשי (gap = 0), ובהיעדרם — קבוצת המרווח הקטן ביותר */
+/**
+ * ברירת מחדל מוצעת: כל קווי המגע (gap = 0) שאינם **פנימיים**. בחתך חלול יש שני מתארים על אותה פיאה (חיצוני ופנימי);
+ * קו נחשב פנימי אם יש קו מקביל שחופף לו לפחות חצי מאורכו, במרחק ≤ 15 מ"מ ממנו, וקרוב יותר לשפה החיצונית של הקבוצה.
+ * הקווים הפנימיים לא מסומנים מראש אבל נשארים ברשימה לבחירה ידנית. בהיעדר מגע — קבוצת המרווח הקטן ביותר.
+ */
 export function defaultSeam(cands: SeamLine[]): SeamLine[] {
   const g0 = cands.filter((c) => c.gap === 0);
-  if (g0.length) return g0;
-  if (!cands.length) return [];
-  const m = Math.min(...cands.map((c) => c.gap));
-  return cands.filter((c) => Math.abs(c.gap - m) < 0.5);
+  const pool = g0.length ? g0 : cands.length ? cands.filter((c) => Math.abs(c.gap - Math.min(...cands.map((x) => x.gap))) < 0.5) : [];
+  if (pool.length < 2) return pool;
+  const mid = (l: SeamLine) => scale(add(l.a, l.b), 0.5), cen = scale(pool.reduce((s, l) => add(s, mid(l)), { x: 0, y: 0, z: 0 }), 1 / pool.length);
+  const inner = (L: SeamLine) => {
+    const d = norm(sub(L.b, L.a)), mL = mid(L);
+    return pool.some((M) => {
+      if (M === L || Math.abs(dot(d, norm(sub(M.b, M.a)))) < 0.999) return false;
+      const v = sub(mid(M), mL), perp = sub(v, scale(d, dot(v, d))), off = len(perp);
+      if (off <= 0.5 || off > 15 || dot(perp, sub(mL, cen)) <= 0) return false;
+      const t0 = dot(sub(M.a, L.a), d), t1 = dot(sub(M.b, L.a), d), ov = Math.min(Math.max(t0, t1), L.length) - Math.max(Math.min(t0, t1), 0);
+      return ov >= 0.5 * L.length;
+    });
+  };
+  return pool.filter((l) => !inner(l));
 }

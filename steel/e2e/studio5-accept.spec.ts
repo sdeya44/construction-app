@@ -57,9 +57,10 @@ test.describe('5.0', () => {
         await expect(page.getByTestId('t5-deps-P1')).toContainText('W1');
         const before = await weldLens(page);
         await bump(page, 'p5-w', 20);
-        await expect.poll(async () => JSON.stringify(await weldLens(page))).not.toBe(JSON.stringify(before));
+        await page.waitForTimeout(800);
         const after = await weldLens(page), d = (id: string) => after.find((x) => x[0] === id)![1] - before.find((x) => x[0] === id)![1];
-        expect(d('W1')).toBeGreaterThan(10);
+        // 1.151: האורך הוא קו המגע בפועל — הרחבת הפלטה לא משנה אותו (קודם: היקף הפלטה)
+        expect(Math.abs(d('W1'))).toBeLessThan(0.2);
         expect(Math.abs(d('W2'))).toBeLessThan(0.2);
       }
       await closeStudio(page);

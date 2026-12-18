@@ -62,5 +62,6 @@ it('copy independently, reject shared drilling changes',()=>{
 });
 it('orthogonal weld legs follow distinct contacts',()=>{
  const w=buildDetail(s,detailPresets()[2]).conn.welds;
- expect(w.map(x=>x.length)).toEqual([220,120,330]);expect(w[1].from).not.toEqual(w[2].from)
+ // 1.151: ריתוך פלטה שטוחה נמדד לפי קווי המגע בפועל (ולא היקף הפלטה); רגלי הפלטה העומדת — כמו קודם
+ expect(w.map(x=>x.length)).toEqual([236,136,330]);expect(w[1].from).not.toEqual(w[2].from)
 })
