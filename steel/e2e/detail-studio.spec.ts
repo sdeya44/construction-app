@@ -10,6 +10,8 @@ const openStudio = async (page: import('@playwright/test').Page) => {
   await page.getByTestId('studio-start').click();
   await expect(page.getByTestId('detail-studio')).toBeVisible();
   // ברירת המחדל מ-1.92: פתקיות על דפנות. בדיקות הסטודיו הקיימות בודקות את מצב "קווי מידה" (DS-03/DS-05) ולכן עוברות אליו; פתקיות — e2e/studio-mates.spec.ts STK-E1
+  // 4.0: מתג "קווי מידה / פתקיות" מופיע רק בעריכה מקצועית (cs-mode=pro; המתג הישן ds-adv הוסתר ב-CSS) — עוברים אליה, מחליפים מצב ונשארים בעריכה מקצועית (כל הכלים, כמו בסטודיו שלפני 4.0)
+  await page.getByTestId('cs-mode').selectOption('pro');
   await page.getByTestId('ds-dimmode').click();
 };
 
@@ -21,6 +23,9 @@ test('DS-01: סטודיו פרטים — פרט מוכן, בדיקות ירוק�
   await expect(page.getByTestId('ds-checks')).toContainText('אין התנגשויות');
   await page.getByTestId('ds-scope').selectOption('similar');
   await page.getByTestId('ds-apply').click();
+  await page.getByTestId('cs-review').waitFor();
+  if(await page.getByTestId('cs-ack').count())await page.getByTestId('cs-ack').check();
+  await page.getByTestId('cs-commit').click();
   await shot(page, 'DS_01_studio');
   const r = await page.evaluate(() => {
     const s = (window as any).__ksp.store.state;
@@ -171,13 +176,14 @@ test('DS-START: "סטודיו" מקצה אלכסון עם חיבור מובנה 
 test('DS-VARS: מידות עיקריות בשמות קריאים, נגזרות מקופלות, "משפיע על", וחלונית מידה בלחיצה על תגית בשרטוט', async ({ page }) => {
   const errors = await boot(page);
   await openStudio(page);
+  await page.getByTestId('cs-mode').selectOption('quick'); // 4.0: מחזירים לתצוגה הפשוטה (ברירת המחדל) שהבדיקה בוחנת
   // מידות עיקריות: שם בעברית (לא רק קוד), עם "משפיע על"
   const ft = page.getByTestId('ds-var-ft');
   await expect(ft).toContainText('עובי פח');
   await expect(ft).toContainText('משפיע על');
   // נגזרות — בתצוגה מתקדמת, מקופלות; חיפוש פותח אותן
   await expect(page.getByTestId('ds-vars-derived')).toHaveCount(0); // תצוגה פשוטה: מוסתרות
-  await page.getByTestId('ds-adv').click();
+  await page.getByTestId('cs-mode').selectOption('pro');
   await expect(page.getByTestId('ds-vars-derived')).not.toHaveAttribute('open', '');
   await page.getByTestId('ds-var-search').fill('sTip');
   await expect(page.getByTestId('ds-vars-derived')).toHaveAttribute('open', '');
@@ -197,6 +203,7 @@ test('DS-VARS: מידות עיקריות בשמות קריאים, נגזרות �
 test('DS-SIMPLE: תצוגה פשוטה כברירת מחדל (בלי נגזרות וכרטיס פרמטרים), מתקדמת מציגה הכול; הסברים לכל משתנה; מידות הפעולה; סימון קבוע/מחושב; שלבים בפרט ריק', async ({ page }) => {
   const errors = await boot(page);
   await openStudio(page);
+  await page.getByTestId('cs-mode').selectOption('quick'); // 4.0: מחזירים לתצוגה הפשוטה (ברירת המחדל) שהבדיקה בוחנת
   await expect(page.getByTestId('ds-adv')).toContainText('פשוטה');
   await expect(page.getByTestId('ds-params')).toHaveCount(0);
   await expect(page.getByTestId('ds-vars-hidden')).toBeVisible();
@@ -208,7 +215,7 @@ test('DS-SIMPLE: תצוגה פשוטה כברירת מחדל (בלי נגזרו�
   await page.getByTestId('ds-op-refs').getByRole('button').first().click();
   await expect(page.getByTestId('ds-tagpop')).toBeVisible();
   // מתקדמת: הכול, כולל הסבר למשתנה שלא היה לו (sLast)
-  await page.getByTestId('ds-adv').click();
+  await page.getByTestId('cs-mode').selectOption('pro');
   await expect(page.getByTestId('ds-params')).toBeVisible();
   await expect(page.getByTestId('ds-var-sLast')).toContainText('הבורג האחרון');
   await expect(page.getByTestId('ds-var-sLast')).toContainText('מחושב');

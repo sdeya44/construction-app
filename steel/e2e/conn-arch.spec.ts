@@ -29,6 +29,9 @@ test('ARCH-E1: מקור השיוך באשף; "ערוך בסטודיו" על פר
   await expect(page.getByTestId('ds-name')).toHaveValue(await page.evaluate(() => (window as any).__ksp.store.state.project.customDetails[0].name));
   await expect(page.getByTestId('ds-status')).toContainText('חוזרים לאשף');
   await page.getByTestId('ds-apply').click();
+  await page.getByTestId('cs-review').waitFor();
+  if(await page.getByTestId('cs-ack').count())await page.getByTestId('cs-ack').check();
+  await page.getByTestId('cs-commit').click();
   // חזרה לאשף
   await expect(page.getByTestId('conn-wizard')).toBeVisible();
   await expect(page.getByTestId('detail-studio')).toHaveCount(0);

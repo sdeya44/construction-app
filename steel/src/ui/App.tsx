@@ -168,7 +168,7 @@ export function App() {
       // לפי מיקום המקש (עובד גם בפריסת מקלדת עברית)
       const k = e.code?.startsWith('Key') ? e.code.slice(3).toLowerCase() : e.key.toLowerCase();
       const mod = e.ctrlKey || e.metaKey;
-      if (mod && k === 'k') { e.preventDefault(); setPalette((x) => !x); return; }
+      if (!store.state.detailStudio && mod && k === 'k') { e.preventDefault(); setPalette((x) => !x); return; }
       const t = e.target as HTMLElement;
       // שדות הקלדה בלבד — תיבת סימון/כפתור רדיו לא חוסמים קיצורים (Delete, Ctrl+Z)
       const typing = t && ((t.tagName === 'INPUT' && !['checkbox', 'radio', 'button', 'range'].includes((t as HTMLInputElement).type)) || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA' || t.isContentEditable);
@@ -340,7 +340,7 @@ export function App() {
       </nav>
 
       <header className="topbar">
-        <div className="brand"><span className="brand-name">KAYAN <em>STEEL PRO</em></span><small className="desk-only">1.144.0</small></div>
+        <div className="brand"><span className="brand-name">KAYAN <em>STEEL PRO</em></span><small className="desk-only">1.145.0</small></div>
         <span className="tb-div desk-only" />
         <div className="proj-name" data-testid="proj-name" title={s.project.meta.name}>{s.project.meta.name}</div>
         {crumb && <span className="crumb desk-only" data-testid="crumb">‹ {crumb}</span>}

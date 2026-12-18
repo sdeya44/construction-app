@@ -111,7 +111,7 @@ export function purlinParams(pu: PurlinSystem, key: string): PurlinSideParams {
 }
 
 /** בניית קווי פטות, נקודות תמיכה וולידציות. גיאומטריה טהורה ודטרמיניסטית. */
-export function buildPurlins(b: BuildingParams, sec: NSection, deleted: Set<string>): PurlinResult {
+export function buildPurlins(b: BuildingParams, sec: NSection, deleted: Set<string>, assigned?: Record<string,string>): PurlinResult {
   const out: PurlinResult = { members: [], supports: [], issues: [] };
   const pu = b.purlins;
   const lines: SlopeLine[] = sec.planes.map((pl) => {
@@ -222,11 +222,16 @@ export function buildPurlins(b: BuildingParams, sec: NSection, deleted: Set<stri
       if (i === 0 && !ln.free && s - towardStart < 0) {
         out.issues.push({ code: 'PURLIN_RIDGE', severity: prm.firstExact ? 'warning' : 'error', elementId: id, message: `${ln.label}: הפטה הראשונה או התומך שלה חוצים את קו הרכס${prm.firstExact ? ' (מרחק ראשון מדויק לפי בחירתך — לבדוק מול הפטה בשיפוע השני)' : ' — הגדל את המרחק הראשון'}` });
       }
+      const firstY = Math.min(...ys), lastY = Math.max(...ys);
+      const hasDetailAt = (y:number) => b.frames.some(f => f.y === y && assigned?.[id + '|x:' + f.id]);
+      const startY = hasDetailAt(firstY) ? Math.min(y0, firstY - 80) : y0;
+      const endY = hasDetailAt(lastY) ? Math.max(y1, lastY + 80) : y1;
+      if(startY!==y0 || endY!==y1) out.issues.push({code:'PURLIN_EXT',severity:'info',elementId:id,message:id+' · הארכה מקומית לתושבת מותאמת במ״מ · התחלה '+(y0-startY)+' · סוף '+(endY-y1)});
       const P = { x: ln.S.x + dir.x * s, z: ln.S.z + dir.z * s };
       out.members.push({
         id, kind: 'purlin',
         label: `${ln.label.replace('פטות', 'פטה')} ${i + 1}`,
-        start: v3(P.x, y0, P.z), end: v3(P.x, y1, P.z),
+        start: v3(P.x, startY, P.z), end: v3(P.x, endY, P.z),
         profile: prm.profile, material: pu.material, rollDeg: 0, mirror,
         anchor: 'purlin', refUp: n, source: 'generated', manualPlacement: false,
         purlin: {

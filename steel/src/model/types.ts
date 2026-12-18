@@ -897,7 +897,7 @@ export type DetailOp =
       /** קצה הפלטה שליד המארח נחתך בזווית במישור פני המארח (חיתוך קצה בחלק — מופיע בגיליון ובזווית ה-NC1) */ clipHost?: boolean;
       /** עם clipHost: עומק מישור החיתוך לתוך המארח מפני הפגיעה (למשל פני הווב מאחורי קצה האגפים בחתך I שנפגע מהצד) */ clipOff?: Expr }
   | { k: 'endplate'; id: string; t: Expr; w: Expr; h: Expr; dx: Expr; dy: Expr }
-  | { k: 'holes'; id: string; ref: DetailRef; rows: Expr; cols: Expr; px: Expr; py: Expr; d0: Expr; /** G5: רק חורי ההיקף של הרשת (בלי הפנימיים) */ ring?: boolean; /** S7: חורים להסרה מהרשת — "עמודה,שורה" (מ-0) מופרדים ב-; */ removed?: string; /** S7: מערך חופשי של נקודות "רוחב,אורך" מופרדות ב-; (במקום הרשת) */ free?: string; /** S7: סיבוב הפריסה (מעלות, נגד כיוון השעון) */ rot?: Expr; /** ביטוי שאם אינו 0 — כיוון הבורג מתהפך (הראש בצד הנגדי של הפנים) */ rev?: Expr }
+  | { k: 'holes'; symmetricGrid?: boolean; id: string; ref: DetailRef; rows: Expr; cols: Expr; px: Expr; py: Expr; d0: Expr; /** G5: רק חורי ההיקף של הרשת (בלי הפנימיים) */ ring?: boolean; /** S7: חורים להסרה מהרשת — "עמודה,שורה" (מ-0) מופרדים ב-; */ removed?: string; /** S7: מערך חופשי של נקודות "רוחב,אורך" מופרדות ב-; (במקום הרשת) */ free?: string; /** S7: סיבוב הפריסה (מעלות, נגד כיוון השעון) */ rot?: Expr; /** ביטוי שאם אינו 0 — כיוון הבורג מתהפך (הראש בצד הנגדי של הפנים) */ rev?: Expr }
   | { k: 'bolts'; id: string; holes: string; d: Expr; grade: string; site: boolean; /** תקן הבורג (ברירת מחדל ISO 4017) */ standard?: string; /** האלמנט הראשי (מרותך לפלטה) לא משתתף בסריקת הבורג — בורג שחולף ליד שפתו לא "נצמד" אליו */ noMain?: boolean; /** המארח לא משתתף בסריקת הבורג — חיבור פלטה אל פלטה שמוברג מחוץ לגוף המארח (G12+): הבורג מהדק רק את הפלטות */ noHost?: boolean; /** מרחק מרבי (מ"מ) בין קטעי חומר שהבורג מחבר — לעמוד חלול שהבורג עובר בשתי דפנותיו (ברירת מחדל 2) */ reach?: Expr; /** כיוון ראש הבורג (ציר עולמי) — כמו הקוד הישן; ברירת מחדל: לפי הפרט */ headUp?: 'X' | 'Z'; /** אורך אחיזה (grip) מפורש במקום המדוד בסריקה (המדידה מעוגלת למ"מ ומשתמשת בעובי הווב של הגוף) — כמו החישוב האנליטי בקוד הישן; גבול אורך תקני רגיש ל-0.1 מ"מ */ grip?: Expr; /** ברגי עוגן: אורך עיגון מתחת לפלטה (מ"מ) — הבורג ארוך מעובי הפלטה בעוד הראש/האום מעליה (ראש מוסט כלפי מעלה ב-w+m+2P); בלי אזהרת "בורג בחלק אחד" */ anchor?: Expr; /** התנאי: הפעולה מתבצעת רק כשהביטוי ≠ 0 (אתר זוגי: הברגים נבנים באתר אחד בלבד) */ when?: Expr }
   | { k: 'slot'; id: string; L: Expr; w: Expr; dir: 'a' | 'w' }
   | { k: 'vent'; id: string; d: Expr; at: Expr }
@@ -931,6 +931,7 @@ export interface DetailParam {
 export interface DetailPlane { id: string; name?: string; on: string; face: string; off: Expr }
 
 export interface CustomDetail {
+  horizontalBrace?: boolean;
   id: string; name: string; note?: string;
   /** מישורי עזר (אופציונלי; פרט בלי שדה זה מתנהג כמו קודם) */
   planes?: DetailPlane[];

@@ -1,3 +1,4 @@
+import {splitCopeSeams} from './copeSeams';
 import { ShapeUtils, Vector2 } from 'three';
 import { add, cross, dot, linePlaneT, scale, sub, type Plane, type Vec3 } from '../core/vec';
 import { getProfile } from '../profiles/library';
@@ -160,7 +161,8 @@ function isSharp(r: P2[], i: number): boolean {
 /** אורך חיתוך מעשי: האורך המרבי של האלמנט לאחר חיתוכי הקצה (על פני הקודקודים). */
 export function cutLength(m: Member): { max: number; min: number } {
   if (m.contour) { const ss = m.contour.map((p) => p.s); const l = Math.max(...ss) - Math.min(...ss); return { max: l, min: l }; }
-  const s = memberSolid(m);
+  // Stock envelope between end cuts. A local flange cope is a separate machining operation.
+  const s = memberSolid(m.cope?{...m,cope:undefined}:m);
   const f = localFrame(m);
   let max = 0, min = Infinity;
   for (let i = 0; i < s.startRing.length; i++) {
@@ -291,5 +293,5 @@ function copedSolid(m: Member, f: ReturnType<typeof localFrame>, outer: P2[], vT
       face(clipRing(outer, Math.min(A.lo, B.lo), Math.max(A.lo, B.lo)), plane, scale(f.ex, bigIsA ? 1 : -1));
     }
   }
-  return { tris, edges, startRing, endRing, du, dv };
+  return { tris:splitCopeSeams(tris), edges, startRing, endRing, du, dv };
 }

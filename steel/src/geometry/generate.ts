@@ -80,13 +80,8 @@ export function generateBase(project: Project): DerivedModel {
       if (c.style === 'plate') { const n = Math.max(2, c.perRow % 2 ? c.perRow + 1 : c.perRow); return ((n - 1) * Math.max(c.pitch, 60)) / 2 + Math.max(30, Math.ceil((1.5 * (c.bolt.d + c.bolt.clearance)) / 5) * 5); }
       return c.width / 2;
     };
-    // תושבת מפרט מותאם (סטודיו) — מרווח שמרני לברגים בקצה הפטה
-    // 1.143: הארכה רק בקצה שבו באמת הוחל פרט מותאם על פטה במסגרת הקיצונית (ולא בשני הקצוות עבור כל פרט `|x:` בכל מסגרת)
-    const fr = [...b.frames].sort((a, c) => a.y - c.y);
-    const xAt = (f?: { id: string }) => !!f && Object.keys(project.detailAssign ?? {}).some((k) => k.endsWith(`|x:${f.id}`));
-    const cStart = xAt(fr[0]) ? 80 : 0, cEnd = xAt(fr[fr.length - 1]) ? 80 : 0;
     const cw = Math.max(halfW(pu.left.cleat), b.roofType === 'gable' ? halfW(pu.right.cleat) : 0);
-    const pS = Math.max(b.purlinOverhangStart, cw, cStart), pE = Math.max(b.purlinOverhangEnd, cw, cEnd);
+    const pS = Math.max(b.purlinOverhangStart, cw), pE = Math.max(b.purlinOverhangEnd, cw);
     if (pS > b.purlinOverhangStart || pE > b.purlinOverhangEnd) {
       issues.push({ code: 'PURLIN_EXT', severity: 'info', message: `לידיעה, אין צורך בפעולה: הפטות בולטות ${Math.max(pS > b.purlinOverhangStart ? pS : 0, pE > b.purlinOverhangEnd ? pE : 0)} מ"מ מעבר למסגרות הקיצוניות, עד קצה הזוויתן, כדי ששני הברגים יעברו בפטה. לשינוי — "קונזולת פטות"` });
     }
@@ -168,7 +163,7 @@ export function generateBase(project: Project): DerivedModel {
   // דילול עמודים: עמודים מוסרים נכנסים ל-deleted; ב-A1 העמודים התומכים מתקצרים
   const tbPlans = !structuralError && sec ? prepareTransfers(project, bEff, sec, members, deleted, issues) : [];
   if (!structuralError && sec) {
-    const pr = buildPurlins(bEff, sec, deleted);
+    const pr = buildPurlins(bEff, sec, deleted, project.detailAssign);
     members.push(...pr.members);
     supports = pr.supports;
     issues.push(...pr.issues);

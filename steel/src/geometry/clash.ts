@@ -79,6 +79,18 @@ function samples(m: Member): Vec3[] {
       for (const k of [-0.45, 0, 0.45]) pts.push({ x: m.start.x + f.ex.x * q.u + f.u.x * q.v + f.v.x * k * t, y: m.start.y + f.ex.y * q.u + f.u.y * q.v + f.v.y * k * t, z: m.start.z + f.ex.z * q.u + f.u.z * q.v + f.v.z * k * t });
     }
   }
+  // A cope changes the topology along the member. Sample the generated triangles directly.
+  if(m.cope||s.startRing.length!==s.endRing.length){
+    const v=(i:number)=>({x:s.tris[i],y:s.tris[i+1],z:s.tris[i+2]});
+    for(let i=0;i+8<s.tris.length;i+=9){
+      const a=v(i),b=v(i+3),c=v(i+6);
+      for(let k=0;k<=12;k++){
+        const p=lerp(a,b,k/12),q=lerp(a,c,k/12);
+        pts.push(p,q,mid(p,q),lerp(b,c,k/12))
+      }
+    }
+    return pts
+  }
   const n = s.startRing.length;
   for (let i = 0; i < n; i++) {
     const a = s.startRing[i], b = s.endRing[i], c = s.startRing[(i + 1) % n], e = s.endRing[(i + 1) % n];

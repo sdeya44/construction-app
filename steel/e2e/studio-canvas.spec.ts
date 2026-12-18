@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { boot, shot } from './helpers';
 
 /** S3/S4 בהנחה אמיתית על הקנבס: כלי הקיטום וצלע החיזוק על קורת I (F1.RAF.L), החלה, ומצב המודל הנגזר */
-test('CANVAS-S: קיטום וצלע חיזוק — הנחה בלחיצה, החלה, מודל נגזר ללא שגיאות', async ({ page }) => {
+test('CANVAS-S: קיטום וצלע חיזוק — הנחה בלחיצה, חסימת החלפת עמוד בפטה ושמירה על המודל', async ({ page }) => {
   const errors = await boot(page);
   await page.evaluate((k) => (window as any).__ksp.store.set({ detailStudio: k }), 'F1.RAF.L|start');
   await expect(page.getByTestId('detail-studio')).toBeVisible();
@@ -18,17 +18,22 @@ test('CANVAS-S: קיטום וצלע חיזוק — הנחה בלחיצה, החל
   await expect(page.getByTestId('ds-op-P1')).toBeVisible();
   await expect(page.getByTestId('ds-op-P1')).not.toHaveClass(/bad/);
   await shot(page, 'CANVAS_S_studio');
+  await expect(page.getByTestId('ds-apply')).toBeDisabled();
+  await expect(page.getByTestId('ds-checks')).toContainText('התנגשות');
+  await page.getByTestId('ds-P1-along').fill('400');
+  await expect(page.getByTestId('ds-apply')).toBeEnabled();
   // החלה ומצב המודל הנגזר
   await page.getByTestId('ds-apply').click();
-  await page.getByTestId('ds-close').click();
+  await page.getByTestId('cs-review').waitFor();
+  await expect(page.getByTestId('cs-review')).toContainText('המשתתפים אינם תואמים');
+  await expect(page.getByTestId('cs-commit')).toBeDisabled();
+  await page.keyboard.press('Escape');
   const st = await page.evaluate(() => {
-    const d = (window as any).__ksp.store.state.derived;
-    const m = d.members.find((x: any) => x.id === 'F1.RAF.L');
-    const pl = d.members.filter((x: any) => x.kind === 'plate' && /\.P1$/.test(x.id) && x.contour);
-    return { cope: m?.cope ?? null, plates: pl.length, errs: d.issues.filter((i: any) => i.severity === 'error' && i.code !== 'CLASH').map((i: any) => i.code) };
+    const s = (window as any).__ksp.store.state;
+    return {assigned:s.project.detailAssign?.['F1.RAF.L|start'],owner:s.derived.connById.get('C.EAVE.F1.L')?.members};
   });
-  expect(st.cope?.start?.top ?? st.cope?.end?.top).toBeTruthy();
-  expect(st.plates).toBeGreaterThan(0);
-  expect(st.errs).toEqual([]);
+  expect(st.assigned).toBeUndefined();
+  expect(st.owner).toContain('F1.COL.L');
+  expect(st.owner).toContain('F1.RAF.L');
   expect(errors).toEqual([]);
 });

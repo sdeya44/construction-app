@@ -9,8 +9,8 @@ export async function boot(page: Page) {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
-  // בבדיקות: קטעי "מתקדם" פתוחים (השדות נבדקים ישירות; אצל המשתמש — סגורים כברירת מחדל)
-  await page.addInitScript(() => { const g = Storage.prototype.getItem; Storage.prototype.getItem = function (k: string) { return k.startsWith('ksp-adv-') || k === 'ksp-panel' ? '1' : g.call(this, k); }; });
+  // בבדיקות: קטעי "מתקדם" פתוחים וסטודיו 4.0 במצב "עריכה מקצועית" (כל הכלים, כמו בסטודיו שלפניו); בדיקות של מצב פשוט בוחרות "עריכה מהירה" במפורש
+  await page.addInitScript(() => { const g = Storage.prototype.getItem; Storage.prototype.getItem = function (k: string) { return k.startsWith('ksp-adv-') || k === 'ksp-panel' || k === 'ksp-studio-adv' ? '1' : g.call(this, k); }; });
   await page.goto('/');
   await page.waitForFunction(() => !!(window as any).__ksp?.viewport?.model);
   // 1.45: היקף ברירת מחדל בבדיקות — "האלמנט הזה", בלי בידוד תלת-ממד (בדיקות של היקף אחר בוחרות אותו במפורש)

@@ -1,3 +1,6 @@
+import {plateEdgeContact} from './weldContact';
+import {horizontalBraceSite} from './studioBrace';
+import { externalIds, faceList, nearby, resolveDimensions, structural } from './studioFaces';
 import { add, cross, dot, len, norm, rotateAxis, scale, sub, v3, type Plane, type Vec3 } from '../core/vec';
 import CONN_LIBRARY from './data/connLibrary.json';
 import { tryExpr, type Vars } from '../core/expr';
@@ -353,7 +356,7 @@ export function buildDetail(site: Site, det: CustomDetail, opts: { connId?: stri
   const vals: Vars = siteVars(s), errors: Record<string, string> = {}, issues: ValidationIssue[] = [];
   const ev = (src: string | number | undefined, key: string, dflt = 0) => {
     const r = tryExpr(src ?? dflt, vals, dflt);
-    if (r.err) errors[key] = r.err;
+    if (r.err) errors[key] ??= r.err;
     if (!key.startsWith('_') && !(key in vals)) vals[key] = r.v;
     return r.v;
   };
@@ -367,11 +370,15 @@ export function buildDetail(site: Site, det: CustomDetail, opts: { connId?: stri
     return { length: Math.round(r.effective), stitch: { n: r.n, len, gap: r.gap, of: L } };
   };
   const ovr = paramOverrides(det, opts.overrides);
-  for (const v of det.vars) { const x = v.name in ovr ? ovr[v.name] : ev(v.expr, `var.${v.name}`); vals[v.name] = x; }
-  // מעבר מקדים: מידות הפלטות זמינות לנוסחאות של כל הפעולות (גם לחיתוך שלפניהן)
-  for (let pass = 0; pass < 2; pass++) for (const op of det.ops) if (op.k === 'plate' || op.k === 'endplate') {
-    for (const k of ['w', 'h', 't'] as const) { const r = tryExpr((op as Record<string, unknown>)[k] as string, vals, NaN); if (!r.err) vals[`${op.id}.${k}`] = r.v; }
-    if (op.k === 'plate' && op.shape === 'round') vals[`${op.id}.h`] = vals[`${op.id}.w`];
+  if(det.horizontalBrace&&!horizontalBraceSite(s))errors.site="נדרש חתך חלול אופקי מול עמוד ופלטות במישור אופקי";
+  resolveDimensions(det,vals,ovr,errors);
+  const participants:Member[]=[];
+  const available=opts.others??[];
+  for(const id of externalIds(det)){
+    const member=available.find(x=>x.id===id);
+    if(!member||!structural(member)||!nearby(member,s.P)||[s.main.id,s.host?.id].includes(id)){
+      errors['member:'+id]='האלמנט הנוסף אינו זמין באתר · '+id;
+    }else participants.push(member);
   }
   // מישורי עזר: היסט כמשתנה `<id>.off`; מזהה כפול / מצביע לא קיים / מעגל ⇒ שגיאה (CD_EXPR), בלי ניחוש
   const planes = det.planes ?? [], planeById = new Map(planes.map((pl) => [pl.id, pl]));
@@ -423,6 +430,11 @@ export function buildDetail(site: Site, det: CustomDetail, opts: { connId?: stri
 
   const frame = (ref: Pick<DetailRef, 'on' | 'face'>): Frame | null => {
     let base: Vec3, n: Vec3, e1: Vec3;
+    if(ref.face.startsWith('skin:')){
+      const target=ref.on==='main'?main:ref.on==='host'?s.host:participants.find(m=>'member:'+m.id===ref.on);
+      if(!target)return null;
+      return faceList(target,s.P).find(x=>x.key===ref.face)?.frame??null;
+    }
     if (ref.on === 'main') {
       if (ref.face === 'axis' || ref.face === 'axis-') { if (s.cross) return null; base = s.P; n = scale(s.w, s.hand * (ref.face === 'axis-' ? -1 : 1)); e1 = s.u; }
       else if (ref.face === 'axisA' || ref.face === 'axisA-') { if (s.cross) return null; base = s.P; n = scale(s.a, s.handA * (ref.face === 'axisA-' ? -1 : 1)); e1 = s.u; }
@@ -469,7 +481,7 @@ export function buildDetail(site: Site, det: CustomDetail, opts: { connId?: stri
     return { base, n, e1, e2: scale(cross(n, e1), s.hand), hand: s.hand };
   };
   const at = (fr: Frame, along: number, across: number) => add(add(fr.base, scale(fr.e1, along)), scale(fr.e2, across));
-  const targetOf = (on0: string) => { const on = rootOn(planes, on0); return on === 'main' ? s.main.id : on === 'host' ? (s.host?.id ?? '') : (plates.get(on)?.memberId ?? ''); };
+  const targetOf = (on0: string) => { const on = rootOn(planes, on0); return on.startsWith('member:') ? participants.find((m) => 'member:' + m.id === on)?.id ?? '' : on === 'main' ? s.main.id : on === 'host' ? (s.host?.id ?? '') : (plates.get(on)?.memberId ?? ''); };
 
   const plateMember = (g: PlateGeom, name: string, contour: boolean, rt = false, suffix = ''): Member => {
     const xs = g.poly.map((p) => p[0]), ys = g.poly.map((p) => p[1]);
@@ -554,6 +566,9 @@ export function buildDetail(site: Site, det: CustomDetail, opts: { connId?: stri
         const rows = Math.max(1, Math.round(ev(op.rows, `${op.id}.rows`, 1))), cols = Math.max(1, Math.round(ev(op.cols, `${op.id}.cols`, 2)));
         const px = ev(op.px, `${op.id}.px`, 60), py = ev(op.py, `${op.id}.py`, 60), d0 = ev(op.d0, `${op.id}.d0`, 18);
         const along = ev(op.ref.along, `${op.id}.along`), across = ev(op.ref.across, `${op.id}.across`);
+        if(op.symmetricGrid&&(!(d0>0)||cols>1&&px<=d0||rows>1&&py<=d0)){
+          errors[op.id]='המידות החדשות אינן מאפשרות את מערך הברגים. בדקו מרווחים וקוטר.';continue
+        }
         Object.assign(vals, { [`${op.id}.px`]: px, [`${op.id}.py`]: py, [`${op.id}.d0`]: d0 });
         const cs: Vec3[] = [];
         const rot = op.rot !== undefined && op.rot !== '' ? ev(op.rot, `${op.id}.rot`, 0) : 0;
@@ -570,7 +585,7 @@ export function buildDetail(site: Site, det: CustomDetail, opts: { connId?: stri
         if (!hs) { errors[op.id] = 'אין קבוצת חורים — הוסיפו קודם חורים'; continue; }
         const d = Math.round(ev(op.d, `${op.id}.d`, 16));
         vals[`${op.id}.d`] = d;
-        const cand: Member[] = [...members.filter((m) => m.kind === 'plate' || m.kind === 'cleat'), ...(opts.extra ?? []), ...(op.noMain || s.mid?.through ? [] : [main]), ...(s.host && !op.noHost ? [s.host] : [])];
+        const cand: Member[] = [...participants,...members.filter((m) => m.kind === 'plate' || m.kind === 'cleat'), ...(opts.extra ?? []), ...(op.noMain || s.mid?.through ? [] : [main]), ...(s.host && !op.noHost ? [s.host] : [])];
         const testers = cand.map((m) => ({ m, t: new PrismTester(m) }));
         const own = plates.get(hs.plate)?.memberId;
         const scanR = op.reach !== undefined ? Math.ceil(ev(op.reach, `${op.id}.reach`)) + 60 : 200; // חלון הסריקה לאורך הבורג
@@ -628,6 +643,12 @@ export function buildDetail(site: Site, det: CustomDetail, opts: { connId?: stri
           const off = ev(pOp.off, '_'), x0 = -g.w / 2;
           if (pOp.ref.on === 'main' && pOp.ref.face === 'end' && off < 0) length = 4 * -off;
           else for (let i = 0; i < g.poly.length; i++) { const p = g.poly[i], q = g.poly[(i + 1) % g.poly.length]; if (Math.abs(p[0] - x0) < 0.5 && Math.abs(q[0] - x0) < 0.5) { length += 2 * Math.abs(q[1] - p[1]); from = add(add(g.center, scale(g.X, x0)), scale(g.Y, p[1])); toP = add(add(g.center, scale(g.X, x0)), scale(g.Y, q[1])); } }
+        }
+        const targetPlate=op.to&&plates.get(op.to);
+        if(targetPlate&&pOp?.k==='plate'&&pOp.mode==='stand'&&!pOp.clipHost&&op.ax===undefined){
+          const targetOp=det.ops.find(x=>x.id===op.to);
+          const contact=targetOp?.k==='plate'&&!targetOp.clipHost&&plateEdgeContact(g,targetPlate);
+          if(contact){from=contact.from;toP=contact.to;length=2*contact.length}
         }
         if (op.len !== undefined && op.len !== '') length = ev(op.len, `${op.id}.len`);
         if (op.ax !== undefined && s.mid) { from = add(s.P, scale(s.u, ev(op.ax, `${op.id}.ax`))); toP = from; }
@@ -749,7 +770,7 @@ export function buildDetail(site: Site, det: CustomDetail, opts: { connId?: stri
   }
   const rodThru = new Set(det.ops.filter((o) => o.k === 'rod' && o.holes && o.to).map((o) => `${cid}.${(o as { to: string }).to}`));
   for (let i = 0; i < parts.length; i++) for (let j = i + 1; j < parts.length; j++) { if ((parts[i].kind === 'anchor' && rodThru.has(parts[j].id)) || (parts[j].kind === 'anchor' && rodThru.has(parts[i].id))) continue; tests.push([parts[i], parts[j]]); } // מוט עוגן עובר בחור הפלטה
-  for (const b of bh) for (const h of [...hard, ...parts]) tests.push([b, h]);
+  for (const b of bh) for (const h of [...hard, ...parts,...participants]) tests.push([b, h]);
   for (const o of opts.others ?? []) for (const p of parts) tests.push([p, o]);
   for (const [x, y] of tests) {
     const c = clash(x, y);
@@ -761,7 +782,7 @@ export function buildDetail(site: Site, det: CustomDetail, opts: { connId?: stri
 
   const conn: Connection = {
     id: cid, type: 'custom', label: `${det.name} — ${s.main.label} (${s.mid ? `חיבור המשך ${(s.mid.t / 1000).toFixed(3)} מ'` : s.cross ? `תושבת ${s.host?.label ?? ''}` : s.end === 'start' ? 'התחלה' : 'סוף'})`,
-    members: [...(s.host ? [s.host.id] : []), s.main.id, ...(s.mid?.partner ? [s.mid.partner] : [])], parts: [...members.filter((m) => !(m.kind === 'bolt')).map((m) => m.id), ...bolts.map((b) => b.id)],
+    members: [...(s.host ? [s.host.id] : []), s.main.id, ...participants.map(m=>m.id), ...(s.mid?.partner ? [s.mid.partner] : [])], parts: [...members.filter((m) => !(m.kind === 'bolt')).map((m) => m.id), ...bolts.map((b) => b.id)],
     bolts, welds, status: 'not-verified', fixity: 'pinned', overridden: true, vents: vents.length ? vents : undefined, ...(slotCuts.length ? { slots: slotCuts } : {}), ...(connHoles ? { holes: connHoles } : {}), custom: { detailId: det.id, site: s.key },
   };
   return { site: s, main, members, conn, issues, values: vals, errors, plates, frame, sEnd };
@@ -794,6 +815,17 @@ export function applyCustomDetails(project: Project, members: Member[], connecti
     const sees = () => (m === cur ? members : members.map((x) => (x === cur ? m : x)));
     const site = findSite(sees(), m, end, ctx);
     if (!site) continue;
+    if(det.horizontalBrace&&!horizontalBraceSite(site)){issues.push({code:"CD_OWNER",severity:"error",elementId:id,message:key+" · האתר אינו מתאים לפרט אגד אופקי"});continue}
+    if(externalIds(det).some(v=>{const x=index.get(v);return !x||!structural(x)||!nearby(x,site.P)||x.id===site.host?.id||x.id===id})){
+      issues.push({code:'CD_OWNER',severity:'error',elementId:id,message:key+' · הופסקה החלפה עקב הפניה לאלמנט חסר או מרוחק'});continue
+    }
+    if(det.ops.some(o=>{
+      if(!('ref' in o)||!o.ref.face?.startsWith('skin:'))return false;
+      const owner=o.ref.on==='main'?m:o.ref.on==='host'?site.host:index.get(o.ref.on.slice(7));
+      return !owner||!faceList(owner,site.P).some(f=>f.key===o.ref.face)
+    })){
+      issues.push({code:'CD_OWNER',severity:'error',elementId:id,message:key+' · פאת הייחוס השתנתה, יש לבחור פאה מחדש'});continue
+    }
     // הסרת חלקי חיבור קיימים בקצה הזה
     // בעלות: החיבור שהקצה הזה שייך לו — מפורש (חציה/אמצע/מתכון) או נגזר (אלמנט + סוג + קרבה). לא נמחק דבר לפי קרבה בלבד
     const explicit = site.cross?.conn ?? own[key] ?? site.mid?.conn;
@@ -831,9 +863,10 @@ export function applyCustomDetails(project: Project, members: Member[], connecti
     for (let i = members.length - 1; i >= 0; i--) if (kill.has(members[i].id)) { index.delete(members[i].id); members.splice(i, 1); }
     const site2 = findSite(sees(), m, end, ctx) ?? site;
     // אלמנטים סמוכים (פטות, קושרות, פלטות של חיבורים אחרים) — לבדיקת התנגשות עם חלקי הפרט
+    const faceMembers = new Set(externalIds(det));
     const box = { c: site2.P, r: 900 };
     const others = members.filter((x) => x.id !== m.id && x.id !== site2.host?.id && x.kind !== 'bolt' && ['column', 'rafter', 'purlin', 'cleat', 'plate', 'brace', 'beam', 'girt'].includes(x.kind)
-      && !x.connId?.startsWith('C.CD.') && Math.min(len(sub(x.start, box.c)), len(sub(x.end, box.c)), len(sub(scale(add(x.start, x.end), 0.5), box.c))) < box.r);
+      && !x.connId?.startsWith('C.CD.') && (faceMembers.has(x.id)||Math.min(len(sub(x.start, box.c)), len(sub(x.end, box.c)), len(sub(scale(add(x.start, x.end), 0.5), box.c))) < box.r));
     const ovr = (k: string) => (implicitParams[k] || project.detailParams?.[k] ? { ...implicitParams[k], ...project.detailParams?.[k] } : undefined);
     // אתר זוגי: הפלטה של האתר שכנגד נבנית מראש (טהור) כדי שהברגים המשותפים יעברו גם דרכה
     let extra: Member[] | undefined;
@@ -977,6 +1010,7 @@ export function needsHost(det: CustomDetail): boolean {
   return det.ops.some((o) => o.k === 'weld' && (o.to === 'host' || (o.to === undefined && onHost.has(o.part))));
 }
 export function presetFits(det: CustomDetail, site: Site | null): boolean {
+  if(site&&det.horizontalBrace&&!horizontalBraceSite(site))return false;
   if (!site) return false;
   if ((det.family === 'cleat') !== !!site.cross) return false;
   if ((det.family === 'splice') !== !!site.mid) return false;

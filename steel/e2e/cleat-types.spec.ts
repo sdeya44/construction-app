@@ -75,6 +75,9 @@ test('ET-01: קצה אלמנט — בחירת פרט מוכן בכרטיס, וש
   await expect(page.getByTestId('detail-studio')).toBeVisible();
   await page.getByTestId('ds-name').fill('סנפיר 12');
   await page.getByTestId('ds-apply').click();
+  await page.getByTestId('cs-review').waitFor();
+  if(await page.getByTestId('cs-ack').count())await page.getByTestId('cs-ack').check();
+  await page.getByTestId('cs-commit').click();
   expect(await lib()).toEqual(['סנפיר על המארח + לשונית בחריץ', 'סנפיר 12']);
   await expect(page.getByTestId('conn-wizard')).toBeVisible();
   await expect(page.getByTestId('detail-studio')).toHaveCount(0);

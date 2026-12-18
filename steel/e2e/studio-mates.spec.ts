@@ -88,7 +88,10 @@ test('STK-E1: סטודיו — פתקיות מידה על דפנות (ברירת
   const b = await vis();
   expect(b.map((x) => x.t).sort().join('|')).not.toBe(a.map((x) => x.t).sort().join('|'));
   // קווי מידה
+  // 4.0: מתג "קווי מידה / פתקיות" מופיע רק בתצוגה מתקדמת — עוברים אליה, מחליפים מצב ומחזירים לפשוטה (ברירת המחדל)
+  await page.getByTestId('cs-mode').selectOption('pro');
   await page.getByTestId('ds-dimmode').click();
+  // 4.0: נשארים בעריכה מקצועית (כל הכלים)
   await page.waitForTimeout(500);
   expect(await page.locator('button.dim-tag.sticker:visible').count()).toBe(0);
   expect(errors).toEqual([]);
