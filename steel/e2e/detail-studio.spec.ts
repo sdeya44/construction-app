@@ -316,3 +316,12 @@ test('DS-WELDVIS: ריתוך שנוסף בסטודיו מופיע על המדג�
   await expect.poll(() => page.evaluate(() => (window as any).__kspStudio.beads())).toBeGreaterThan(before);
   expect(errors).toEqual([]);
 });
+
+test('DS-CUTPRINT: פרט הפלטה בחלונית מציג את הקונטור החתוך במגע עם המארח (עמוד), עם מלבן הגלם מקווקו', async ({ page }) => {
+  const errors = await boot(page);
+  await openStudio(page);
+  await page.getByTestId('ds-op-F1').click();
+  await expect(page.getByTestId('print-cut')).toBeVisible();
+  await expect(page.getByTestId('print-stock')).toBeVisible();
+  expect(errors).toEqual([]);
+});

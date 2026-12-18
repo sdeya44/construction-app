@@ -1,6 +1,7 @@
 import {useId} from 'react';
 import {plateHoles} from './studioBores';
 import type {DetailResult,PlateGeom} from '../geometry/detail';
+import {cutOutline} from './studioCut';
 
 export const toolNames:Record<string,string>={'plate:rect':'פלטה','plate:tri':'חיזוק',bolts:'ברגים',weld:'ריתוך',holes:'חורים',cut:'חיתוך'};
 export function ToolArt({kind}:{kind:string}){
@@ -18,12 +19,13 @@ export function ToolArt({kind}:{kind:string}){
  </svg>
 }
 export function PartPrint({g,r}:{g:PlateGeom;r:DetailResult}){
- const k=Math.min(154/g.w,94/g.h),w=g.w*k/2,h=g.h*k/2;
+ const cut=cutOutline(g,r),k=Math.min(154/g.w,94/g.h),w=g.w*k/2,h=g.h*k/2;
  return <svg viewBox="-92 -76 220 146" direction="ltr" className="partPrint">
  <defs><linearGradient id="printOrange" x2=".2" y2="1"><stop stopColor="#ffb449"/><stop offset="1" stopColor="#ff8422"/></linearGradient></defs>
- <g transform={'scale('+k+','+(-k)+')'}><polygon points={g.poly.join(' ')} stroke="#723e15" strokeWidth={1.3/k} fill={g.poly.length===3?'#20c8b6':'url(#printOrange)'}/>
+ <g transform={'scale('+k+','+(-k)+')'}>{cut&&<polygon points={g.poly.join(' ')} stroke="#8a97a8" strokeDasharray={5/k+' '+4/k} strokeWidth={1/k} fill="none" data-testid="print-stock"/>}<polygon points={(cut??g.poly).join(' ')} stroke="#723e15" strokeWidth={1.3/k} fill={g.poly.length===3?'#20c8b6':'url(#printOrange)'} data-testid={cut?'print-cut':undefined}/>
  {plateHoles(g,r).map(b=>b&&<circle key={b.id} cx={b.x} cy={b.y} r={b.r} fill="white" stroke="#394a60" strokeWidth={1/k}/>)}</g>
  <g stroke="#27384f" fill="none"><path d={`M${-w} ${-h-4}v-15m0 6H${w}m0 -6v15M${w+4} ${-h}h16m-5 0V${h}m5 0h-16`}/>{[-1,1].map(s=><path key={s} d={`M${s*w-3} ${-h-10}l6 -6M${w+12} ${s*h+3}l6 -6`}/>)}</g>
  <g fontSize="13" textAnchor="middle" fontWeight="bold" fill="#153154"><text y={-h-17}>{+g.w.toFixed(2)}</text><text x={w+34} y="4">{+g.h.toFixed(2)}</text></g>
+ {cut&&<text x="18" y="68" fontSize="7.5" textAnchor="middle" fill="#4b677d" direction="rtl">חתוכה במגע עם המארח · המידות של מלבן הגלם</text>}
  </svg>
 }
