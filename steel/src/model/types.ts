@@ -923,8 +923,17 @@ export interface DetailParam {
   show?: boolean;
   hint?: string;
 }
+/**
+ * מישור עזר (1.144): מישור מקביל לפנים קיימות (`main`/`host`/פלטה/מישור עזר אחר) בהיסט פרמטרי לאורך הנורמל שלהן.
+ * פעולות מתייחסות אליו ב-`ref.on` (עם `face` '' או 'z+'; 'z-' = הפוך). `off` ביטוי (ניתן להשתמש בו כ-`<id>.off` בנוסחאות).
+ * המזהה חייב להיות ייחודי ושונה ממזהי פעולות, `main`, `host`. מישור על פלטה — רק פלטה שנבנתה לפניו ברשימת הפעולות.
+ */
+export interface DetailPlane { id: string; name?: string; on: string; face: string; off: Expr }
+
 export interface CustomDetail {
   id: string; name: string; note?: string;
+  /** מישורי עזר (אופציונלי; פרט בלי שדה זה מתנהג כמו קודם) */
+  planes?: DetailPlane[];
   vars: DetailVar[];
   /** מתכון v2: הפרמטרים שהאשף מציג (בלי — הפרט נראה באשף בלי שדות; תואם לאחור) */
   params?: DetailParam[];

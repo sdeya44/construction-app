@@ -2,7 +2,7 @@ import { add, cross, dot, len, norm, rotateAxis, scale, sub, v3, type Plane, typ
 import CONN_LIBRARY from './data/connLibrary.json';
 import { tryExpr, type Vars } from '../core/expr';
 import { getProfile, tryProfile } from '../profiles/library';
-import type { BoltInfo, Connection, CustomDetail, SiteAnchor, DetailOp, DetailParam, DetailRef, Member, Project, ValidationIssue, WeldInfo } from '../model/types';
+import type { BoltInfo, Connection, CustomDetail, DetailPlane, SiteAnchor, DetailOp, DetailParam, DetailRef, Member, Project, ValidationIssue, WeldInfo } from '../model/types';
 import { baseRibPoly, boltRuleIssues, copeCheck, flangeLevels, gridHoles, stiffenerPoly, weldStitch } from '../connector/appBridge';
 import { localFrame } from './frame';
 import { memberSolid } from './solid';
@@ -340,6 +340,12 @@ export function detailParamValues(members: Member[], key: string, det: CustomDet
 }
 
 /** בניית פרט על אתר. טהור — אינו משנה את האלמנט המקורי. */
+/** היעד הבסיסי של התייחסות: מישור עזר מוביל (שרשרת `on`) ל-`main`/`host`/פלטה. מעגל/שרשרת ארוכה מדי — מחזיר מזהה מישור (נתפס כשגיאה) */
+export function rootOn(planes: readonly DetailPlane[] | undefined, on: string): string {
+  let cur = on;
+  for (let i = 0; i < 8; i++) { const pl = planes?.find((x) => x.id === cur); if (!pl) return cur; cur = pl.on; }
+  return cur;
+}
 export function buildDetail(site: Site, det: CustomDetail, opts: { connId?: string; material?: string; others?: Member[]; /** ערכי מופע (מתכון v2): שם משתנה ⇒ ערך, דורסים את נוסחת המשתנה */ overrides?: Record<string, number>; /** חלקים נוספים (פלטות של האתר שכנגד באתר זוגי) שהברגים נסרקים דרכם */ extra?: Member[] } = {}): DetailResult {
   // `th` (פרמטר חיבור): הפרט נבנה על פני החומר האמיתיים של מארח I/U (למשל פני הווב), לא על תיבת החתך
   const s: Site = opts.overrides?.th && site.Pt ? { ...site, P: site.Pt, n: site.nt ?? site.n } : site;
@@ -366,6 +372,16 @@ export function buildDetail(site: Site, det: CustomDetail, opts: { connId?: stri
   for (let pass = 0; pass < 2; pass++) for (const op of det.ops) if (op.k === 'plate' || op.k === 'endplate') {
     for (const k of ['w', 'h', 't'] as const) { const r = tryExpr((op as Record<string, unknown>)[k] as string, vals, NaN); if (!r.err) vals[`${op.id}.${k}`] = r.v; }
     if (op.k === 'plate' && op.shape === 'round') vals[`${op.id}.h`] = vals[`${op.id}.w`];
+  }
+  // מישורי עזר: היסט כמשתנה `<id>.off`; מזהה כפול / מצביע לא קיים / מעגל ⇒ שגיאה (CD_EXPR), בלי ניחוש
+  const planes = det.planes ?? [], planeById = new Map(planes.map((pl) => [pl.id, pl]));
+  const opIds = new Set(det.ops.map((o) => o.id));
+  for (const pl of planes) {
+    if (!pl.id || ['main', 'host'].includes(pl.id) || opIds.has(pl.id) || planes.filter((x) => x.id === pl.id).length > 1) { errors[pl.id || 'plane'] = 'מזהה מישור עזר חייב להיות ייחודי ושונה ממזהי פעולות, main ו-host'; continue; }
+    const root = rootOn(planes, pl.on);
+    if (planeById.has(root)) errors[pl.id] = 'מישורי העזר מצביעים זה על זה במעגל';
+    else if (root !== 'main' && root !== 'host' && !opIds.has(root)) errors[pl.id] = `מישור עזר על "${pl.on}" — אין פעולה/אלמנט בשם הזה`;
+    vals[`${pl.id}.off`] = ev(pl.off, `${pl.id}.off`);
   }
   const members: Member[] = [], bolts: BoltInfo[] = [], welds: WeldInfo[] = [], vents: NonNullable<Connection['vents']> = [], slotCuts: NonNullable<Connection['slots']> = [];
   let connHoles: Connection['holes'];
@@ -438,6 +454,12 @@ export function buildDetail(site: Site, det: CustomDetail, opts: { connId?: stri
       if (ref.face === 'opp') { base = sub(s.P, scale(n, s.hd)); n = scale(n, -1); }
       else if (ref.face === 'web') { if (s.webOff === null) return null; base = sub(s.P, scale(n, s.webOff)); }
       else base = s.P;
+    } else if (planeById.has(ref.on)) {
+      const pl = planeById.get(ref.on)!, root = rootOn(planes, pl.on);
+      if (planeById.has(root) || errors[pl.id]) return null; // מעגל / מישור פגום
+      const pf = frame({ on: pl.on, face: pl.face }); if (!pf) return null;
+      const sg = ref.face === 'z-' ? -1 : 1, nn = scale(pf.n, sg);
+      return { base: add(pf.base, scale(pf.n, vals[`${pl.id}.off`] ?? 0)), n: nn, e1: pf.e1, e2: scale(cross(nn, pf.e1), pf.hand), hand: pf.hand };
     } else {
       const g = plates.get(ref.on); if (!g) return null;
       const sg = ref.face === 'z-' ? -1 : 1;
@@ -447,7 +469,7 @@ export function buildDetail(site: Site, det: CustomDetail, opts: { connId?: stri
     return { base, n, e1, e2: scale(cross(n, e1), s.hand), hand: s.hand };
   };
   const at = (fr: Frame, along: number, across: number) => add(add(fr.base, scale(fr.e1, along)), scale(fr.e2, across));
-  const targetOf = (on: string) => on === 'main' ? s.main.id : on === 'host' ? (s.host?.id ?? '') : (plates.get(on)?.memberId ?? '');
+  const targetOf = (on0: string) => { const on = rootOn(planes, on0); return on === 'main' ? s.main.id : on === 'host' ? (s.host?.id ?? '') : (plates.get(on)?.memberId ?? ''); };
 
   const plateMember = (g: PlateGeom, name: string, contour: boolean, rt = false, suffix = ''): Member => {
     const xs = g.poly.map((p) => p[0]), ys = g.poly.map((p) => p[1]);
@@ -483,7 +505,7 @@ export function buildDetail(site: Site, det: CustomDetail, opts: { connId?: stri
           stiffPts = r.pts.map(([x, y]) => [x - w / 2, y - h / 2] as [number, number]);
         }
         if (op.shape === 'stiff') {
-          const tm = op.ref.on === 'main' ? s.main : op.ref.on === 'host' ? s.host : undefined;
+          const ron = rootOn(planes, op.ref.on), tm = ron === 'main' ? s.main : ron === 'host' ? s.host : undefined;
           if (!tm) { errors[op.id] = 'צלע חיזוק נשענת על האלמנט הראשי או על המארח'; continue; }
           const pr = getProfile(tm.profile), sv = (e: string | undefined, k: string) => (e === undefined || e === '' ? 0 : ev(e, `${op.id}.${k}`, 0));
           const r = stiffenerPoly({ h: pr.dims.h ?? 0, bf: pr.dims.b ?? 0, tf: pr.dims.tf ?? 0, tw: pr.dims.tw ?? 0, inset: sv(op.stiff?.inset, 'inset'), gap: sv(op.stiff?.gap, 'gap'), clipWeb: sv(op.stiff?.clipWeb, 'clipWeb'), clipTip: sv(op.stiff?.clipTip, 'clipTip') });
@@ -541,7 +563,7 @@ export function buildDetail(site: Site, det: CustomDetail, opts: { connId?: stri
           for (const [x, y] of g.pts) cs.push(at(fr, along + y, across + x));
         } else
         for (let i = 0; i < rows; i++) for (let j = 0; j < cols; j++) if (!op.ring || i === 0 || i === rows - 1 || j === 0 || j === cols - 1) cs.push(at(fr, along + (i - (rows - 1) / 2) * py, across + (j - (cols - 1) / 2) * px));
-        holeSets.set(op.id, { cs, axis: op.rev !== undefined && ev(op.rev, `${op.id}.rev`) ? scale(fr.n, -1) : fr.n, d0, plate: op.ref.on });
+        holeSets.set(op.id, { cs, axis: op.rev !== undefined && ev(op.rev, `${op.id}.rev`) ? scale(fr.n, -1) : fr.n, d0, plate: rootOn(planes, op.ref.on) });
       } else if (op.k === 'bolts') {
         if (op.when !== undefined && op.when !== '' && !ev(op.when, `${op.id}.when`, 1)) continue;
         const hs = holeSets.get(op.holes);
@@ -951,7 +973,7 @@ export function similarSites(members: Member[], key: string, withProfile = true,
 /** האם פרט מוכן מתאים לאתר (לפי תנאי ההתאמה שלו); פרט בלי תנאים — מתאים לכל אתר שאינו תושבת */
 /** האם הפרט מרתך אל המארח: ריתוך מפורש `to:'host'`, או ריתוך של פלטה היושבת על המארח בלי יעד מפורש */
 export function needsHost(det: CustomDetail): boolean {
-  const onHost = new Set(det.ops.filter((o) => o.k === 'plate' && o.ref.on === 'host').map((o) => o.id));
+  const onHost = new Set(det.ops.filter((o) => o.k === 'plate' && rootOn(det.planes, o.ref.on) === 'host').map((o) => o.id));
   return det.ops.some((o) => o.k === 'weld' && (o.to === 'host' || (o.to === undefined && onHost.has(o.part))));
 }
 export function presetFits(det: CustomDetail, site: Site | null): boolean {
