@@ -1,4 +1,4 @@
-import {plateEdgeContact} from './weldContact';
+import {plateEdgeContact,capContact} from './weldContact';
 import {horizontalBraceSite} from './studioBrace';
 import { externalIds, faceList, nearby, resolveDimensions, structural } from './studioFaces';
 import { add, cross, dot, len, norm, rotateAxis, scale, sub, v3, type Plane, type Vec3 } from '../core/vec';
@@ -643,6 +643,11 @@ export function buildDetail(site: Site, det: CustomDetail, opts: { connId?: stri
           const off = ev(pOp.off, '_'), x0 = -g.w / 2;
           if (pOp.ref.on === 'main' && pOp.ref.face === 'end' && off < 0) length = 4 * -off;
           else for (let i = 0; i < g.poly.length; i++) { const p = g.poly[i], q = g.poly[(i + 1) % g.poly.length]; if (Math.abs(p[0] - x0) < 0.5 && Math.abs(q[0] - x0) < 0.5) { length += 2 * Math.abs(q[1] - p[1]); from = add(add(g.center, scale(g.X, x0)), scale(g.Y, p[1])); toP = add(add(g.center, scale(g.X, x0)), scale(g.Y, q[1])); } }
+        }
+        // פלטה שטוחה מרותכת לקצה האלמנט הראשי: האורך = קו המגע (מתאר החתך על הפלטה), לא היקף הפלטה
+        if(pOp?.k==='plate'&&pOp.mode==='flat'&&op.ax===undefined&&to===main.id&&(s.end==='start'||s.end==='end')){
+          let ring:Vec3[]=[];try{const sd=memberSolid(main);ring=s.end==='start'?sd.startRing:sd.endRing}catch{ring=[]}
+          const lc=capContact(g,ring);if(lc)length=lc
         }
         const targetPlate=op.to&&plates.get(op.to);
         if(targetPlate&&pOp?.k==='plate'&&pOp.mode==='stand'&&!pOp.clipHost&&op.ax===undefined){
