@@ -35,8 +35,10 @@ import { Icon } from './icons';
 import { connShot } from '../view/connShot';
 import { PlateWizard } from './PlateWizard';
 import { actionsFor, faceAt, memberEdges, memberFaces, memberPoints, plateEdges, plateFaces, platePoints, rankEdges, rankPoints, type EdgeC, type PickMode, type Picked5, type PointC, type Preview5, type Proj } from './studioPick5';
-import { buildOverlay, disposeOverlay } from './studioOverlay5';
+import { bar, buildOverlay, disposeOverlay } from './studioOverlay5';
 import { Pick5Card, Props5 } from './StudioPick5';
+import { SeamCard } from './SeamCard';
+import { defaultSeam, matchPicks, pickOf, seamFrame, type SeamLine, type SeamPick } from '../geometry/weldSeam';
 
 /**
  * סטודיו פרטי חיבור: בונים פרט מחלקים — גוררים מהמחסן (פחים, חיתוכים, חורים, ברגים, ריתוך) אל פנים של האלמנט,
@@ -533,6 +535,48 @@ function Studio({ siteKey: key }: { siteKey: string }) {
     setDet(()=>blankDetail());setSel(null);setArmed(null);setPicking(false);setSurface(false);setMsg('בחרו אלמנט ופאה ליצירת חלק ראשון');if(guided)gotoStage(0)
   }
   const selOp=sel?det.ops.find((o) => o.id === sel):undefined;
+  // ── ריתוך כתפר בין שני חלקים ──
+  const [seamD, setSeamD] = useState<{ a: string; b: string; picks: SeamPick[] } | null>(null);
+  const [seamStep, setSeamStep] = useState<'A' | 'B' | 'lines'>('A');
+  const [seamHover, setSeamHover] = useState<number | null>(null);
+  const seamOp = !seamD && selOp?.k === 'weld' && selOp.seam ? selOp : undefined;
+  const seamCtx = useMemo(() => {
+    const a = seamD ? seamD.a : seamOp?.part ?? '', b = seamD ? seamD.b : seamOp?.to ?? '';
+    if (!seamD && !seamOp) return null;
+    const cands: SeamLine[] = a && b ? res.seamLines(a, b) : [];
+    const picks = seamD ? seamD.picks : seamOp!.seam!.picks, fr = seamFrame(site.P, site.u, site.a), m = matchPicks(cands, picks, fr);
+    return { a, b, cands, picks, fr, on: cands.map((c) => m.lines.includes(c)), draft: !!seamD };
+  }, [seamD, seamOp, res, site]);
+  const seamParts = useMemo(() => {
+    const out: { on: string; label: string }[] = [{ on: 'main', label: `האלמנט · ${main.label}` }];
+    if (site.host) out.push({ on: 'host', label: `המארח · ${site.host.label}` });
+    for (const [id] of res.plates) { const o = det.ops.find((x) => x.id === id); out.push({ on: id, label: `פלטה ${id}${o?.k === 'plate' && o.name ? ` · ${o.name}` : ''}` }); }
+    for (const m of others) if (!['bolt'].includes(m.kind)) out.push({ on: 'member:' + m.id, label: m.label ?? m.id });
+    return out;
+  }, [res, site, others, det.ops, main.label]);
+  const seamSetPicks = (picks: SeamPick[]) => { if (seamD) setSeamD({ ...seamD, picks }); else if (seamOp) patchOp(seamOp.id, { seam: { picks } }); };
+  const seamToggle = (i: number) => {
+    if (!seamCtx) return;
+    const c = seamCtx.cands[i]; if (!c) return;
+    if (seamCtx.on[i]) seamSetPicks(seamCtx.picks.filter((pk) => !matchPicks([c], [pk], seamCtx.fr).lines.length));
+    else seamSetPicks([...seamCtx.picks, pickOf(seamCtx.fr, c)]);
+  };
+  const seamPicksOf = (lines: SeamLine[]) => lines.map((l) => pickOf(seamCtx!.fr, l));
+  const seamPartAt = (on: string) => {
+    if (!seamD || seamStep === 'lines') return;
+    if (seamStep === 'A') { setSeamD({ ...seamD, a: on, b: seamD.b === on ? '' : seamD.b, picks: [] }); setSeamStep(seamD.b && seamD.b !== on ? 'lines' : 'B'); }
+    else { setSeamD({ ...seamD, b: on, a: seamD.a === on ? '' : seamD.a, picks: [] }); setSeamStep(seamD.a && seamD.a !== on ? 'lines' : 'A'); }
+  };
+  const seamConfirm = () => {
+    if (!seamD || !seamCtx) return;
+    // part חייב להיות פלטה או 'main' (מוסכמת הפעולה): אם A הוא אלמנט אחר והשני פלטה — מחליפים
+    let { a, b } = seamD; const isPart = (x: string) => x === 'main' || res.plates.has(x);
+    if (!isPart(a) && isPart(b)) [a, b] = [b, a];
+    addOp({ k: 'weld', id: nextId('weld'), part: a, to: b, a: '4', site: false, seam: { picks: seamD.picks } });
+    setSeamD(null); setSeamStep('A'); setMsg('הריתוך נוסף. אפשר לערוך את גודל הגרון ואת הקווים בכרטיס התפר');
+  };
+  const seamStart = () => { setArmed(null); setPicking(false); setSurface(false); setSeamD({ a: '', b: '', picks: [] }); setSeamStep('A'); setMsg('לחצו על החלק הראשון של הריתוך'); };
+  const seamClose = () => { setSeamD(null); setSeamStep('A'); setSeamHover(null); };
   const opPropsEl=(embedded:boolean)=>selOp?<OpProps embedded={embedded} refs={refsOf(selOp, res.values)} onVar={(n) => { setTagInfo(n); setHl(opsUsing(det, n)); }} desc={opDesc(selOp, res, main.label, site.host?.label ?? 'קצה חופשי')} op={selOp} det={det} res={res} patch={(p) => patchOp(sel!, p)} mate={(fn) => { const r = fn(det); if ('error' in r) setMsg(r.error); else { setDet(() => r.det); setSel(r.sel); setMsg(''); } }} />:null;
   const operationTree=(<section className="ss-card k3tree"><h4>רכיבים ופעולות</h4>
             <ol className="ss-ops" data-testid="ds-ops">
@@ -722,7 +766,7 @@ function Studio({ siteKey: key }: { siteKey: string }) {
         <section className="studio-stage" ref={stageRef}>
           <div className="views4" aria-label="סגנון תצוגה">{(Object.keys(modes) as Finish[]).map(f=><button key={f} disabled={f==='split'&&(!res.plates.size||!!armed||picking||!!fx||surface)} data-testid={f==='ray'?'ghost31':'style-'+f} aria-pressed={finish===f} onClick={()=>{setFinish(f===finish?'steel':f);editDirect(null);adjusting(false);setTagInfo(null);setHl([])}}><i className={'v4-'+f}/>{modes[f]}</button>)}</div>
           {finish==='split'&&<div className="split4"><b>המחשת פירוק</b><input type="range" aria-label="מרחק פירוק" min="10" max="155" value={spread} onChange={e=>explode(+e.target.value)}/><button onClick={()=>setFinish('steel')}>חזרה לעריכה</button></div>}
-          <Viewer onPart={(role,x,y)=>{if(lay5&&!armed&&!picking&&!fx&&!pm5)setPartMenu({role,x,y})}} hid={hid} finish={finish} fine={fine} spread={spread} ctxPlate={(() => { const o = det.ops.find((x) => x.id === sel); return o && o.k === 'plate' ? { id: o.id, name: o.name || 'פלטה', w: o.w, h: o.h, t: o.t } : null; })()} onResize={resizeOp} onField={(f, v) => sel && patchOp(sel, { [f]: v })} onDup={() => { const r = stackPlate(det, sel!); if ('error' in r) setMsg(r.error); else { setDet(() => r.det); setSel(r.sel); } }} onDel={() => { if (sel) { delOp(sel); setSel(null); } }} hl={hl} res={res} site={site} others={surface?[...nearMembers,...others.filter(x=>!structural(x))]:neighbors} focusMember={surface?activeMember:''} picking={picking} sel={sel} armed={picking?'plate:rect':armed} onSelect={setSel} onPlace={(h) => { if(picking){pickSkin(h);return} if (armed && place(armed, h)) setArmed(null); }} onMove={moveSel}
+          <Viewer seam={seamCtx?{lines:seamCtx.cands.map((c,i)=>({a:c.a,b:c.b,gap:c.gap,on:seamCtx.on[i]})),hover:seamHover,step:seamCtx.draft?seamStep:'lines',onToggle:seamToggle,onPart:seamPartAt}:null} onPart={(role,x,y)=>{if(lay5&&!armed&&!picking&&!fx&&!pm5)setPartMenu({role,x,y})}} hid={hid} finish={finish} fine={fine} spread={spread} ctxPlate={(() => { const o = det.ops.find((x) => x.id === sel); return o && o.k === 'plate' ? { id: o.id, name: o.name || 'פלטה', w: o.w, h: o.h, t: o.t } : null; })()} onResize={resizeOp} onField={(f, v) => sel && patchOp(sel, { [f]: v })} onDup={() => { const r = stackPlate(det, sel!); if ('error' in r) setMsg(r.error); else { setDet(() => r.det); setSel(r.sel); } }} onDel={() => { if (sel) { delOp(sel); setSel(null); } }} hl={hl} res={res} site={site} others={surface?[...nearMembers,...others.filter(x=>!structural(x))]:neighbors} focusMember={surface?activeMember:''} picking={picking} sel={sel} armed={picking?'plate:rect':armed} onSelect={setSel} onPlace={(h) => { if(picking){pickSkin(h);return} if (armed && place(armed, h)) setArmed(null); }} onMove={moveSel}
             tags={showDims || fx ? (() => { const base = adv && dimMode === 'stick' && stickTags.length ? stickTags : tags; return sel && !fx && !tagAll ? base.filter((t) => t.grp === sel) : base; })() : []} tagLabel={(k) => !adv && !fx ? fmt(res.values[k]) : `${varLabel(k, det)} = ${fmt(res.values[k])}`} onTag={onTag} pickMode={!!fx} pm5={lay5?pm5:null} pk5={pk5} pv5={pv5} onPick5={(p)=>{setPk5(p);setAct5(null)}} />
           <button className={`btn small studio-dims${showDims ? ' on' : ''}`} onClick={() => setShowDims(!showDims)} data-testid="ds-dims">{showDims?'הסתר מידות':'הצג מידות'}</button>{showDims&&sel&&<button className={`btn small studio-tagall${tagAll?' on':''}`} onClick={()=>setTagAll(!tagAll)} data-testid="ds-tagall" title="בחירת היקף המידות על המודל: הרכיב הנבחר בלבד, או כל המידות (כולל האלמנטים והאתר)">{tagAll?'מידות: הכול':'מידות: הנבחר'}</button>}
           {res.issues.some(i=>i.code==='CLASH')&&<button className="clash4" data-testid="ds-clash-badge" onClick={()=>{const c=res.issues.find(i=>i.code==='CLASH');const id=c?.elementId?c.elementId.slice(res.conn.id.length+1).split('.')[0]:'';if(id&&det.ops.some(o=>o.id===id))setSel(id)}} title="מסומנים באדום בבמה — לחיצה בוחרת את הרכיב">⚠ {(n=>n===1?'התנגשות אחת':n+' התנגשויות')(res.issues.filter(i=>i.code==='CLASH').length)}</button>}
@@ -759,6 +803,13 @@ function Studio({ siteKey: key }: { siteKey: string }) {
             return <button key={g} type="button" className={`${bad?'bad':warn?'warn':''}`} onClick={()=>{const el=side.current?.querySelector<HTMLElement>(`[data-grp="${g}"]`);if(el instanceof HTMLDetailsElement)el.open=true;el?.scrollIntoView({block:'start',behavior:'smooth'})}}>{t}{bad>0&&<i>{bad}</i>}{!bad&&warn>0&&<i>{warn}</i>}</button>})}</nav>}
           {lay5&&pm5&&<Pick5Card mode={pm5} pk={pk5} acts={acts5} act={act5} setAct={setAct5} run={run5} clear={()=>{setPk5(null);setAct5(null)}} />}
           {lay5&&pm5&&(pk5?.face??pk5?.edge??pk5?.point)?.ownerKind==='member'&&<Props5 op={null} title="" res={res} patch={()=>undefined} member={[res.main,...(site.host?[site.host]:[]),...others].find(m=>m.id===(pk5?.face??pk5?.edge??pk5?.point)?.owner)??null} memberRole={(pk5?.face??pk5?.edge??pk5?.point)?.owner===site.main.id?'האלמנט':(pk5?.face??pk5?.edge??pk5?.point)?.owner===site.host?.id?'המארח':'אלמנט נוסף'} />}
+          {seamCtx&&<SeamCard draft={seamCtx.draft} parts={seamParts} a={seamCtx.a} b={seamCtx.b} step={seamCtx.draft?seamStep:'lines'} setStep={setSeamStep}
+            setA={on=>{if(seamD){setSeamD({...seamD,a:on,picks:[]});setSeamStep(on&&seamD.b?'lines':'B')}else if(seamOp)patchOp(seamOp.id,{part:on,seam:{picks:[]}})}}
+            setB={on=>{if(seamD){setSeamD({...seamD,b:on,picks:[]});setSeamStep(on&&seamD.a?'lines':'A')}else if(seamOp)patchOp(seamOp.id,{to:on,seam:{picks:[]}})}}
+            rows={seamCtx.cands.map((c,i)=>({length:c.length,gap:c.gap,on:seamCtx.on[i]}))} onToggle={seamToggle} onHover={setSeamHover}
+            onAll={()=>seamSetPicks(seamPicksOf(seamCtx.cands))} onNone={()=>seamSetPicks([])} onDefault={()=>seamSetPicks(seamPicksOf(defaultSeam(seamCtx.cands)))}
+            onConfirm={seamConfirm} onCancel={seamClose} missing={seamOp?res.errors[seamOp.id]:undefined} />}
+          {!seamCtx&&<button className="btn small seam-start" data-testid="cs-seam-start" onClick={seamStart} title="בוחרים שני חלקים, ואז את קווי המגע שבהם מרתכים">ריתוך בין שני חלקים</button>}
           {lay5&&selOp&&<Props5 op={selOp} title={OPNAME[selOp.k]} res={res} patch={p=>patchOp(selOp.id,p)} member={null} memberRole="" />}
           {!det.ops.length&&<section className="intro31"><ToolArt kind="plate:rect"/><h3>מתחילים בפלטה</h3><p>בחרו פאה במודל כדי להצמיד אליה פלטה. אחר כך לחצו על המידות כדי לערוך אותן.</p>
           <button className="btn primary" data-testid="start31" onClick={()=>{setArmed(null);setSurface(true);setPicking(true);setMsg('לחצו על פאה בפרופיל')}}>בחירת פאה במודל</button>
@@ -1165,7 +1216,8 @@ function VarsCard({ det, res, setDet, onHover, adv }: { det: CustomDetail; res: 
 }
 
 // ---------------------------------------------------------------
-function Viewer({ onPart,hid,finish,fine,spread,picking,focusMember,ctxPlate, onResize, onField, onDup, onDel, hl, res, site, others, sel, armed, onSelect, onPlace, onMove, tags, tagLabel, onTag, pickMode, pm5, pk5, pv5, onPick5 }: { pm5?: PickMode | null; pk5?: Picked5 | null; pv5?: Preview5 | null; onPick5?: (p: Picked5 | null) => void; onPart?:(role:'main'|'host',x:number,y:number)=>void;hid:string[];finish:Finish;fine:boolean;spread:number;picking:boolean;focusMember:string;ctxPlate: { id: string; name: string; w: string; h: string; t: string } | null; onResize: (id: string, field: 'w' | 'h', nv: number, v0: number, first: boolean) => void; onField: (f: string, v: string) => void; onDup: () => void; onDel: () => void; hl: string[]; res: DetailResult; site: Site; others: Member[]; sel: string | null; armed: ToolId | null; onSelect: (id: string | null) => void; onPlace: (h: Hit) => void; onMove: (op: string, along: number, across: number,first:boolean) => void; tags: Tag[]; tagLabel: (k: string) => string; onTag: (k: string, at?: DOMRect) => void; pickMode: boolean }) {
+type SeamV = { lines: { a: Vec3; b: Vec3; gap: number; on: boolean }[]; hover: number | null; step: 'A' | 'B' | 'lines'; onToggle: (i: number) => void; onPart: (on: string) => void };
+function Viewer({ seam, onPart,hid,finish,fine,spread,picking,focusMember,ctxPlate, onResize, onField, onDup, onDel, hl, res, site, others, sel, armed, onSelect, onPlace, onMove, tags, tagLabel, onTag, pickMode, pm5, pk5, pv5, onPick5 }: { seam?: SeamV | null; pm5?: PickMode | null; pk5?: Picked5 | null; pv5?: Preview5 | null; onPick5?: (p: Picked5 | null) => void; onPart?:(role:'main'|'host',x:number,y:number)=>void;hid:string[];finish:Finish;fine:boolean;spread:number;picking:boolean;focusMember:string;ctxPlate: { id: string; name: string; w: string; h: string; t: string } | null; onResize: (id: string, field: 'w' | 'h', nv: number, v0: number, first: boolean) => void; onField: (f: string, v: string) => void; onDup: () => void; onDel: () => void; hl: string[]; res: DetailResult; site: Site; others: Member[]; sel: string | null; armed: ToolId | null; onSelect: (id: string | null) => void; onPlace: (h: Hit) => void; onMove: (op: string, along: number, across: number,first:boolean) => void; tags: Tag[]; tagLabel: (k: string) => string; onTag: (k: string, at?: DOMRect) => void; pickMode: boolean }) {
   const tagBox = useRef<HTMLDivElement>(null);
   const ovBox = useRef<HTMLDivElement>(null);
   const cbsResize = useRef(onResize); cbsResize.current = onResize;
@@ -1212,6 +1264,19 @@ function Viewer({ onPart,hid,finish,fine,spread,picking,focusMember,ctxPlate, on
   const drawOvRef = useRef(drawOv); drawOvRef.current = drawOv;
   useEffect(() => { if (!pm5) hov5.current = null; drawOv(); // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pm5, pk5, pv5, res]);
+  // קווי תפר: מועמדים (סגול), נבחרו (ירוק), ריחוף (ענבר)
+  const seamRef = useRef(seam ?? null); seamRef.current = seam ?? null;
+  const seamG = useRef<THREE.Group | null>(null);
+  useEffect(() => {
+    const c = ctx.current; if (!c) return;
+    if (seamG.current) { c.scene.remove(seamG.current); disposeOverlay(seamG.current); seamG.current = null; }
+    if (seam && seam.step === 'lines') {
+      const g = new THREE.Group();
+      seam.lines.forEach((l, i) => g.add(bar(l.a, l.b, i === seam.hover ? 0xffc83d : l.on ? 0x1fb86a : 0xb36bff, l.on || i === seam.hover ? 3.4 : 2.2)));
+      c.scene.add(g); seamG.current = g;
+    }
+    c.dirty = true;
+  }, [seam]);
 
   useEffect(() => {
     const cv = cvRef.current!;
@@ -1426,6 +1491,12 @@ function Viewer({ onPart,hid,finish,fine,spread,picking,focusMember,ctxPlate, on
     // ריתוכים
     if(!split)for (const wd of res.conn.welds) {
       if (hid.some((h) => wd.id === `${res.conn.id}.${h}` || wd.id.startsWith(`${res.conn.id}.${h}.`))) continue;
+      if (wd.seam) {
+        // ריתוך כתפר: חרוז לאורך כל קו שנבחר
+        const colS=wd.location==='shop'?0x9c50dc:0xe073e0,rS=Math.max(2,wd.a*.8);
+        for(const l of wd.seam){const m=new THREE.Mesh(new THREE.TubeGeometry(new THREE.LineCurve3(new THREE.Vector3(l.a.x,l.a.y,l.a.z),new THREE.Vector3(l.b.x,l.b.y,l.b.z)),1,rS,8,false),new THREE.MeshStandardMaterial({color:ink?0x253544:steel?0xaebacd:colS,emissive:colS,emissiveIntensity:.35,metalness:.2,roughness:.4}));m.userData.bead=true;world.add(m)}
+        continue;
+      }
       if (len(sub(wd.to, wd.from)) < 1) {
         // ריתוך בלי קו מגע מחושב (נקודה אחת) — תצוגה בלבד: חרוז לאורך שפת הפלטה (קצה ההצמדה לפלטת-עמידה; היקף לפלטה שטוחה/פלטת קצה)
         const wop=curOps.current.find(o=>o.k==='weld'&&`${res.conn.id}.${o.id}`===wd.id),g=wop&&wop.k==='weld'?res.plates.get(wop.part):undefined;
@@ -1507,6 +1578,27 @@ function Viewer({ onPart,hid,finish,fine,spread,picking,focusMember,ctxPlate, on
     return { mid:h.object.userData.mid,role: role === 'rod' || role === 'bolt' ? 'plate' : (role as Hit['role']), op: h.object.userData.op, p: { x: h.point.x, y: h.point.y, z: h.point.z }, n: { x: n.x, y: n.y, z: n.z } };
   };
   viewerPick.current = pick;
+  /** לחיצה במצב תפר: בשלב בחירת חלק — החלק שנפגע; בשלב הקווים — הקו הקרוב ביותר (עד 9 פיקסלים) */
+  const seamLineAt = (x: number, y: number): number | null => {
+    const sm = seamRef.current, c = ctx.current, cv = cvRef.current; if (!sm || !c || !cv) return null;
+    const r = cv.getBoundingClientRect(); c.cam.updateMatrixWorld();
+    const sc = (p: Vec3) => { const v = new THREE.Vector3(p.x, p.y, p.z).project(c.cam); return { x: ((v.x + 1) / 2) * r.width + r.left, y: ((1 - v.y) / 2) * r.height + r.top }; };
+    let best: number | null = null, bd = 9;
+    sm.lines.forEach((l, i) => {
+      const a = sc(l.a), b = sc(l.b), dx = b.x - a.x, dy = b.y - a.y, L2 = dx * dx + dy * dy, t = L2 ? Math.max(0, Math.min(1, ((x - a.x) * dx + (y - a.y) * dy) / L2)) : 0;
+      const d = Math.hypot(x - (a.x + t * dx), y - (a.y + t * dy)); if (d < bd) { bd = d; best = i; }
+    });
+    return best;
+  };
+  const seamClick = (x: number, y: number) => {
+    const sm = seamRef.current; if (!sm) return;
+    if (sm.step === 'lines') { const i = seamLineAt(x, y); if (i !== null) sm.onToggle(i); return; }
+    const h = pick(x, y); if (!h) return;
+    const { res: rs, site: st } = cbs.current;
+    const on = h.role === 'plate' && h.op ? h.op : h.mid === rs.main.id ? 'main' : h.mid === st.host?.id ? 'host' : h.mid ? 'member:' + h.mid : '';
+    if (on) sm.onPart(on);
+  };
+  const seamClickRef = useRef(seamClick); seamClickRef.current = seamClick;
   const pick5At = (x: number, y: number): Picked5 | null => {
     const mode = pm5Ref.current, c = ctx.current, cv = cvRef.current; if (!mode || !c || !cv || splitRef.current) return null;
     const r = cv.getBoundingClientRect(); if (x < r.left || x > r.right || y < r.top || y > r.bottom) return null;
@@ -1547,7 +1639,8 @@ function Viewer({ onPart,hid,finish,fine,spread,picking,focusMember,ctxPlate, on
     beads: () => ctx.current?.world.children.filter(o=>o.userData.bead).length??0,
     beadPts: (id: string) => { const g=cbs.current.res.plates.get(id); if(!g)return []; return (ctx.current?.world.children??[]).filter(o=>o.userData.bead).map(o=>{const geo=(o as THREE.Mesh).geometry;geo.computeBoundingSphere();const c=geo.boundingSphere!.center;return {d:Math.abs((c.x-g.center.x)*g.Z.x+(c.y-g.center.y)*g.Z.y+(c.z-g.center.z)*g.Z.z)-g.t/2}}); },
     shown: () => [...new Set((ctx.current?.world.children??[]).filter(o=>(o as THREE.Mesh).isMesh&&!o.userData.bead).map(o=>String(o.userData.op??o.userData.role)))],
-    welds: () => res.conn.welds.map(w=>({id:w.id,a:w.a,from:w.from,to:w.to,loc:w.location,length:w.length})),
+    welds: () => res.conn.welds.map(w=>({id:w.id,a:w.a,from:w.from,to:w.to,loc:w.location,length:w.length,seam:w.seam?.length??0})),
+    seam: () => { const sm = seamRef.current, cv = cvRef.current, c = ctx.current; if (!sm || !cv || !c) return null; const r = cv.getBoundingClientRect(); c.cam.updateMatrixWorld(); return { step: sm.step, lines: sm.lines.map((l) => { const m = new THREE.Vector3((l.a.x + l.b.x) / 2, (l.a.y + l.b.y) / 2, (l.a.z + l.b.z) / 2).project(c.cam); return { on: l.on, gap: l.gap, x: ((m.x + 1) / 2) * r.width + r.left, y: ((1 - m.y) / 2) * r.height + r.top }; }) }; },
     plate: (id: string) => res.plates.get(id)?.center ?? null,
     site: () => cbs.current.site.P,
     pick5At: (x: number, y: number) => { const h = pick5At(x, y); return h ? { mode: h.mode, id: (h.face ?? h.edge ?? h.point)?.id, at: h.at } : null; },
@@ -1587,6 +1680,7 @@ function Viewer({ onPart,hid,finish,fine,spread,picking,focusMember,ctxPlate, on
     }
     let pend: { x: number; y: number; h: Hit | null } | null = null;
     let pend5: { x: number; y: number } | null = null;
+    let pendS: { x: number; y: number } | null = null;
     let partDown: { role: 'main' | 'host'; x: number; y: number } | null = null;
     let mv: { op: string; plane: THREE.Plane; base: Vec3; e1: Vec3; e2: Vec3; on: boolean; started?:boolean; sx: number; sy: number } | null = null;
     const down = (e: PointerEvent) => {
@@ -1599,6 +1693,7 @@ function Viewer({ onPart,hid,finish,fine,spread,picking,focusMember,ctxPlate, on
         pan={x:e.clientX,y:e.clientY,p};cv.style.cursor='grabbing';return
       }
       if(splitRef.current){orbit={x:e.clientX,y:e.clientY};return}
+      if(seamRef.current){pendS={x:e.clientX,y:e.clientY};orbit={x:e.clientX,y:e.clientY};return}
       if(pm5Ref.current){pend5={x:e.clientX,y:e.clientY};orbit={x:e.clientX,y:e.clientY};return}
       const h = pick(e.clientX, e.clientY);
       // כלי חמוש: לחיצה (בלי תזוזה) = הנחה; גרירה = סיבוב התצוגה
@@ -1642,6 +1737,7 @@ function Viewer({ onPart,hid,finish,fine,spread,picking,focusMember,ctxPlate, on
       }
       if (pend && Math.hypot(e.clientX - pend.x, e.clientY - pend.y) > 5) pend = null;
       if (pend5 && Math.hypot(e.clientX - pend5.x, e.clientY - pend5.y) > 5) pend5 = null;
+      if (pendS && Math.hypot(e.clientX - pendS.x, e.clientY - pendS.y) > 5) pendS = null;
       if (pm5Ref.current && !orbit) { const h = pick5At(e.clientX, e.clientY), a = hov5.current; if ((h?.face ?? h?.edge ?? h?.point)?.id !== (a?.face ?? a?.edge ?? a?.point)?.id) { hov5.current = h; drawOvRef.current(); } }
       if (orbit) { c.orbit.th -= (e.clientX - orbit.x) * 0.006; c.orbit.ph = Math.max(-1.45, Math.min(1.45, c.orbit.ph + (e.clientY - orbit.y) * 0.006)); orbit = { x: e.clientX, y: e.clientY }; c.dirty = true; return; }
       if (cbs.current.armed || dragTool.current?.hover) {
@@ -1650,8 +1746,8 @@ function Viewer({ onPart,hid,finish,fine,spread,picking,focusMember,ctxPlate, on
         c.marker.visible = !!h; if (h) c.marker.position.set(h.p.x, h.p.y, h.p.z); c.dirty = true;
       }
     };
-    const cancel=()=>{pend5=null;partDown=null;pan=null;cv.style.cursor='';pend=null;orbit=null;mv=null;highlight(null);if(ctx.current){ctx.current.marker.visible=false;ctx.current.dirty=true}};
-    const up = (ev: PointerEvent) => { if (pend5 && Math.hypot(ev.clientX - pend5.x, ev.clientY - pend5.y) < 5) onPick5Ref.current?.(pick5At(ev.clientX, ev.clientY)); if (pend?.h) cbs.current.onPlace(pend.h); else if (partDown && Math.hypot(ev.clientX - partDown.x, ev.clientY - partDown.y) < 5) cbs.current.onPart?.(partDown.role, ev.clientX, ev.clientY); cancel(); };
+    const cancel=()=>{pendS=null;pend5=null;partDown=null;pan=null;cv.style.cursor='';pend=null;orbit=null;mv=null;highlight(null);if(ctx.current){ctx.current.marker.visible=false;ctx.current.dirty=true}};
+    const up = (ev: PointerEvent) => { if (pendS && Math.hypot(ev.clientX - pendS.x, ev.clientY - pendS.y) < 5) seamClickRef.current(ev.clientX, ev.clientY); pendS = null; if (pend5 && Math.hypot(ev.clientX - pend5.x, ev.clientY - pend5.y) < 5) onPick5Ref.current?.(pick5At(ev.clientX, ev.clientY)); if (pend?.h) cbs.current.onPlace(pend.h); else if (partDown && Math.hypot(ev.clientX - partDown.x, ev.clientY - partDown.y) < 5) cbs.current.onPart?.(partDown.role, ev.clientX, ev.clientY); cancel(); };
     const wheel = (e: WheelEvent) => { e.preventDefault(); const c = ctx.current; if (!c) return; c.orbit.r = Math.max(250, Math.min(8000, c.orbit.r * (1 + Math.sign(e.deltaY) * 0.1))); c.dirty = true; };
     cv.addEventListener('contextmenu',contextMenu);cv.addEventListener('pointercancel',cancel);window.addEventListener('blur',cancel);
     cv.addEventListener('pointerdown', down); window.addEventListener('pointermove', move); window.addEventListener('pointerup', up); cv.addEventListener('wheel', wheel, { passive: false });

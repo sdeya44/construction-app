@@ -82,3 +82,17 @@
 .k4 .p5-f small{min-height:13px;color:#5b6b7b}
 .k4 .p5-f.bad small{color:#b3261e}
 .k4 .p5-on{margin:7px 0 0;font-size:11.5px}
+
+/* ריתוך כתפר בין שני חלקים */
+.ss-card.seam{display:flex;flex-direction:column;gap:6px}
+.ss-card.seam .seam-parts{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.ss-card.seam .seam-parts label{display:flex;flex-direction:column;gap:2px;font-size:12px;padding:3px;border-radius:6px;border:1px solid transparent}
+.ss-card.seam .seam-parts label.on{border-color:#b36bff;background:rgba(179,107,255,.12)}
+.ss-card.seam .seam-list{margin:0;padding:0;list-style:none;max-height:180px;overflow:auto;display:flex;flex-direction:column;gap:2px}
+.ss-card.seam .seam-list li{padding:2px 6px;border-radius:5px;border-inline-start:4px solid #b36bff}
+.ss-card.seam .seam-list li.on{border-inline-start-color:#1fb86a;background:rgba(31,184,106,.12)}
+.ss-card.seam .seam-list em{color:#e0a030;font-style:normal}
+.ss-card.seam .seam-act{display:flex;gap:6px;flex-wrap:wrap}
+.ss-card.seam .seam-sum .warn{color:#e0a030}
+.ss-card.seam small.bad{color:#ff6b6b}
+.seam-start{align-self:flex-start;margin:4px 0}

@@ -1,4 +1,5 @@
 import {plateEdgeContact,capContact} from './weldContact';
+import {bodyFromTris,bodyOfPlate,seamCandidates,seamFrame,matchPicks,type SeamBody} from './weldSeam';
 import {horizontalBraceSite} from './studioBrace';
 import { externalIds, faceList, nearby, resolveDimensions, structural } from './studioFaces';
 import { add, cross, dot, len, norm, rotateAxis, scale, sub, v3, type Plane, type Vec3 } from '../core/vec';
@@ -305,6 +306,12 @@ export interface DetailResult {
   errors: Record<string, string>;
   plates: Map<string, PlateGeom>;
   frame: (ref: Pick<DetailRef, 'on' | 'face'>) => Frame | null;
+  /** גוף (פיאות מישוריות) של חלק לצורך קווי תפר: 'main' / 'host' / מזהה פלטה / 'member:<id>' / מזהה אלמנט */
+  seamBody: (on: string) => SeamBody | null;
+  /** מזהה האלמנט שאליו שייך החלק (לפלטה — האלמנט שלה) */
+  seamMember: (on: string) => string;
+  /** כל קווי המגע/מרווח בין שני חלקים (בעולם) */
+  seamLines: (a: string, b: string) => import('./weldSeam').SeamLine[];
   /** אורך האלמנט מהמפגש עד הקצה (לאורך u) */
   sEnd: number;
 }
@@ -482,6 +489,20 @@ export function buildDetail(site: Site, det: CustomDetail, opts: { connId?: stri
   };
   const at = (fr: Frame, along: number, across: number) => add(add(fr.base, scale(fr.e1, along)), scale(fr.e2, across));
   const targetOf = (on0: string) => { const on = rootOn(planes, on0); return on.startsWith('member:') ? participants.find((m) => 'member:' + m.id === on)?.id ?? '' : on === 'main' ? s.main.id : on === 'host' ? (s.host?.id ?? '') : (plates.get(on)?.memberId ?? ''); };
+  // ── ריתוך כתפר: גופים וקווי מגע ──
+  const bodyCache = new Map<string, SeamBody | null>();
+  const memberOn = (on: string): Member | undefined | null => on === 'main' || on === s.main.id ? main : on === 'host' || on === s.host?.id ? s.host : participants.find((m) => 'member:' + m.id === on || m.id === on);
+  const seamBody = (on0: string): SeamBody | null => {
+    const on = rootOn(planes, on0);
+    if (bodyCache.has(on)) return bodyCache.get(on)!;
+    let b: SeamBody | null = null;
+    const g = plates.get(on);
+    if (g) b = bodyOfPlate(g);
+    else { const m = memberOn(on); if (m) { try { b = bodyFromTris(memberSolid(m).tris); } catch { b = null; } } }
+    bodyCache.set(on, b); return b;
+  };
+  const seamMember = (on0: string): string => { const on = rootOn(planes, on0); const g = plates.get(on); return g ? g.memberId : memberOn(on)?.id ?? ''; };
+  const seamLines = (a: string, b: string) => { const A = seamBody(a), B = seamBody(b); return A && B ? seamCandidates(A, B) : []; };
 
   const plateMember = (g: PlateGeom, name: string, contour: boolean, rt = false, suffix = ''): Member => {
     const xs = g.poly.map((p) => p[0]), ys = g.poly.map((p) => p[1]);
@@ -623,6 +644,20 @@ export function buildDetail(site: Site, det: CustomDetail, opts: { connId?: stri
         });
       } else if (op.k === 'weld') {
         const a = ev(op.a, `${op.id}.a`, 5);
+        // ריתוך כתפר בין שני חלקים (A = part, B = to): האורך = סך קווי המגע/מרווח שנבחרו
+        if (op.seam) {
+          const aOn = op.part, bOn = op.to ?? (op.part === 'main' ? 'host' : plates.get(op.part)?.target ?? '');
+          if (!bOn || !seamBody(aOn) || !seamBody(bOn)) { errors[op.id] = 'בחרו את שני החלקים של הריתוך'; continue; }
+          const cands = seamLines(aOn, bOn), fr = seamFrame(s.P, s.u, s.a), mt = matchPicks(cands, op.seam.picks, fr);
+          if (!mt.lines.length) { errors[op.id] = cands.length ? 'קווי התפר שנבחרו לא נמצאו — בחרו שוב' : 'אין מגע או מרווח עבודה בין שני החלקים'; continue; }
+          if (mt.missing) issues.push({ code: 'CD_SEAM_MISSING', severity: 'warning', elementId: cid, message: `פרט ${det.name}: ${mt.missing} קווי תפר שנבחרו כבר לא קיימים (הגיאומטריה השתנתה)` });
+          const Lraw = mt.lines.reduce((x, l) => x + l.length, 0), st = stitchOf(op, op.exact ? Lraw : Math.round(Lraw));
+          const maxGap = Math.max(...mt.lines.map((l) => l.gap));
+          if (maxGap > 0 && a < maxGap) issues.push({ code: 'CD_SEAM_GAP', severity: 'warning', elementId: cid, message: `פרט ${det.name}: מרווח עבודה ${Math.round(maxGap * 10) / 10} מ"מ גדול מגרון הריתוך a=${a} — נדרש ריתוך גישור` });
+          const m1 = seamMember(aOn), m2 = seamMember(bOn);
+          welds.push({ id: `${cid}.${op.id}`, connId: cid, type: 'fillet', a, length: st.length, location: op.site ? 'site' : 'shop', between: [m1, m2], from: mt.lines[0].a, to: mt.lines[0].b, seam: mt.lines.map((l) => ({ a: l.a, b: l.b, gap: l.gap })), ...(st.stitch ? { stitch: st.stitch } : {}) });
+          continue;
+        }
         // ריתוך ישיר של האלמנט הראשי למארח (בלי פלטה): part = 'main', האורך מפורש
         if (op.part === 'main') {
           if (!s.host || op.len === undefined || op.len === '') { errors[op.id] = 'ריתוך ישיר דורש מארח ואורך מפורש'; continue; }
@@ -791,7 +826,7 @@ export function buildDetail(site: Site, det: CustomDetail, opts: { connId?: stri
     members: [...(s.host ? [s.host.id] : []), s.main.id, ...participants.map(m=>m.id), ...(s.mid?.partner ? [s.mid.partner] : [])], parts: [...members.filter((m) => !(m.kind === 'bolt')).map((m) => m.id), ...bolts.map((b) => b.id)],
     bolts, welds, status: 'not-verified', fixity: 'pinned', overridden: true, vents: vents.length ? vents : undefined, ...(slotCuts.length ? { slots: slotCuts } : {}), ...(connHoles ? { holes: connHoles } : {}), custom: { detailId: det.id, site: s.key },
   };
-  return { site: s, main, members, conn, issues, values: vals, errors, plates, frame, sEnd };
+  return { site: s, main, members, conn, issues, values: vals, errors, plates, frame, seamBody, seamMember, seamLines, sEnd };
 }
 
 /**
