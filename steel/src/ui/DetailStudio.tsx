@@ -34,6 +34,9 @@ import { SectionCards } from './SectionCards';
 import { Icon } from './icons';
 import { connShot } from '../view/connShot';
 import { PlateWizard } from './PlateWizard';
+import { actionsFor, faceAt, memberEdges, memberFaces, memberPoints, plateEdges, plateFaces, platePoints, rankEdges, rankPoints, type EdgeC, type PickMode, type Picked5, type PointC, type Preview5, type Proj } from './studioPick5';
+import { buildOverlay, disposeOverlay } from './studioOverlay5';
+import { Pick5Card, Props5 } from './StudioPick5';
 
 /**
  * סטודיו פרטי חיבור: בונים פרט מחלקים — גוררים מהמחסן (פחים, חיתוכים, חורים, ברגים, ריתוך) אל פנים של האלמנט,
@@ -215,6 +218,10 @@ function Studio({ siteKey: key }: { siteKey: string }) {
   const [foc5, setFoc5] = useState(false);
   const [props5, setProps5] = useState(false);
   const [partMenu, setPartMenu] = useState<{ role: 'main' | 'host'; x: number; y: number } | null>(null);
+  // 5.0 שלב ב': מצב בחירה (פאה/קצה/נקודה), הבחירה והפעולה הממתינה לאישור (תצוגה מקדימה)
+  const [pm5, setPm5] = useState<PickMode | null>(null);
+  const [pk5, setPk5] = useState<Picked5 | null>(null);
+  const [act5, setAct5] = useState<string | null>(null);
   const pKey = parseSiteKey(preview);
   const pMain = base.byId.get(pKey.id);
   const site = useMemo(() => (pMain ? findSite(base.members, pMain, pKey.end) : null), [base, pMain, pKey.end]);
@@ -335,6 +342,7 @@ function Studio({ siteKey: key }: { siteKey: string }) {
       if(e.key==='Escape'&&wide){setWide(false);return}
       if(direct&&e.key==='Escape'){editDirect(null);return}
       if(picking&&e.key==='Escape'){setPicking(false);return}
+      if(pm5&&e.key==='Escape'){if(act5)setAct5(null);else if(pk5)setPk5(null);else setPm5(null);return}
       if ((e.target as HTMLElement)?.matches?.('input,select,textarea')) return;
       if (e.key === 'Escape') { if (armed) setArmed(null); else close(); }
       if ((e.key === 'Delete' || e.key === 'Backspace') && sel) delOp(sel);
@@ -462,6 +470,15 @@ function Studio({ siteKey: key }: { siteKey: string }) {
     newSkin({on:m.id===site.main.id?'main':m.id===site.host?.id?'host':'member:'+m.id,face:f.key,along:String(Math.round(dot(d,f.frame.e1)*10)/10),across:String(Math.round(dot(d,f.frame.e2)*10)/10)});
     setActiveMember(m.id);setPicking(false);
   };
+  const acts5 = useMemo(() => (pk5 ? actionsFor(pk5, { ops: det.ops, mainId: site.main.id, hostId: site.host?.id, nextWeldId: nextId('weld') }) : []), [pk5, det.ops, site]); // eslint-disable-line react-hooks/exhaustive-deps
+  const pv5 = acts5.find((a) => a.id === act5)?.preview ?? null;
+  const run5 = (a: typeof acts5[number]) => {
+    const r = a.run;
+    if (r.k === 'plate') newSkin(r.ref); else if (r.k === 'weld') { addOp(r.op); setMsg('נוסף ריתוך באורך הקצה. בחרו יעד ובדקו את קו המגע'); } else { patchOp(r.opId, r.patch); setSel(r.opId); setMsg('הקיטום עודכן בפלטה ' + r.opId); }
+    setAct5(null); setPk5(null);
+  };
+  const setMode5 = (m: PickMode | null) => { setPm5(m); setPk5(null); setAct5(null); if (m) { setArmed(null); setPicking(false); setSurface(false); setPartMenu(null); } };
+  useEffect(() => { if (armed || picking || surface || fx) setPm5(null); }, [armed, picking, surface, fx]);
   const keysFor=eligible.filter(k=>k===key||!excluded.includes(k));
   const errors = res.issues.filter((i) => i.severity === 'error');
   const inLib = project.customDetails?.find((x) => x.id === det.id);
@@ -625,7 +642,10 @@ function Studio({ siteKey: key }: { siteKey: string }) {
       </header>
       {lay5&&<>
         <StudioToolbar5 groups={groups5} armedGroup={armedGroup5}
-          left={<button className={'tb5-sel'+(!armed&&!picking&&!surface?' on':'')} data-testid="tb5-select" aria-pressed={!armed&&!picking&&!surface} onClick={()=>{setArmed(null);setPicking(false);setSurface(false);setPartMenu(null)}}><svg viewBox="0 0 26 26"><path d="M6 3l14 11-6 1 3 7-3 1-3-7-5 4z"/></svg><span>בחירה</span></button>}
+          left={<>
+            <button className={'tb5-sel'+(!armed&&!picking&&!surface&&!pm5?' on':'')} data-testid="tb5-select" aria-pressed={!armed&&!picking&&!surface&&!pm5} onClick={()=>{setArmed(null);setPicking(false);setSurface(false);setPartMenu(null);setMode5(null)}}><svg viewBox="0 0 26 26"><path d="M6 3l14 11-6 1 3 7-3 1-3-7-5 4z"/></svg><span>בחירה</span></button>
+            {([['face','פאה','M5 9l8-4 8 4v9l-8 4-8-4z','בחירת פאה: הדגשה בריחוף, לחיצה לבחירה'],['edge','קצה','M5 20L21 6','בחירת קצה: הדגשה בריחוף, לחיצה לבחירה'],['point','נקודה','M13 13m-3 0a3 3 0 1 0 6 0a3 3 0 1 0-6 0','בחירת נקודה (קודקוד/מרכז)']] as const).map(([m,l,d,t])=><button key={m} className={'tb5-sel tb5-pm'+(pm5===m?' on':'')} data-testid={'tb5-pm-'+m} aria-pressed={pm5===m} title={t} onClick={()=>setMode5(pm5===m?null:m)}><svg viewBox="0 0 26 26"><path d={d}/></svg><span>{l}</span></button>)}
+          </>}
           right={<>
             <button className={'tb5-dir'+(showDims?' on':'')} data-testid="tb5-measure" aria-pressed={showDims} title="מדידה: הצגת מידות על המודל" onClick={()=>setShowDims(!showDims)}><svg viewBox="0 0 26 26"><rect x="3" y="9" width="20" height="8" rx="1"/><path d="M8 9v4M13 9v3M18 9v4"/></svg><span>מדידה</span></button>
             <button className="tb5-dir" data-testid="tb5-library" onClick={()=>setLibOpen(true)}><svg viewBox="0 0 26 26"><rect x="3" y="4" width="6" height="18" rx="1"/><rect x="11" y="4" width="6" height="18" rx="1"/><path d="M19 5l4-1 2 17-4 1z"/></svg><span>ספריית מחברים</span></button>
@@ -636,7 +656,7 @@ function Studio({ siteKey: key }: { siteKey: string }) {
             <button className={'tb5-dir'+(foc5?' on':'')} data-testid="tb5-focus" aria-pressed={foc5} title="מצב מיקוד: מודל במסך מלא; חלוניות לפי הצורך" onClick={()=>{setFoc5(!foc5);setProps5(false)}}><svg viewBox="0 0 26 26"><path d="M4 10V4h6M16 4h6v6M22 16v6h-6M10 22H4v-6"/></svg><span>{foc5?'יציאה ממיקוד':'מיקוד'}</span></button>
             {foc5&&<button className={'tb5-dir'+(props5?' on':'')} data-testid="tb5-props" aria-pressed={props5} onClick={()=>setProps5(!props5)}><svg viewBox="0 0 26 26"><path d="M4 7h18M4 13h18M4 19h18"/></svg><span>מאפיינים</span></button>}
           </>}/>
-        <div className={'hint5'+(armed||picking?' armed':'')} data-testid="hint5" role="status"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5h.01"/></svg><span>{hint5}</span>{(armed||picking)&&<button data-testid="hint5-cancel" onClick={()=>{setArmed(null);setPicking(false)}}>ביטול (Esc)</button>}</div>
+        <div className={'hint5'+(armed||picking||pm5?' armed':'')} data-testid="hint5" role="status"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5h.01"/></svg><span>{pm5?(act5?'בדקו את התצוגה המקדימה ואשרו בכרטיס הבחירה · Esc לביטול':pk5?'נבחר — בחרו פעולה בכרטיס הבחירה או לחצו על פריט אחר · Esc לניקוי':{face:'בחירת פאה: רחפו על פאה במודל ולחצו',edge:'בחירת קצה: רחפו ליד קצה ולחצו',point:'בחירת נקודה: רחפו ליד קודקוד או מרכז ולחצו'}[pm5]):hint5}</span>{(armed||picking||pm5)&&<button data-testid="hint5-cancel" onClick={()=>{setArmed(null);setPicking(false);setMode5(null)}}>ביטול (Esc)</button>}</div>
       </>}
       {lay5&&libOpen&&<div className="lib5-bg" onMouseDown={e=>{if(e.target===e.currentTarget)setLibOpen(false)}}>
         <section className="lib5" role="dialog" aria-modal="true" aria-label="ספריית מחברים" data-testid="lib5">
@@ -702,8 +722,8 @@ function Studio({ siteKey: key }: { siteKey: string }) {
         <section className="studio-stage" ref={stageRef}>
           <div className="views4" aria-label="סגנון תצוגה">{(Object.keys(modes) as Finish[]).map(f=><button key={f} disabled={f==='split'&&(!res.plates.size||!!armed||picking||!!fx||surface)} data-testid={f==='ray'?'ghost31':'style-'+f} aria-pressed={finish===f} onClick={()=>{setFinish(f===finish?'steel':f);editDirect(null);adjusting(false);setTagInfo(null);setHl([])}}><i className={'v4-'+f}/>{modes[f]}</button>)}</div>
           {finish==='split'&&<div className="split4"><b>המחשת פירוק</b><input type="range" aria-label="מרחק פירוק" min="10" max="155" value={spread} onChange={e=>explode(+e.target.value)}/><button onClick={()=>setFinish('steel')}>חזרה לעריכה</button></div>}
-          <Viewer onPart={(role,x,y)=>{if(lay5&&!armed&&!picking&&!fx)setPartMenu({role,x,y})}} hid={hid} finish={finish} fine={fine} spread={spread} ctxPlate={(() => { const o = det.ops.find((x) => x.id === sel); return o && o.k === 'plate' ? { id: o.id, name: o.name || 'פלטה', w: o.w, h: o.h, t: o.t } : null; })()} onResize={resizeOp} onField={(f, v) => sel && patchOp(sel, { [f]: v })} onDup={() => { const r = stackPlate(det, sel!); if ('error' in r) setMsg(r.error); else { setDet(() => r.det); setSel(r.sel); } }} onDel={() => { if (sel) { delOp(sel); setSel(null); } }} hl={hl} res={res} site={site} others={surface?[...nearMembers,...others.filter(x=>!structural(x))]:neighbors} focusMember={surface?activeMember:''} picking={picking} sel={sel} armed={picking?'plate:rect':armed} onSelect={setSel} onPlace={(h) => { if(picking){pickSkin(h);return} if (armed && place(armed, h)) setArmed(null); }} onMove={moveSel}
-            tags={showDims || fx ? (() => { const base = adv && dimMode === 'stick' && stickTags.length ? stickTags : tags; return sel && !fx && !tagAll ? base.filter((t) => t.grp === sel) : base; })() : []} tagLabel={(k) => !adv && !fx ? fmt(res.values[k]) : `${varLabel(k, det)} = ${fmt(res.values[k])}`} onTag={onTag} pickMode={!!fx} />
+          <Viewer onPart={(role,x,y)=>{if(lay5&&!armed&&!picking&&!fx&&!pm5)setPartMenu({role,x,y})}} hid={hid} finish={finish} fine={fine} spread={spread} ctxPlate={(() => { const o = det.ops.find((x) => x.id === sel); return o && o.k === 'plate' ? { id: o.id, name: o.name || 'פלטה', w: o.w, h: o.h, t: o.t } : null; })()} onResize={resizeOp} onField={(f, v) => sel && patchOp(sel, { [f]: v })} onDup={() => { const r = stackPlate(det, sel!); if ('error' in r) setMsg(r.error); else { setDet(() => r.det); setSel(r.sel); } }} onDel={() => { if (sel) { delOp(sel); setSel(null); } }} hl={hl} res={res} site={site} others={surface?[...nearMembers,...others.filter(x=>!structural(x))]:neighbors} focusMember={surface?activeMember:''} picking={picking} sel={sel} armed={picking?'plate:rect':armed} onSelect={setSel} onPlace={(h) => { if(picking){pickSkin(h);return} if (armed && place(armed, h)) setArmed(null); }} onMove={moveSel}
+            tags={showDims || fx ? (() => { const base = adv && dimMode === 'stick' && stickTags.length ? stickTags : tags; return sel && !fx && !tagAll ? base.filter((t) => t.grp === sel) : base; })() : []} tagLabel={(k) => !adv && !fx ? fmt(res.values[k]) : `${varLabel(k, det)} = ${fmt(res.values[k])}`} onTag={onTag} pickMode={!!fx} pm5={lay5?pm5:null} pk5={pk5} pv5={pv5} onPick5={(p)=>{setPk5(p);setAct5(null)}} />
           <button className={`btn small studio-dims${showDims ? ' on' : ''}`} onClick={() => setShowDims(!showDims)} data-testid="ds-dims">{showDims?'הסתר מידות':'הצג מידות'}</button>{showDims&&sel&&<button className={`btn small studio-tagall${tagAll?' on':''}`} onClick={()=>setTagAll(!tagAll)} data-testid="ds-tagall" title="בחירת היקף המידות על המודל: הרכיב הנבחר בלבד, או כל המידות (כולל האלמנטים והאתר)">{tagAll?'מידות: הכול':'מידות: הנבחר'}</button>}
           {res.issues.some(i=>i.code==='CLASH')&&<button className="clash4" data-testid="ds-clash-badge" onClick={()=>{const c=res.issues.find(i=>i.code==='CLASH');const id=c?.elementId?c.elementId.slice(res.conn.id.length+1).split('.')[0]:'';if(id&&det.ops.some(o=>o.id===id))setSel(id)}} title="מסומנים באדום בבמה — לחיצה בוחרת את הרכיב">⚠ {(n=>n===1?'התנגשות אחת':n+' התנגשויות')(res.issues.filter(i=>i.code==='CLASH').length)}</button>}
           {finish!=='split'&&selectedOp?.k==='plate'&&!armed&&!picking&&!direct&&!fx&&<div className="context4">
@@ -737,6 +757,9 @@ function Studio({ siteKey: key }: { siteKey: string }) {
           {det.ops.length>0&&<nav className="nav4" data-testid="cs-sidenav" aria-label="ניווט בחלונית">{([['part','רכיב'],['dims',`מידות · ${det.vars.length}`],['checks','בדיקות'],['other','קצה אחר'],['save','החלה']] as const).map(([g,t])=>{
             const bad=g==='checks'?errors.length:0,warn=g==='checks'?res.issues.filter(i=>i.severity==='warning').length:0;
             return <button key={g} type="button" className={`${bad?'bad':warn?'warn':''}`} onClick={()=>{const el=side.current?.querySelector<HTMLElement>(`[data-grp="${g}"]`);if(el instanceof HTMLDetailsElement)el.open=true;el?.scrollIntoView({block:'start',behavior:'smooth'})}}>{t}{bad>0&&<i>{bad}</i>}{!bad&&warn>0&&<i>{warn}</i>}</button>})}</nav>}
+          {lay5&&pm5&&<Pick5Card mode={pm5} pk={pk5} acts={acts5} act={act5} setAct={setAct5} run={run5} clear={()=>{setPk5(null);setAct5(null)}} />}
+          {lay5&&pm5&&(pk5?.face??pk5?.edge??pk5?.point)?.ownerKind==='member'&&<Props5 op={null} title="" res={res} patch={()=>undefined} member={[res.main,...(site.host?[site.host]:[]),...others].find(m=>m.id===(pk5?.face??pk5?.edge??pk5?.point)?.owner)??null} memberRole={(pk5?.face??pk5?.edge??pk5?.point)?.owner===site.main.id?'האלמנט':(pk5?.face??pk5?.edge??pk5?.point)?.owner===site.host?.id?'המארח':'אלמנט נוסף'} />}
+          {lay5&&selOp&&<Props5 op={selOp} title={OPNAME[selOp.k]} res={res} patch={p=>patchOp(selOp.id,p)} member={null} memberRole="" />}
           {!det.ops.length&&<section className="intro31"><ToolArt kind="plate:rect"/><h3>מתחילים בפלטה</h3><p>בחרו פאה במודל כדי להצמיד אליה פלטה. אחר כך לחצו על המידות כדי לערוך אותן.</p>
           <button className="btn primary" data-testid="start31" onClick={()=>{setArmed(null);setSurface(true);setPicking(true);setMsg('לחצו על פאה בפרופיל')}}>בחירת פאה במודל</button>
           <button className="btn" onClick={()=>{guide(true);gotoStage(0)}}>יצירה מודרכת</button></section>}
@@ -1142,7 +1165,7 @@ function VarsCard({ det, res, setDet, onHover, adv }: { det: CustomDetail; res: 
 }
 
 // ---------------------------------------------------------------
-function Viewer({ onPart,hid,finish,fine,spread,picking,focusMember,ctxPlate, onResize, onField, onDup, onDel, hl, res, site, others, sel, armed, onSelect, onPlace, onMove, tags, tagLabel, onTag, pickMode }: { onPart?:(role:'main'|'host',x:number,y:number)=>void;hid:string[];finish:Finish;fine:boolean;spread:number;picking:boolean;focusMember:string;ctxPlate: { id: string; name: string; w: string; h: string; t: string } | null; onResize: (id: string, field: 'w' | 'h', nv: number, v0: number, first: boolean) => void; onField: (f: string, v: string) => void; onDup: () => void; onDel: () => void; hl: string[]; res: DetailResult; site: Site; others: Member[]; sel: string | null; armed: ToolId | null; onSelect: (id: string | null) => void; onPlace: (h: Hit) => void; onMove: (op: string, along: number, across: number,first:boolean) => void; tags: Tag[]; tagLabel: (k: string) => string; onTag: (k: string, at?: DOMRect) => void; pickMode: boolean }) {
+function Viewer({ onPart,hid,finish,fine,spread,picking,focusMember,ctxPlate, onResize, onField, onDup, onDel, hl, res, site, others, sel, armed, onSelect, onPlace, onMove, tags, tagLabel, onTag, pickMode, pm5, pk5, pv5, onPick5 }: { pm5?: PickMode | null; pk5?: Picked5 | null; pv5?: Preview5 | null; onPick5?: (p: Picked5 | null) => void; onPart?:(role:'main'|'host',x:number,y:number)=>void;hid:string[];finish:Finish;fine:boolean;spread:number;picking:boolean;focusMember:string;ctxPlate: { id: string; name: string; w: string; h: string; t: string } | null; onResize: (id: string, field: 'w' | 'h', nv: number, v0: number, first: boolean) => void; onField: (f: string, v: string) => void; onDup: () => void; onDel: () => void; hl: string[]; res: DetailResult; site: Site; others: Member[]; sel: string | null; armed: ToolId | null; onSelect: (id: string | null) => void; onPlace: (h: Hit) => void; onMove: (op: string, along: number, across: number,first:boolean) => void; tags: Tag[]; tagLabel: (k: string) => string; onTag: (k: string, at?: DOMRect) => void; pickMode: boolean }) {
   const tagBox = useRef<HTMLDivElement>(null);
   const ovBox = useRef<HTMLDivElement>(null);
   const cbsResize = useRef(onResize); cbsResize.current = onResize;
@@ -1166,6 +1189,29 @@ function Viewer({ onPart,hid,finish,fine,spread,picking,focusMember,ctxPlate, on
   }
   const cbs = useRef({ onSelect, onPlace, onMove, armed, sel, res, site, onPart });
   cbs.current = { onSelect, onPlace, onMove, armed, sel, res, site, onPart };
+  // 5.0: בחירת פאה/קצה/נקודה — מועמדים, הדגשת ריחוף ובחירה (תצוגה בלבד)
+  const pm5Ref = useRef<PickMode | null>(null); pm5Ref.current = pm5 ?? null;
+  const onPick5Ref = useRef(onPick5); onPick5Ref.current = onPick5;
+  const othersRef = useRef(others); othersRef.current = others;
+  const hov5 = useRef<Picked5 | null>(null);
+  const ov5 = useRef<THREE.Group | null>(null);
+  const cand5 = useMemo(() => {
+    const edges: EdgeC[] = [], points: PointC[] = [];
+    if (!pm5 || pm5 === 'face') return { edges, points };
+    for (const [id, g] of res.plates) if (!hid.includes(id)) { edges.push(...plateEdges(g)); points.push(...platePoints(g)); }
+    for (const m of [res.main, ...(site.host ? [site.host] : []), ...others]) if (!hid.includes(m.id)) { try { edges.push(...memberEdges(m, site.P)); points.push(...memberPoints(m, site.P)); } catch { /* פרופיל ללא חתך */ } }
+    return { edges, points };
+  }, [pm5, res, site, others, hid]);
+  const cand5Ref = useRef(cand5); cand5Ref.current = cand5;
+  const drawOv = () => {
+    const c = ctx.current; if (!c) return;
+    if (ov5.current) { c.scene.remove(ov5.current); disposeOverlay(ov5.current); ov5.current = null; }
+    if (!pm5Ref.current) { c.dirty = true; return; }
+    const g = buildOverlay(hov5.current, pk5 ?? null, pv5 ?? null); c.scene.add(g); ov5.current = g; c.dirty = true;
+  };
+  const drawOvRef = useRef(drawOv); drawOvRef.current = drawOv;
+  useEffect(() => { if (!pm5) hov5.current = null; drawOv(); // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pm5, pk5, pv5, res]);
 
   useEffect(() => {
     const cv = cvRef.current!;
@@ -1385,6 +1431,21 @@ function Viewer({ onPart,hid,finish,fine,spread,picking,focusMember,ctxPlate, on
         const wop=curOps.current.find(o=>o.k==='weld'&&`${res.conn.id}.${o.id}`===wd.id),g=wop&&wop.k==='weld'?res.plates.get(wop.part):undefined;
         if(!g||!g.poly.length)continue;
         const pop=curOps.current.find(o=>o.id===g.id),stand=pop?.k==='plate'&&pop.mode==='stand';
+        // 1.150: ריתוך הפלטה אל האלמנט הראשי — הקו בחיבור בין החלקים הקבועים (היקף חתך האלמנט על פני הפלטה), לא בהיקף הפלטה.
+        // רק כשחתך הקצה של האלמנט אכן שוכב על אחד מפני הפלטה; אחרת נשארת התצוגה הקודמת (שפת הפלטה)
+        if(pop?.k==='plate'&&pop.mode==='flat'&&wop&&wop.k==='weld'&&(wop.to?wop.to==='main':g.target===res.main.id)){
+          let ring:Vec3[]=[];try{const sd=memberSolid(res.main);ring=site.end==='start'?sd.startRing:sd.endRing}catch{ring=[]}
+          const onFace=ring.length>2&&ring.every(q=>{const d=(q.x-g.center.x)*g.Z.x+(q.y-g.center.y)*g.Z.y+(q.z-g.center.z)*g.Z.z;return Math.abs(Math.abs(d)-g.t/2)<1.5});
+          if(onFace){
+            const col2=wd.location==='shop'?0x9c50dc:0xe073e0,r2=Math.max(2,wd.a*.8);
+            for(let i=0;i<ring.length;i++){
+              const a=ring[i]!,b=ring[(i+1)%ring.length]!;
+              const m=new THREE.Mesh(new THREE.TubeGeometry(new THREE.LineCurve3(new THREE.Vector3(a.x,a.y,a.z),new THREE.Vector3(b.x,b.y,b.z)),1,r2,8,false),new THREE.MeshStandardMaterial({color:ink?0x253544:steel?0xaebacd:col2,emissive:col2,emissiveIntensity:.35,metalness:.2,roughness:.4}));
+              m.userData.bead=true;world.add(m);
+            }
+            continue;
+          }
+        }
         const P=(x:number,y:number,z:number)=>new THREE.Vector3(g.center.x+g.X.x*x+g.Y.x*y+g.Z.x*z,g.center.y+g.X.y*x+g.Y.y*y+g.Z.y*z,g.center.z+g.X.z*x+g.Y.z*y+g.Z.z*z);
         const x0=-g.w/2,col=wd.location==='shop'?0x9c50dc:0xe073e0,r=Math.max(2,wd.a*.8);
         for(let i=0;i<g.poly.length;i++){
@@ -1438,7 +1499,7 @@ function Viewer({ onPart,hid,finish,fine,spread,picking,focusMember,ctxPlate, on
     const r = cv.getBoundingClientRect();
     if (x < r.left || x > r.right || y < r.top || y > r.bottom) return null;
     const ray = new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1), c.cam);
-    const hs = ray.intersectObjects(c.world.children.filter((o) => (o as THREE.Mesh).isMesh && o.userData.role && (surfacePick.current?['main','host','other'].includes(o.userData.role):o.userData.role !== 'other')), false);
+    const hs = ray.intersectObjects(c.world.children.filter((o) => (o as THREE.Mesh).isMesh && o.userData.role && (pm5Ref.current?!['bolt','rod'].includes(o.userData.role):surfacePick.current?['main','host','other'].includes(o.userData.role):o.userData.role !== 'other')), false);
     const h = hs[0]; if (!h) return null;
     const n = h.face ? h.face.normal.clone() : new THREE.Vector3(0, 0, 1);
     if (n.dot(ray.ray.direction) > 0) n.negate();
@@ -1446,15 +1507,55 @@ function Viewer({ onPart,hid,finish,fine,spread,picking,focusMember,ctxPlate, on
     return { mid:h.object.userData.mid,role: role === 'rod' || role === 'bolt' ? 'plate' : (role as Hit['role']), op: h.object.userData.op, p: { x: h.point.x, y: h.point.y, z: h.point.z }, n: { x: n.x, y: n.y, z: n.z } };
   };
   viewerPick.current = pick;
+  const pick5At = (x: number, y: number): Picked5 | null => {
+    const mode = pm5Ref.current, c = ctx.current, cv = cvRef.current; if (!mode || !c || !cv || splitRef.current) return null;
+    const r = cv.getBoundingClientRect(); if (x < r.left || x > r.right || y < r.top || y > r.bottom) return null;
+    const px = x - r.left, py = y - r.top, { res: rs, site: st } = cbs.current;
+    const members = [rs.main, ...(st.host ? [st.host] : []), ...othersRef.current];
+    if (mode === 'face') {
+      const h = pick(x, y); if (!h) return null;
+      if (h.role === 'plate' && h.op) { const g = rs.plates.get(h.op), f = g && faceAt(plateFaces(g), h.p, h.n); return f ? { mode, at: h.p, face: f, adjFaces: [] } : null; }
+      const m = members.find((q) => q.id === h.mid), f = m && faceAt(memberFaces(m, st.P, h.p), h.p, h.n);
+      return f ? { mode, at: h.p, face: f, adjFaces: [] } : null;
+    }
+    c.cam.updateMatrixWorld();
+    const proj: Proj = (p) => { const q = new THREE.Vector3(p.x, p.y, p.z), d = c.cam.position.distanceTo(q); q.project(c.cam); return q.z > 1 ? null : { x: ((q.x + 1) / 2) * r.width, y: ((1 - q.y) / 2) * r.height, depth: d }; };
+    const visible = (p: Vec3) => {
+      const s = proj(p); if (!s) return false;
+      const ray = new THREE.Raycaster(); ray.setFromCamera(new THREE.Vector2((s.x / r.width) * 2 - 1, -(s.y / r.height) * 2 + 1), c.cam);
+      const hs = ray.intersectObjects(c.world.children.filter((o) => (o as THREE.Mesh).isMesh && o.userData.role && !['bolt', 'rod'].includes(o.userData.role)), false);
+      return !hs[0] || hs[0].distance > s.depth - 4;
+    };
+    const adjOf = (owner: string, kind: 'plate' | 'member', adj: string[], at: Vec3) => {
+      if (kind === 'plate') { const g = rs.plates.get(owner); return g ? plateFaces(g).filter((f) => adj.includes(f.id)) : []; }
+      const m = members.find((q) => q.id === owner); return m ? memberFaces(m, st.P, at).filter((f) => f.face && adj.includes(f.face)) : [];
+    };
+    if (mode === 'edge') {
+      for (const { edge: e, t } of rankEdges(cand5Ref.current.edges, proj, px, py)) {
+        const q = { x: e.a.x + (e.b.x - e.a.x) * t, y: e.a.y + (e.b.y - e.a.y) * t, z: e.a.z + (e.b.z - e.a.z) * t };
+        if (visible(q)) return { mode, at: q, edge: e, adjFaces: adjOf(e.owner, e.ownerKind, e.adj, q) };
+      }
+      return null;
+    }
+    for (const { point: p } of rankPoints(cand5Ref.current.points, proj, px, py)) if (visible(p.p)) return { mode, at: p.p, point: p, adjFaces: adjOf(p.owner, p.ownerKind, p.adj, p.p) };
+    return null;
+  };
   // נקודת חיבור לבדיקות: מיקום מסך של נקודת עולם ומרכזי הפלטות
   (window as unknown as { __kspStudio?: unknown }).__kspStudio = {
     screenOf: (p: Vec3) => { const c = ctx.current, cv = cvRef.current; if (!c || !cv) return null; c.cam.updateMatrixWorld(); const v = new THREE.Vector3(p.x, p.y, p.z).project(c.cam); const r = cv.getBoundingClientRect(); return { x: r.left + ((v.x + 1) / 2) * r.width, y: r.top + ((1 - v.y) / 2) * r.height }; },
     hl: () => hl,
     beads: () => ctx.current?.world.children.filter(o=>o.userData.bead).length??0,
+    beadPts: (id: string) => { const g=cbs.current.res.plates.get(id); if(!g)return []; return (ctx.current?.world.children??[]).filter(o=>o.userData.bead).map(o=>{const geo=(o as THREE.Mesh).geometry;geo.computeBoundingSphere();const c=geo.boundingSphere!.center;return {d:Math.abs((c.x-g.center.x)*g.Z.x+(c.y-g.center.y)*g.Z.y+(c.z-g.center.z)*g.Z.z)-g.t/2}}); },
     shown: () => [...new Set((ctx.current?.world.children??[]).filter(o=>(o as THREE.Mesh).isMesh&&!o.userData.bead).map(o=>String(o.userData.op??o.userData.role)))],
-    welds: () => res.conn.welds.map(w=>({id:w.id,a:w.a,from:w.from,to:w.to,loc:w.location})),
+    welds: () => res.conn.welds.map(w=>({id:w.id,a:w.a,from:w.from,to:w.to,loc:w.location,length:w.length})),
     plate: (id: string) => res.plates.get(id)?.center ?? null,
     site: () => cbs.current.site.P,
+    pick5At: (x: number, y: number) => { const h = pick5At(x, y); return h ? { mode: h.mode, id: (h.face ?? h.edge ?? h.point)?.id, at: h.at } : null; },
+    hover5: () => { const h = hov5.current; return h ? { mode: h.mode, id: (h.face ?? h.edge ?? h.point)?.id } : null; },
+    cand5: () => ({ edges: cand5Ref.current.edges.map((e) => ({ id: e.id, a: e.a, b: e.b })), points: cand5Ref.current.points.map((q) => ({ id: q.id, p: q.p })) }),
+    overlay5: () => ov5.current?.children.length ?? 0,
+    hitAt: (x: number, y: number) => { const h = pick(x, y); return h ? { role: h.role, op: h.op ?? null } : null; },
+    values: () => cbs.current.res.values,
   };
 
   // אינטראקציה: סיבוב, בחירה, הנחה, הזזה
@@ -1485,6 +1586,7 @@ function Viewer({ onPart,hid,finish,fine,spread,picking,focusMember,ctxPlate, on
       c.world.add(tint);
     }
     let pend: { x: number; y: number; h: Hit | null } | null = null;
+    let pend5: { x: number; y: number } | null = null;
     let partDown: { role: 'main' | 'host'; x: number; y: number } | null = null;
     let mv: { op: string; plane: THREE.Plane; base: Vec3; e1: Vec3; e2: Vec3; on: boolean; started?:boolean; sx: number; sy: number } | null = null;
     const down = (e: PointerEvent) => {
@@ -1497,6 +1599,7 @@ function Viewer({ onPart,hid,finish,fine,spread,picking,focusMember,ctxPlate, on
         pan={x:e.clientX,y:e.clientY,p};cv.style.cursor='grabbing';return
       }
       if(splitRef.current){orbit={x:e.clientX,y:e.clientY};return}
+      if(pm5Ref.current){pend5={x:e.clientX,y:e.clientY};orbit={x:e.clientX,y:e.clientY};return}
       const h = pick(e.clientX, e.clientY);
       // כלי חמוש: לחיצה (בלי תזוזה) = הנחה; גרירה = סיבוב התצוגה
       if (a) { pend = { x: e.clientX, y: e.clientY, h }; orbit = { x: e.clientX, y: e.clientY }; return; }
@@ -1538,6 +1641,8 @@ function Viewer({ onPart,hid,finish,fine,spread,picking,focusMember,ctxPlate, on
         return;
       }
       if (pend && Math.hypot(e.clientX - pend.x, e.clientY - pend.y) > 5) pend = null;
+      if (pend5 && Math.hypot(e.clientX - pend5.x, e.clientY - pend5.y) > 5) pend5 = null;
+      if (pm5Ref.current && !orbit) { const h = pick5At(e.clientX, e.clientY), a = hov5.current; if ((h?.face ?? h?.edge ?? h?.point)?.id !== (a?.face ?? a?.edge ?? a?.point)?.id) { hov5.current = h; drawOvRef.current(); } }
       if (orbit) { c.orbit.th -= (e.clientX - orbit.x) * 0.006; c.orbit.ph = Math.max(-1.45, Math.min(1.45, c.orbit.ph + (e.clientY - orbit.y) * 0.006)); orbit = { x: e.clientX, y: e.clientY }; c.dirty = true; return; }
       if (cbs.current.armed || dragTool.current?.hover) {
         if(splitRef.current)return;
@@ -1545,8 +1650,8 @@ function Viewer({ onPart,hid,finish,fine,spread,picking,focusMember,ctxPlate, on
         c.marker.visible = !!h; if (h) c.marker.position.set(h.p.x, h.p.y, h.p.z); c.dirty = true;
       }
     };
-    const cancel=()=>{partDown=null;pan=null;cv.style.cursor='';pend=null;orbit=null;mv=null;highlight(null);if(ctx.current){ctx.current.marker.visible=false;ctx.current.dirty=true}};
-    const up = (ev: PointerEvent) => { if (pend?.h) cbs.current.onPlace(pend.h); else if (partDown && Math.hypot(ev.clientX - partDown.x, ev.clientY - partDown.y) < 5) cbs.current.onPart?.(partDown.role, ev.clientX, ev.clientY); cancel(); };
+    const cancel=()=>{pend5=null;partDown=null;pan=null;cv.style.cursor='';pend=null;orbit=null;mv=null;highlight(null);if(ctx.current){ctx.current.marker.visible=false;ctx.current.dirty=true}};
+    const up = (ev: PointerEvent) => { if (pend5 && Math.hypot(ev.clientX - pend5.x, ev.clientY - pend5.y) < 5) onPick5Ref.current?.(pick5At(ev.clientX, ev.clientY)); if (pend?.h) cbs.current.onPlace(pend.h); else if (partDown && Math.hypot(ev.clientX - partDown.x, ev.clientY - partDown.y) < 5) cbs.current.onPart?.(partDown.role, ev.clientX, ev.clientY); cancel(); };
     const wheel = (e: WheelEvent) => { e.preventDefault(); const c = ctx.current; if (!c) return; c.orbit.r = Math.max(250, Math.min(8000, c.orbit.r * (1 + Math.sign(e.deltaY) * 0.1))); c.dirty = true; };
     cv.addEventListener('contextmenu',contextMenu);cv.addEventListener('pointercancel',cancel);window.addEventListener('blur',cancel);
     cv.addEventListener('pointerdown', down); window.addEventListener('pointermove', move); window.addEventListener('pointerup', up); cv.addEventListener('wheel', wheel, { passive: false });
@@ -1567,7 +1672,7 @@ function Viewer({ onPart,hid,finish,fine,spread,picking,focusMember,ctxPlate, on
        <button data-testid="reverse4" onClick={()=>{const c=ctx.current;if(c){c.orbit.th+=Math.PI;c.dirty=true}}}>מבט הפוך</button></div>
        {(lost||faults.length>0)&&<div role="alert" className="fault4">{lost?'תצוגת WebGL אינה זמינה. שמרו את העבודה ובדקו האצת חומרה.':'תצוגה חלקית · '+faults.join(', ')}</div>}
       <div className="k3zoom" dir="ltr">{[0.8,1.25,0].map((z,i)=><button type="button" key={z} aria-label={['הגדלה','הקטנה','מבט התחלתי'][i]} onClick={()=>{const c=ctx.current;if(!c)return;if(z)c.orbit.r=Math.min(8000,Math.max(250,c.orbit.r*z));else {target.current=null;c.orbit={th:Math.atan2(site.w.x,-site.w.y)+(site.cross?-1.01:0.5),ph:.42,r:site.cross?680:1950}};c.dirty=true}}>{['+','−','⌂'][i]}</button>)}</div>
-      <canvas ref={cvRef} title="גרירה לסיבוב · גלגלת לזום · לחצן ימני לגרירת המבט" className="studio-cv" data-testid="ds-canvas" />
+      <canvas ref={cvRef} title="גרירה לסיבוב · גלגלת לזום · לחצן ימני לגרירת המבט" className="studio-cv" data-testid="ds-canvas" data-pm5={pm5 ?? ''} style={pm5 ? { cursor: 'crosshair' } : undefined} />
       <div ref={ovBox} className="ds-ov">
         {ctxPlate && ['w+', 'w-', 'h+', 'h-'].map((hd) => <span key={hd} className="ds-handle" data-h={hd} data-testid={`ds-handle-${hd}`} style={{ visibility: 'hidden' }} title={`גרירה משנה את ${hd[0] === 'w' ? 'הרוחב w' : 'הגובה h'} (סימטרי סביב המרכז)`} onPointerDown={(e) => startResize(e, hd)} />)}
         {ctxPlate && <div className="ds-ctx" data-testid="ds-ctx" style={{ visibility: 'hidden' }}>
