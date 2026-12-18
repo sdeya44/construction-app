@@ -86,3 +86,5 @@
 | ממצאי סימולציית UI (אלכסון reach, גובה TOS, מסבך נושא מול אגד B, קונזולה) | `ui/KneeStudio.tsx` (`commit` — זוג v+h ⇒ mode reach), `model/section.ts` (`slidePlaneEnd`), `geometry/transfer.ts` (`hollowChords`, `TB_FIN_CHORD`), `geometry/bracing.ts` (`gone`, `WALL_BRACE_TB`), `ui/FrameSection.tsx` (קונזולה תמיד נראית) | bracing, transfer, ui (`tests/sim-regress.test.ts` SR, `e2e/sim-regress.spec.ts`) |
 
 **ריתוך כתפר בין שני חלקים (1.151):** `geometry/weldSeam.ts` (גופים כאשכולות פיאות, `seamCandidates` = קווי מגע/מרווח, `matchPicks`/`pickOf` = בחירה שמורה), חיבור במנוע ב-`geometry/detail.ts` (ענף `op.seam` בפעולת weld; `DetailResult.seamLines/seamBody`), כרטיס `ui/SeamCard.tsx`, ציור הקווים ובחירה בלחיצה ב-`Viewer` (`seam` prop). בדיקות: `tests/weldseam.test.ts` (WELDSEAM-01/02), `tests/weldcontact.test.ts`, `e2e/studio-seam.spec.ts`.
+
+**פאנל שמאלי 6.1 (1.152):** `ui/panel6Model.ts` (מודל שדות טהור: `fieldsFor`, `patchOf`, `shiftExpr`, `holePoints`, `diffRows`), `ui/panel6.tsx` (תרשימים + עורך + פוטר), חיבור ב-`DetailStudio.tsx` (`Panel6`, `lt5` רוחב). בדיקות: `e2e/studio6.spec.ts`.

@@ -15,11 +15,14 @@ const open = async (page: Page, id = 'KB.F2.L.L.R', pro = false) => {
 };
 const weldLens = (page: Page) => page.evaluate(() => ((window as any).__kspStudio.welds() as { id: string; length: number }[]).map((w) => [w.id.split('.').pop()!, Math.round(w.length * 10) / 10] as const));
 /** מידה מחושבת של שדה במאפיינים (הערך אחרי "="), כי ערכי הפרטים הם ביטויים */
-const calc = async (page: Page, id: string) => Number(((await page.getByTestId(id).locator('xpath=..').locator('small').innerText()).match(/=\s*(-?[\d.]+)/) ?? [])[1]);
+/** 1.152: החלונית השמאלית 6.1 — הערך המחושב על הצ'יפ (p6-chip-<שדה>); העורך היחיד: p6-edit */
+const prop = (id: string) => id.replace(/^p5-/, '');
+const calc = async (page: Page, id: string) => Number((await page.getByTestId('p6-chip-' + prop(id)).locator('b').innerText()).replace(/[^\d.\-]/g, ''));
 /** עריכה בביטוי: מוסיפה delta למידה המחושבת, ומחכה לערך החדש */
 const bump = async (page: Page, id: string, delta: number) => {
-  const orig = await page.getByTestId(id).inputValue(), v0 = await calc(page, id);
-  await page.getByTestId(id).fill(`(${orig}) + ${delta}`); await page.getByTestId(id).press('Enter');
+  await page.getByTestId('p6-chip-' + prop(id)).click();
+  const orig = await page.getByTestId('p6-edit').inputValue(), v0 = await calc(page, id);
+  await page.getByTestId('p6-edit').fill(`(${orig}) + ${delta}`); await page.getByTestId('p6-edit').press('Enter');
   await expect.poll(() => calc(page, id)).toBeCloseTo(v0 + delta, 3);
   return { v0, v1: v0 + delta };
 };
@@ -79,7 +82,7 @@ test.describe('5.0', () => {
     await expect(page.getByTestId('t5-row-P2')).toBeVisible();
     await page.getByTestId('cs-quad').click();
     for (const i of [0, 1, 2]) await expect(page.getByTestId(`cs-view-${i}`)).toBeVisible();
-    const selected = async () => (await page.getByTestId('p5').first().locator('h4 .mono').innerText()).trim();
+    const selected = async () => (await page.getByTestId('p5').first().locator('h4 .mono, .p6-head .mono').innerText()).trim();
     const res: Record<string, string> = {};
     // 3D: בחירה דרך לחיצה על הפלטה במודל, עריכה במאפיינים
     // 3D: לחיצה על מרכז כל פלטה במודל (אחת עשויה להיות מוסתרת מאחורי השנייה במבט ברירת המחדל) — לפחות הגלויה נבחרת

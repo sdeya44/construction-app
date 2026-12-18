@@ -38,6 +38,7 @@ import { actionsFor, faceAt, memberEdges, memberFaces, memberPoints, plateEdges,
 import { bar, buildOverlay, disposeOverlay } from './studioOverlay5';
 import { Pick5Card, Props5 } from './StudioPick5';
 import { SeamCard } from './SeamCard';
+import { Panel6 } from './panel6';
 import { defaultSeam, matchPicks, pickOf, seamFrame, type SeamLine, type SeamPick } from '../geometry/weldSeam';
 
 /**
@@ -163,7 +164,14 @@ function Studio({ siteKey: key }: { siteKey: string }) {
     to.push(latest.current);latest.current=previous;setDetRaw(previous);
   }
   const undo=()=>travel(hist.current,future.current),redo=()=>travel(future.current,hist.current);
+  // 6.1: לחיצה ממושכת על "לפני השינוי" — מציג את מצב הרכיב בבחירה (תמונת det) בלי לכתוב להיסטוריה; שחרור מחזיר
+  const selSnap=useRef<CustomDetail|null>(null),heldAfter=useRef<CustomDetail|null>(null);
+  const holdBefore=(on:boolean)=>{
+    if(on){if(heldAfter.current||!selSnap.current)return;heldAfter.current=latest.current;latest.current=selSnap.current;setDetRaw(selSnap.current)}
+    else if(heldAfter.current){const a=heldAfter.current;heldAfter.current=null;latest.current=a;setDetRaw(a)}
+  };
   const [sel, setSel] = useState<string | null>(()=>location.hash==='#studio2'?det.ops.find(x=>x.k==='plate')?.id??null:null);
+  useEffect(()=>{if(!heldAfter.current)selSnap.current=structuredClone(latest.current)},[sel]);
   const [catalog,setCatalog]=useState('');
   const matches=(d:CustomDetail)=>[d.name,d.note,d.category,d.family].join(' ').toLowerCase().includes(catalog.trim().toLowerCase());
   const side=useRef<HTMLElement>(null);
@@ -536,6 +544,8 @@ function Studio({ siteKey: key }: { siteKey: string }) {
   }
   const selOp=sel?det.ops.find((o) => o.id === sel):undefined;
   // ── ריתוך כתפר בין שני חלקים ──
+  const [lt5, setLt5] = useState<number | null>(() => { const v = Number(localStorage.getItem('ksp-studio-lt5')); return v >= 258 && v <= 560 ? v : null; });
+  const setLt = (v: number | null) => { setLt5(v); try { if (v) localStorage.setItem('ksp-studio-lt5', String(v)); else localStorage.removeItem('ksp-studio-lt5'); } catch { /* ללא אחסון */ } };
   const [seamD, setSeamD] = useState<{ a: string; b: string; picks: SeamPick[] } | null>(null);
   const [seamStep, setSeamStep] = useState<'A' | 'B' | 'lines'>('A');
   const [seamHover, setSeamHover] = useState<number | null>(null);
@@ -730,7 +740,7 @@ function Studio({ siteKey: key }: { siteKey: string }) {
         {step<5?<button data-testid="cs-next" className="btn small" onClick={()=>gotoStage(step+1)}>הבא</button>:<button className="btn small" disabled={!!errors.length||!det.ops.length} onClick={()=>apply(!!inLib&&changed)}>בדיקת הטיוטה</button>}</div>}
       {surface&&<StudioSurface site={site} available={surfaces} active={activeMember} change={setActiveMember} choose={bindSkin} place={newSkin} armed={picking} arm={()=>{setPicking(!picking);setArmed(null);setMsg('לחצו על פאה של פרופיל בתלת־ממד להנחת פלטה במיקום הנבחר')}}/>}
       {plan&&<StudioReviewPanel plan={plan} close={()=>setPlan(null)} commit={commitPlan}/>}
-      <div className={'studio-body'+(wide?' sv-wide':(hideLib?' no-tools':'')+(hideProps?' no-props':''))+(lay5&&foc5?' foc5'+(props5?' props5':''):'')}>
+      <div style={lay5&&lt5?({'--lt':lt5+'px'} as React.CSSProperties):undefined} className={'studio-body'+(wide?' sv-wide':(hideLib?' no-tools':'')+(hideProps?' no-props':''))+(lay5&&foc5?' foc5'+(props5?' props5':''):'')}>
         {lay5?treeAside:<aside className="studio-lib" data-testid="ds-lib">
           <button className="search4" data-testid="find4" onClick={()=>{showFind(true);search('')}}><svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="8" cy="8" r="6"/><path d="M12 12l6 6"/></svg>חיפוש כלים <kbd>Ctrl K</kbd></button>
           {site.host&&(!guided||step===2)&&<details className="k3starter"><summary>פלטה על פני המארח</summary>
@@ -802,7 +812,13 @@ function Studio({ siteKey: key }: { siteKey: string }) {
             const bad=g==='checks'?errors.length:0,warn=g==='checks'?res.issues.filter(i=>i.severity==='warning').length:0;
             return <button key={g} type="button" className={`${bad?'bad':warn?'warn':''}`} onClick={()=>{const el=side.current?.querySelector<HTMLElement>(`[data-grp="${g}"]`);if(el instanceof HTMLDetailsElement)el.open=true;el?.scrollIntoView({block:'start',behavior:'smooth'})}}>{t}{bad>0&&<i>{bad}</i>}{!bad&&warn>0&&<i>{warn}</i>}</button>})}</nav>}
           {lay5&&pm5&&<Pick5Card mode={pm5} pk={pk5} acts={acts5} act={act5} setAct={setAct5} run={run5} clear={()=>{setPk5(null);setAct5(null)}} />}
-          {lay5&&pm5&&(pk5?.face??pk5?.edge??pk5?.point)?.ownerKind==='member'&&<Props5 op={null} title="" res={res} patch={()=>undefined} member={[res.main,...(site.host?[site.host]:[]),...others].find(m=>m.id===(pk5?.face??pk5?.edge??pk5?.point)?.owner)??null} memberRole={(pk5?.face??pk5?.edge??pk5?.point)?.owner===site.main.id?'האלמנט':(pk5?.face??pk5?.edge??pk5?.point)?.owner===site.host?.id?'המארח':'אלמנט נוסף'} />}
+          {lay5&&pm5&&(pk5?.face??pk5?.edge??pk5?.point)?.ownerKind==='member'&&<Panel6 op={null} title="" det={det} res={res} patchOp={patchOp} select={setSel} setHl={setHl} holdBefore={holdBefore} undo={undo} redo={redo} canUndo={hist.current.length>0} member={[res.main,...(site.host?[site.host]:[]),...others].find(m=>m.id===(pk5?.face??pk5?.edge??pk5?.point)?.owner)??null} memberRole={(pk5?.face??pk5?.edge??pk5?.point)?.owner===site.main.id?'האלמנט':(pk5?.face??pk5?.edge??pk5?.point)?.owner===site.host?.id?'המארח':'אלמנט נוסף'} />}
+          {lay5&&<div className="p6-width" data-testid="p6-width" role="group" aria-label="רוחב החלונית">
+            <button type="button" className="btn small" data-testid="p6-narrow" onClick={()=>setLt(Math.max(258,(lt5??Math.round((document.querySelector('.studio-side') as HTMLElement|null)?.offsetWidth??310))-40))}>⇥ צר</button>
+            <button type="button" className="btn small" data-testid="p6-wide" onClick={()=>setLt(Math.min(560,(lt5??Math.round((document.querySelector('.studio-side') as HTMLElement|null)?.offsetWidth??310))+60))}>⇤ רחב</button>
+            <button type="button" className="btn small" data-testid="p6-width-reset" disabled={!lt5} onClick={()=>setLt(null)}>איפוס</button>
+            <button type="button" className="btn small" data-testid="p6-hide" onClick={()=>collapseProps(true)} title="הסתרת החלונית (חזרה: כפתור מאפיינים)">הסתר</button>
+          </div>}
           {seamCtx&&<SeamCard draft={seamCtx.draft} parts={seamParts} a={seamCtx.a} b={seamCtx.b} step={seamCtx.draft?seamStep:'lines'} setStep={setSeamStep}
             setA={on=>{if(seamD){setSeamD({...seamD,a:on,picks:[]});setSeamStep(on&&seamD.b?'lines':'B')}else if(seamOp)patchOp(seamOp.id,{part:on,seam:{picks:[]}})}}
             setB={on=>{if(seamD){setSeamD({...seamD,b:on,picks:[]});setSeamStep(on&&seamD.a?'lines':'A')}else if(seamOp)patchOp(seamOp.id,{to:on,seam:{picks:[]}})}}
@@ -810,7 +826,7 @@ function Studio({ siteKey: key }: { siteKey: string }) {
             onAll={()=>seamSetPicks(seamPicksOf(seamCtx.cands))} onNone={()=>seamSetPicks([])} onDefault={()=>seamSetPicks(seamPicksOf(defaultSeam(seamCtx.cands)))}
             onConfirm={seamConfirm} onCancel={seamClose} missing={seamOp?res.errors[seamOp.id]:undefined} />}
           {!seamCtx&&<button className="btn small seam-start" data-testid="cs-seam-start" onClick={seamStart} title="בוחרים שני חלקים, ואז את קווי המגע שבהם מרתכים">ריתוך בין שני חלקים</button>}
-          {lay5&&selOp&&<Props5 op={selOp} title={OPNAME[selOp.k]} res={res} patch={p=>patchOp(selOp.id,p)} member={null} memberRole="" />}
+          {lay5&&selOp&&(['plate','bolts','weld'].includes(selOp.k)?<Panel6 op={selOp} title={OPNAME[selOp.k]} det={det} res={res} patchOp={patchOp} select={setSel} setHl={setHl} holdBefore={holdBefore} undo={undo} redo={redo} canUndo={hist.current.length>0} member={null} memberRole="" />:<Props5 op={selOp} title={OPNAME[selOp.k]} res={res} patch={p=>patchOp(selOp.id,p)} member={null} memberRole="" />)}
           {!det.ops.length&&<section className="intro31"><ToolArt kind="plate:rect"/><h3>מתחילים בפלטה</h3><p>בחרו פאה במודל כדי להצמיד אליה פלטה. אחר כך לחצו על המידות כדי לערוך אותן.</p>
           <button className="btn primary" data-testid="start31" onClick={()=>{setArmed(null);setSurface(true);setPicking(true);setMsg('לחצו על פאה בפרופיל')}}>בחירת פאה במודל</button>
           <button className="btn" onClick={()=>{guide(true);gotoStage(0)}}>יצירה מודרכת</button></section>}

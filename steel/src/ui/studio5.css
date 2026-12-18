@@ -96,3 +96,45 @@
 .ss-card.seam .seam-sum .warn{color:#e0a030}
 .ss-card.seam small.bad{color:#ff6b6b}
 .seam-start{align-self:flex-start;margin:4px 0}
+
+/* החלונית השמאלית 6.1 */
+.k4 .p6{display:flex;flex-direction:column;gap:8px}
+.k4 .p6-head{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.k4 .p6-head b{font-size:14px}.k4 .p6-head em{margin-inline-start:auto;font-style:normal;color:#0b6f6b;font-weight:600}
+.k4 .p6-svg{width:100%;height:auto;max-height:230px;background:#f7fafc;border:1px solid #d3deea;border-radius:10px}
+.k4 .p6-shape{fill:#d5eeef;stroke:#116078;stroke-width:1.5;stroke-linejoin:round}.k4 .p6-shape.faint{fill:#eef4f8;stroke:#9db4c6;stroke-dasharray:4 3}
+.k4 .p6-axis{stroke:#9db4c6;stroke-width:.8;stroke-dasharray:6 3;fill:none}
+.k4 .p6-hole{fill:#fff;stroke:#173247;stroke-width:1.2}.k4 .p6-bolt{fill:#9fb3c8;stroke:#173247;stroke-width:.8}
+.k4 .p6-weld{fill:#9c50dc;stroke:#5e2a8c;stroke-width:1}
+.k4 .p6-dim{stroke:#0b6f6b;stroke-width:1.2;fill:none}
+.k4 .p6-val{font:600 11px sans-serif;fill:#173247;direction:ltr}.k4 .p6-cap{font:11px sans-serif;fill:#5b6b7b}
+.k4 .p6-side rect{fill:#d5eeef;stroke:#116078}
+.k4 .p6-badge{cursor:pointer}.k4 .p6-badge circle{fill:#fff;stroke:#0b6f6b;stroke-width:1.5}.k4 .p6-badge text{font:700 11px sans-serif;fill:#0b6f6b}
+.k4 .p6-badge.on circle,.k4 .p6-badge:hover circle,.k4 .p6-badge:focus circle{fill:#0b6f6b}.k4 .p6-badge.on text,.k4 .p6-badge:hover text,.k4 .p6-badge:focus text{fill:#fff}
+.k4 .p6-grp{border:1px solid #e1e9f1;border-radius:8px;margin:0;padding:4px 8px 8px}.k4 .p6-grp legend{font-size:11.5px;color:#5b6b7b;padding:0 4px}
+.k4 .p6-chips{display:flex;flex-wrap:wrap;gap:6px}
+.k4 .p6-chip{display:inline-flex;align-items:center;gap:5px;padding:4px 8px;border:1px solid #c9d7e4;border-radius:8px;background:#fff;color:#173247;cursor:pointer;font-size:12px}
+.k4 .p6-chip i{font-style:normal;font-weight:700;width:16px;height:16px;border-radius:50%;background:#e3f6f3;color:#075d59;display:inline-grid;place-items:center;font-size:10.5px}
+.k4 .p6-chip b{font-family:monospace}.k4 .p6-chip small{color:#5b6b7b}
+.k4 .p6-chip.on{background:#e3f6f3;border-color:#087e79;box-shadow:0 0 0 1px #087e79 inset}.k4 .p6-chip.bad{border-color:#b3261e}
+.k4 .p6-sel{display:flex;flex-direction:column;gap:2px;font-size:11.5px}
+.k4 .p6-seg{display:inline-flex;border:1px solid #c9d7e4;border-radius:8px;overflow:hidden}.k4 .p6-seg button{padding:4px 10px;border:0;background:#fff;cursor:pointer;font-size:12px}.k4 .p6-seg button.on{background:#087e79;color:#fff}
+.k4 .p6-edit{display:flex;flex-direction:column;gap:4px;padding:8px;border:1px solid #b4ddd7;border-radius:10px;background:#f2fbfa}
+.k4 .p6-edit label{font-size:12px;font-weight:600}.k4 .p6-row{display:flex;gap:4px;align-items:center}.k4 .p6-row .inp{flex:1;min-width:0}
+.k4 .p6-info{color:#5b6b7b;line-height:1.5}
+.k4 .p6-links{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px}.k4 .p6-link{border:1px solid #c9d7e4;background:#fff;border-radius:999px;padding:2px 10px;cursor:pointer}
+.k4 .p6-foot{position:sticky;bottom:0;background:#fff;border-top:1px solid #d3deea;padding:6px 0 2px;display:flex;flex-direction:column;gap:6px}
+.k4 .p6-errs{margin:0;padding:6px 10px;list-style:none;background:#fdecea;color:#8c1d18;border-radius:8px;font-size:12px}
+.k4 .p6-diff{margin:0;padding:0;list-style:none;font-size:12px;display:flex;flex-direction:column;gap:2px}.k4 .p6-diff li{display:flex;gap:8px;align-items:center}.k4 .p6-diff span{min-width:80px;color:#5b6b7b}.k4 .p6-diff s{color:#b3261e}.k4 .p6-diff b{color:#0b6f6b}
+.k4 .p6-acts{display:flex;gap:6px;flex-wrap:wrap}
+.k4 .p6-ro{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;font-size:12px}.k4 .p6-ro-i{display:contents}
+.k4[data-lay="5"] .studio-body:not(.sv-wide){--lt:clamp(300px,24vw,400px)}
+.k4 .p6-width{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}
+.k4 .p6-info{display:flex;flex-direction:column;gap:2px;color:#5b6b7b;font-size:11.5px;line-height:1.45}
+.k4 .p6-foot{bottom:var(--p6-save,0px)}
+.k4 .p6-diffs summary{cursor:pointer;font-size:12px;font-weight:600;color:#0b6f6b}
+.k4 .p6-diff{max-height:76px;overflow:auto}
+.k4 .p6-nochg{margin:0;font-size:11.5px}
+.k4 .p6-foot{padding-top:4px;gap:4px}
+.k4[data-lay="5"] .studio-side .ss-save{padding:6px 10px}.k4[data-lay="5"] .studio-side .ss-save h4{margin:0 0 4px;font-size:13px}
+@media (max-height:820px){.k4 .p6-svg{max-height:170px}.k4 .p6-grp{padding:2px 6px 6px}}

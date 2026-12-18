@@ -137,10 +137,11 @@ test('S5-14: מאפיינים דינמיים לפי סוג — פלטה, ברג�
   // עריכה אמיתית: רוחב פלטה
   const pid = [...kinds].find(([, k]) => k === 'plate')![0];
   await page.getByTestId(`t5-row-${pid}`).locator('.t5-lab').click();
-  const calc = async () => Number(((await page.getByTestId('p5-w').locator('xpath=..').locator('small').innerText()).match(/=\s*(-?[\d.]+)/) ?? [])[1]);
-  const orig = await page.getByTestId('p5-w').inputValue(), v0 = await calc();
+  const calc = async () => Number((await page.getByTestId('p6-chip-w').locator('b').innerText()).replace(/[^\d.\-]/g, ''));
+  await page.getByTestId('p6-chip-w').click();
+  const orig = await page.getByTestId('p6-edit').inputValue(), v0 = await calc();
   expect(Number.isFinite(v0)).toBe(true);
-  await page.getByTestId('p5-w').fill(`(${orig}) + 20`); await page.getByTestId('p5-w').press('Enter');
+  await page.getByTestId('p6-edit').fill(`(${orig}) + 20`); await page.getByTestId('p6-edit').press('Enter');
   await expect.poll(calc).toBeCloseTo(v0 + 20, 3);
   await page.getByTestId('tb5-undo').click();
   await expect.poll(calc).toBeCloseTo(v0, 3);
