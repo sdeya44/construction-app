@@ -504,6 +504,8 @@ function Studio({ siteKey: key }: { siteKey: string }) {
     if(det.ops.length&&!window.confirm('לעבור לטיוטה ריקה? השינוי נשאר בסטודיו עד להחלה. ניתן לבטל.'))return;
     setDet(()=>blankDetail());setSel(null);setArmed(null);setPicking(false);setSurface(false);setMsg('בחרו אלמנט ופאה ליצירת חלק ראשון');if(guided)gotoStage(0)
   }
+  const selOp=sel?det.ops.find((o) => o.id === sel):undefined;
+  const opPropsEl=(embedded:boolean)=>selOp?<OpProps embedded={embedded} refs={refsOf(selOp, res.values)} onVar={(n) => { setTagInfo(n); setHl(opsUsing(det, n)); }} desc={opDesc(selOp, res, main.label, site.host?.label ?? 'קצה חופשי')} op={selOp} det={det} res={res} patch={(p) => patchOp(sel!, p)} mate={(fn) => { const r = fn(det); if ('error' in r) setMsg(r.error); else { setDet(() => r.det); setSel(r.sel); setMsg(''); } }} />:null;
   const operationTree=(<section className="ss-card k3tree"><h4>רכיבים ופעולות</h4>
             <ol className="ss-ops" data-testid="ds-ops">
               {det.ops.map((o) => (
@@ -608,7 +610,7 @@ function Studio({ siteKey: key }: { siteKey: string }) {
             }}><b>שינוי ביחס למיקום הנוכחי</b>{[['du','לאורך'],['dv','לרוחב'],['da','סיבוב °']].map(([key,label])=><label key={key}>{label}<input dir="ltr" data-testid={'move4-'+key} type="number" name={key} defaultValue="0" step="any" required/></label>)}<button className="btn primary" data-testid="move4-go">אישור</button></form>}
             <b>{selectedOp.id}</b>
             <button data-testid="move4" aria-pressed={adjust} onClick={()=>adjusting(!adjust)}>הזזה וסיבוב</button>
-            <button data-testid="size4" onClick={()=>reveal('.k3sizes')}>מידות</button>
+            <button data-testid="size4" onClick={()=>reveal(adv?'[data-testid="ds-props"]':'.k3sizes')}>מידות</button>
             <button data-testid="grid4" onClick={()=>reveal('[data-testid="cs-pattern"]')}>ברגים</button>
             <button data-testid="dup4" onClick={()=>{const r=stackPlate(det,selectedOp.id);if('error'in r)setMsg(r.error);else{setDet(()=>r.det);setSel(r.sel)}}}>שכפול צמוד</button>
             <button className="remove4" onClick={()=>{delOp(selectedOp.id);setSel(null)}}>מחיקה</button>
@@ -637,7 +639,7 @@ function Studio({ siteKey: key }: { siteKey: string }) {
           <button className="btn" onClick={()=>{guide(true);gotoStage(0)}}>יצירה מודרכת</button></section>}
           {plate&&<section className="ss-card k3part" data-grp="part"><b>פלטה <bdi>{plate.id}</bdi></b>
           <PartPrint g={plate} r={res}/>
-          <div className="k3sizes">{(['w','h','t'] as const).map(field=>{
+          {!adv&&<div className="k3sizes">{(['w','h','t'] as const).map(field=>{
             const o=det.ops.find(x=>x.id===sel);if(o?.k!=='plate'&&o?.k!=='endplate')return null;
             if(o.k==='plate'&&(['stiff','rib'].includes(o.shape)&&field!=='t'||o.shape==='round'&&field==='h'))return null;
             const val=plate[field];
@@ -645,8 +647,8 @@ function Studio({ siteKey: key }: { siteKey: string }) {
              const n=e.currentTarget.valueAsNumber;if(!Number.isFinite(n)||n<=0){e.currentTarget.value=String(val);return}
              if(n!==+val.toFixed(3))patchOp(o.id,{[field]:shiftedDimension(o[field],val,n)})
             }}/></label>
-          })}</div><small>מ״מ · עריכת מידה מקושרת מוסיפה היסט</small>
-          <button className="btn small" data-testid="cs-add-weld" onClick={()=>{addOp({k:'weld',id:nextId('weld'),part:plate.id,a:'4',site:false});setMsg('בחרו יעד לריתוך ובדקו את קו המגע')}}>הוסף ריתוך לפלטה</button></section>}
+          })}</div>}{!adv&&<small>מ״מ · עריכת מידה מקושרת מוסיפה היסט</small>}
+          <button className="btn small" data-testid="cs-add-weld" onClick={()=>{addOp({k:'weld',id:nextId('weld'),part:plate.id,a:'4',site:false});setMsg('בחרו יעד לריתוך ובדקו את קו המגע')}}>הוסף ריתוך לפלטה</button>{adv&&opPropsEl(true)}</section>}
           {sel&&res.plates.has(sel)&&<StudioPattern values={res.values} key={JSON.stringify([sel,det.ops,res.values])} g={res.plates.get(sel)!} ops={det.ops} h={nextId("holes")} b={nextId("bolts")} save={items=>{setDet(d=>{for(const item of items){const i=d.ops.findIndex(o=>o.id===item.id);if(i<0)d.ops.push(item);else d.ops[i]=item}return d});setSel(items[0].id)}}/>}
           {fx && <FormulaBuilder target={fx} tokens={fxTokens} setTokens={setFxTokens} vars={res.values} det={det} groups={fxGroups} onClose={() => setFx(null)} />}
           {plate&&!adv&&<section className="ss-card bind4"><h4>מיקום והצמדה</h4>
@@ -657,7 +659,7 @@ function Studio({ siteKey: key }: { siteKey: string }) {
           {plate&&!adv&&<details className="ss-card fold4" key={plate.id} data-testid="props4"><summary>פרטי מיקום ונוסחאות</summary>
            {selectedOp&&<OpProps op={selectedOp} det={det} res={res} patch={p=>patchOp(plate.id,p)} mate={fn=>{const r=fn(det);if('error'in r)setMsg(r.error);else{setDet(()=>r.det);setSel(r.sel);setMsg('')}}}/>}
           </details>}
-          {(!plate||adv)&&sel && det.ops.find((o) => o.id === sel) && <OpProps refs={refsOf(det.ops.find((o) => o.id === sel)!, res.values)} onVar={(n) => { setTagInfo(n); setHl(opsUsing(det, n)); }} desc={opDesc(det.ops.find((o) => o.id === sel)!, res, main.label, site.host?.label ?? 'קצה חופשי')} op={det.ops.find((o) => o.id === sel)!} det={det} res={res} patch={(p) => patchOp(sel, p)} mate={(fn) => { const r = fn(det); if ('error' in r) setMsg(r.error); else { setDet(() => r.det); setSel(r.sel); setMsg(''); } }} />}
+          {!plate&&opPropsEl(false)}
           {adv?<VarsCard adv={adv} det={det} res={res} setDet={setDet} onHover={(n) => setHl(n ? opsUsing(det, n) : [])} />:<details className="ss-card fold4" data-grp="dims"><summary>פרמטרים של המחבר</summary><VarsCard adv={adv} det={det} res={res} setDet={setDet} onHover={n=>setHl(n?opsUsing(det,n):[])}/></details>}
           {adv && <ParamsCard det={det} res={res} setDet={setDet} />}
           <section className="ss-card" data-grp="checks"><h4>בדיקות</h4>
@@ -806,7 +808,12 @@ function ConstraintsCard({ op, det, res, mate, plates }: { op: DetailOp; det: Cu
   );
 }
 
-function OpProps({ refs, onVar, desc, op, det, res, patch, mate }: { refs?: string[]; onVar?: (n: string) => void; desc?: string; op: DetailOp; det: CustomDetail; res: DetailResult; patch: (p: Record<string, unknown>) => void; mate: (fn: (d: CustomDetail) => MateResult) => void }) {
+/** עטיפת עורך הפעולה: כרטיס עצמאי, או — כשהוא משובץ בכרטיס הרכיב — קטע באותו כרטיס (בלי כותרת כפולה) */
+function Wrap({ embedded, title, children }: { embedded?: boolean; title: React.ReactNode; children: React.ReactNode }) {
+  return embedded ? <div className="op-embed" data-testid="ds-props">{children}</div> : <section className="ss-card" data-testid="ds-props"><h4>{title}</h4>{children}</section>;
+}
+
+function OpProps({ embedded, refs, onVar, desc, op, det, res, patch, mate }: { embedded?: boolean; refs?: string[]; onVar?: (n: string) => void; desc?: string; op: DetailOp; det: CustomDetail; res: DetailResult; patch: (p: Record<string, unknown>) => void; mate: (fn: (d: CustomDetail) => MateResult) => void }) {
   const k = (f: string) => `${op.id}.${f}`;
   const plates = det.ops.filter((o) => o.k === 'plate' || o.k === 'endplate' || o.k === 'angle').map((o) => o.id);
   const refEditor = (ref: DetailRef) => (
@@ -826,7 +833,7 @@ function OpProps({ refs, onVar, desc, op, det, res, patch, mate }: { refs?: stri
     </>
   );
   return (
-    <section className="ss-card" data-testid="ds-props"><h4>{OPNAME[op.k]} <span className="mono">{op.id}</span></h4>
+    <Wrap embedded={embedded} title={<>{OPNAME[op.k]} <span className="mono">{op.id}</span></>}>
       {refs && refs.length > 0 && <div className="op-refs" data-testid="ds-op-refs"><span className="muted">מידות שהפעולה משתמשת בהן:</span> {refs.map((n) => <button key={n} className="fx-var" onClick={() => onVar?.(n)} title={n}>{varLabel(n, det)} <small className="mono">{fmt(res.values[n])}</small></button>)}</div>}
       {desc && <div className="ss-desc" data-testid="ds-props-desc">הפעולה הנבחרת: {desc} · חלקים שלה מודגשים בשרטוט</div>}
       {op.k === 'plate' && <>
@@ -920,7 +927,7 @@ function OpProps({ refs, onVar, desc, op, det, res, patch, mate }: { refs?: stri
         <label className="ef"><span className="ef-l">מרותך אל</span><select className="inp" data-testid="cs-weld-target" value={op.to ?? ''} onChange={(e) => patch({ to: e.target.value || undefined })}><option value="">מה שהפלטה יושבת עליו</option><option value="main">האלמנט</option><option value="host">המארח</option>{plates.filter((x) => x !== op.part).map((x) => <option key={x} value={x}>פלטה {x}</option>)}</select></label>
         <div className="ss-row"><button className={`btn small${!op.site ? ' on' : ''}`} onClick={() => patch({ site: false })}>מסגריה</button><button className={`btn small${op.site ? ' on' : ''}`} onClick={() => patch({ site: true })}>שטח</button></div>
       </>}
-    </section>
+    </Wrap>
   );
 }
 

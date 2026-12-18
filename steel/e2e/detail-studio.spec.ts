@@ -325,3 +325,17 @@ test('DS-CUTPRINT: פרט הפלטה בחלונית מציג את הקונטור
   await expect(page.getByTestId('print-stock')).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test('DS-ONECARD: בעריכה מקצועית כרטיס הרכיב אחד — כותרת אחת, שרטוט הפלטה ועורך המידות באותו כרטיס', async ({ page }) => {
+  const errors = await boot(page);
+  await openStudio(page);
+  await page.getByTestId('ds-op-F1').click();
+  const card = page.locator('.k3part');
+  await expect(card).toHaveCount(1);
+  await expect(card.getByTestId('ds-props')).toBeVisible();
+  await expect(card.getByTestId('ds-F1-w')).toBeVisible();
+  await expect(card.locator('.partPrint')).toBeVisible();
+  await expect(page.getByTestId('ds-props')).toHaveCount(1);
+  await expect(page.getByRole('heading', { name: /^פלטה\s*F1/ })).toHaveCount(0); // אין כותרת כפולה בכרטיס נפרד
+  expect(errors).toEqual([]);
+});

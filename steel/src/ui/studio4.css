@@ -121,3 +121,7 @@
 .k4 .studio-side .ss-card h4{font-size:14px;color:#17354f;letter-spacing:.2px;margin:0 0 8px}
 .k4 .studio-side .ss-card{padding:11px 12px}
 .k4 .studio-side .ss-card .hint,.k4 .studio-side .ss-card .muted{font-size:12px;line-height:1.45}
+/* 1.147: כרטיס רכיב מאוחד — עורך הפעולה משובץ בכרטיס הפלטה (במקום כרטיס נפרד עם אותה כותרת) */
+.k4 .op-embed{margin-top:10px;padding-top:10px;border-top:1px solid #dfe7f2;display:flex;flex-direction:column;gap:6px}
+.k4 .k3part .op-embed .ef,.k4 .k3part .op-embed .ss-row{width:100%}
+.k4 .k3part .op-embed button{width:auto;margin-top:0}
