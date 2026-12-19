@@ -63,14 +63,14 @@ describe('STUDIO-CORE חוזה', () => {
     }
     expect(bad).toEqual([]);
   });
-  it('CORE-03 שכפול לא משנה את המקור; שם ריק נדחה; דריסת ספרייה נדחית', () => {
+  it('CORE-03 שכפול לא משנה את המקור; שם ריק נדחה; שמירת מחבר ספרייה אינה משנה את המקור (נשמרת גרסה ערוכה, ניתנת לשחזור)', () => {
     const a = api(), src = a.getConnector('preset-flange')!, before = JSON.stringify(src);
     const nid = a.duplicate('preset-flange', 'עותק שלי'), copy = a.getConnector(nid)!;
     copy.name = 'שונה'; a.saveConnector(copy);
     expect(JSON.stringify(a.getConnector('preset-flange'))).toBe(before);
     expect(a.getConnector(nid)!.name).toBe('שונה');
     expect(() => a.duplicate('preset-flange', ' ')).toThrow();
-    expect(() => a.saveConnector(src)).toThrow();
+    a.saveConnector({ ...src, name: 'ערוך' }); expect(a.getConnector('preset-flange')!.name).toBe('ערוך'); a.resetConnector('preset-flange'); expect(JSON.stringify(a.getConnector('preset-flange'))).toBe(before);
     expect(a.listConnectors('J1').some((c) => c.id === nid && c.source === 'user')).toBe(true);
   });
   it('CORE-04 החלה על מפגש משנה סטטוס, מחזיקה אחרי "רענון" (אותו storage), וניקוי מחזיר none', () => {
@@ -138,5 +138,14 @@ describe('STUDIO-CORE מחיקה ועדכון', () => {
     expect(a.listConnectors('J1').some((c) => c.id === lib0.id)).toBe(false); expect(a.hiddenCount()).toBe(1);
     a.restoreHidden(); expect(a.listConnectors('J1').some((c) => c.id === lib0.id)).toBe(true);
     expect(() => a.deleteConnector('nope')).toThrow();
+  });
+  it('CORE-15 עריכת מחבר ספרייה במקום (override) בלי שכפול, ושחזור למקור', () => {
+    const a = createEngineStudio(memoryStorage());
+    const c0 = a.listConnectors('J1').find((c) => c.source === 'library' && c.fits)!, n = a.listConnectors('J1').length;
+    const doc = a.getConnector(c0.id)!; a.saveConnector({ ...doc, note: 'ערוך' });
+    expect(a.getConnector(c0.id)!.note).toBe('ערוך'); expect(a.listConnectors('J1').length).toBe(n);
+    expect(a.listConnectors('J1').find((c) => c.id === c0.id)!.modified).toBe(true);
+    a.resetConnector(c0.id);
+    expect(a.getConnector(c0.id)!.note).toBe(doc.note); expect(a.listConnectors('J1').find((c) => c.id === c0.id)!.modified).toBeFalsy();
   });
 });

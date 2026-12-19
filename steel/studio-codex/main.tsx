@@ -26,7 +26,7 @@ function Profiles({ joint }: { joint: Pick<JointDTO,'main'|'host'> }) {
   return <small><bdi>{joint.main.profile}</bdi> · <bdi>{joint.host?.profile ?? 'קצה חופשי'}</bdi></small>
 }
 
-function Studio({ api }: { api: CatalogApi & Pick<StudioApi, 'build' | 'review' | 'bodies' | 'deleteConnector' | 'hiddenCount' | 'restoreHidden'> }) {
+function Studio({ api }: { api: CatalogApi & Pick<StudioApi, 'build' | 'review' | 'bodies' | 'deleteConnector' | 'resetConnector' | 'hiddenCount' | 'restoreHidden'> }) {
   const [s, set] = useReducer((state: State, patch: Partial<State>) =>
     ({ ...state, message: '', ...patch }), initial)
   const d = s.draft
@@ -67,7 +67,7 @@ function Studio({ api }: { api: CatalogApi & Pick<StudioApi, 'build' | 'review' 
       {j && <nav><button onClick={() => navigate({})}>→ כל המפגשים</button>
         {d && <button onClick={() => navigate({ joint: j.id })}>ספריית המחברים</button>}</nav>}
       <p className="step">{!j ? 'שלב 1 · בחירת מפגש' : !d ? 'שלב 2 · ספריית מחברים' :
-        s.mode === 'copy' ? 'שכפול ועריכה' : s.mode === 'userEdit' ? 'עריכת מחבר שלי' : s.mode === 'edit' ? 'עריכת חיבור קיים' : 'חיבור חדש'}</p>
+        s.mode === 'copy' ? 'שכפול ועריכה' : s.mode === 'userEdit' ? 'עריכת מחבר' : s.mode === 'edit' ? 'עריכת חיבור קיים' : 'חיבור חדש'}</p>
       <h1>{j?.label ?? 'מפגשים'}</h1>
       {j && <Profiles joint={j}/>}
       {j && !(Math.abs(j.angleDeg) <= 360) && <small className="angleNote">זווית המפגש לא תקינה בנתוני המקור</small>}
@@ -117,14 +117,15 @@ function Studio({ api }: { api: CatalogApi & Pick<StudioApi, 'build' | 'review' 
             כולל מחברים שאינם מתאימים</label>
         </div>
         <section className="cards">{visible.map(c => <article key={c.id}>
-          <small>{c.source === 'user' ? 'משתמש' : 'ספרייה'} · {c.fits ? 'מתאים לפי כללי הספרייה' : 'לא מתאים למפגש'}</small>
+          <small>{c.source === 'user' ? 'משתמש' : c.modified ? 'ספרייה · ערוך' : 'ספרייה'} · {c.fits ? 'מתאים לפי כללי הספרייה' : 'לא מתאים למפגש'}</small>
           <h2>{c.name}</h2><p>{c.note}</p>
           {catalogStatus.get(c.id) === 'error' && <strong className="error">נדרש תיקון לפני החלה</strong>}
           {catalogStatus.get(c.id) === 'warning' && <strong className="warning">יש אזהרות לבחינה</strong>}
           <footer>
             {c.fits && <button className="primary" onClick={() => open(c.id,'new')}>חיבור חדש</button>}
             {c.fits && <button onClick={() => set({ copyId: c.id, name: '' })}>שכפול ועריכה</button>}
-            {c.fits && c.source === 'user' && <button onClick={() => open(c.id,'userEdit')}>עדכון המחבר</button>}
+            {c.fits && <button onClick={() => open(c.id,'userEdit')}>עריכה</button>}
+            {c.modified && <button onClick={() => { if (confirm(`לשחזר את "${c.name}" לגרסת המקור? העריכות יימחקו.`)) { api.resetConnector(c.id); set({ message: 'המחבר שוחזר לגרסת המקור' }) } }}>שחזור למקור</button>}
             <button className="danger" onClick={() => {
               const lib = c.source !== 'user'
               if (!confirm(lib ? `להסתיר את "${c.name}" מהספרייה? אפשר לשחזר מחברים מוסתרים.` : `למחוק את "${c.name}" לצמיתות?`)) return

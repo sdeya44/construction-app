@@ -269,6 +269,7 @@ function detailing(r:DetailResult,doc:ConnectorDoc,full=false) {
 export function createEngineStudio(storage: Storage = memoryStorage()): StudioApi {
   const { sites, members: scenarioMembers } = buildScenario();
   const lib = detailPresets();
+  const override = (id: string): ConnectorDoc | null => { const o = storage.get('override:' + id); return o ? JSON.parse(o) : null; };
   const hiddenIds = (): string[] => JSON.parse(storage.get('hidden-ids') || '[]');
   const userIds = (): string[] => JSON.parse(storage.get('user-ids') ?? '[]');
   const getUser = (id: string): ConnectorDoc | null => { const s = storage.get('user:' + id); return s ? JSON.parse(s) : null; };
@@ -333,9 +334,10 @@ export function createEngineStudio(storage: Storage = memoryStorage()): StudioAp
     listConnectors: (jid) => {
       const s = site(jid);
       const one = (d: ConnectorDoc, source: 'library' | 'user'): ConnectorSummary => ({ id: d.id, name: d.name, note: d.note, category: catOf(d), source, fits: presetFits(d, s) });
-      return [...lib.filter((d) => !hiddenIds().includes(d.id)).map((d) => one(d, 'library')), ...userIds().map(getUser).filter((d): d is ConnectorDoc => !!d).map((d) => one(d, 'user'))];
+      return [...lib.filter((d) => !hiddenIds().includes(d.id)).map((d) => ({ ...one(override(d.id) ?? d, 'library'), modified: !!override(d.id) })), ...userIds().map(getUser).filter((d): d is ConnectorDoc => !!d).map((d) => one(d, 'user'))];
     },
-    getConnector: (id) => { const l = lib.find((d) => d.id === id); return l ? structuredClone(l) : getUser(id); },
+    getConnector: (id) => { const l = lib.find((d) => d.id === id); return l ? structuredClone(override(id) ?? l) : getUser(id); },
+    resetConnector: (id) => { if (!lib.some((d) => d.id === id)) throw new Error('רק מחבר ספרייה ניתן לשחזור'); storage.set('override:' + id, ''); },
     getApplied: (jid) => applied(jid),
     listCandidates: (jid, role, doc) => {
       const s = site(jid), inp = (doc.inputs ?? []).find(i => i.role === role)
@@ -357,7 +359,7 @@ export function createEngineStudio(storage: Storage = memoryStorage()): StudioAp
     apply: (jid, doc, key) => { assertApplicable(jid,doc,key); storage.set('applied:' + jid, JSON.stringify(doc)); },
     clear: (jid) => { site(jid); storage.set('applied:' + jid, ''); },
     duplicate: (id, newName) => {
-      const src = lib.find((d) => d.id === id) ?? getUser(id); if (!src) throw new Error('מחבר לא קיים: ' + id);
+      const src = (lib.some((d) => d.id === id) ? override(id) ?? lib.find((d) => d.id === id) : getUser(id)); if (!src) throw new Error('מחבר לא קיים: ' + id);
       if (!newName.trim()) throw new Error('שם חדש חובה');
       const nid = 'user-' + (userIds().length + 1) + '-' + Date.now().toString(36);
       const copy = { ...structuredClone(src), id: nid, name: newName.trim() };
@@ -373,7 +375,7 @@ export function createEngineStudio(storage: Storage = memoryStorage()): StudioAp
     hiddenCount: () => hiddenIds().length,
     restoreHidden: () => storage.set('hidden-ids', '[]'),
     saveConnector: (doc) => {
-      if (lib.some((d) => d.id === doc.id)) throw new Error('אי אפשר לדרוס מחבר ספרייה — שכפל קודם');
+      if (lib.some((d) => d.id === doc.id)) { storage.set('override:' + doc.id, JSON.stringify(doc)); return; }
       storage.set('user:' + doc.id, JSON.stringify(doc)); if (!userIds().includes(doc.id)) storage.set('user-ids', JSON.stringify([...userIds(), doc.id]));
     },
   };

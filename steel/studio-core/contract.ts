@@ -26,6 +26,8 @@ export interface JointDTO {
 /** פריט בספרייה (מחבר מוכן או של המשתמש) */
 export interface ConnectorSummary {
   id: string;
+  /** מחבר ספרייה שנערך במקום (קיימת גרסה ערוכה; resetConnector מחזיר לברירת המחדל) */
+  modified?: boolean;
   name: string;
   note?: string;
   category: Category;
@@ -146,7 +148,10 @@ export interface StudioApi {
   /** שכפול: יוצר מחבר משתמש חדש מהמקור (המקור לא משתנה) ומחזיר את המזהה */
   duplicate(connectorId: string, newName: string): string;
   /** שמירת מחבר משתמש לספרייה (id קיים = דריסה, רק למקור 'user') */
+  /** שמירה במקום: מחבר משתמש — מעדכן; מחבר ספרייה — נשמרת גרסה ערוכה במקומו (ללא שכפול) */
   saveConnector(doc: ConnectorDoc): void;
+  /** מחבר ספרייה ערוך חוזר לגרסת המקור */
+  resetConnector(id: string): void;
   /** מחיקת מחבר משתמש; מחבר ספרייה מוסתר (ניתן לשחזור). נחסם כל עוד הוחל על מפגש. */
   deleteConnector(id: string): 'deleted' | 'hidden';
   /** כמה מחברי ספרייה מוסתרים כעת */
