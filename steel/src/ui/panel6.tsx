@@ -128,6 +128,8 @@ export interface Panel6Props {
   setHl: (ids: string[]) => void;
   /** לחיצה ממושכת על "לפני": מציג את מצב הבחירה בלי לכתוב */
   holdBefore: (on: boolean) => void;
+  /** מצב פשוט: בלי ביטויים, משתנים וקשרים */
+  simple?: boolean;
   undo: () => void;
   redo: () => void;
   canUndo: boolean;
@@ -227,7 +229,7 @@ export function Panel6(p: Panel6Props) {
   const refs = cur ? (cur.expr.match(/[A-Za-z_][A-Za-z0-9_.]*/g) ?? []).filter((t) => t in res.values) : [];
 
   return (
-    <section ref={rootRef} className="ss-card p6" data-testid="p5" data-kind={op.k === 'plate' ? 'plate' : op.k === 'bolts' ? 'bolts' : op.k === 'weld' ? 'weld' : 'other'} data-p6="1"
+    <section ref={rootRef} className="ss-card p6" data-testid="p5" data-kind={op.k === 'plate' ? 'plate' : op.k === 'bolts' ? 'bolts' : op.k === 'weld' ? 'weld' : 'other'} data-p6="1" data-mode={p.simple ? 'simple' : 'adv'}
       onMouseEnter={() => p.setHl([op.id])} onMouseLeave={() => p.setHl([])}>
       <header className="p6-head"><b>{p.title}</b><span className="mono" dir="ltr">{op.id}</span><em data-testid="p6-summary" dir="ltr">{summary}</em></header>
       {diagram ?? <p className="muted">אין תרשים לרכיב זה — העריכה המלאה בכרטיס הפעולה שמתחת.</p>}
@@ -261,12 +263,12 @@ export function Panel6(p: Panel6Props) {
             {cur.num !== undefined && <span>= <bdi dir="ltr"><b>{fmt(cur.num)}</b> {cur.unit}</bdi></span>}
             {cur.min !== undefined && <span>טווח: מ-<bdi dir="ltr">{cur.min}</bdi>{cur.max !== undefined && <> עד <bdi dir="ltr">{cur.max}</bdi></>}</span>}
             {cur.hint && <span>{cur.hint}</span>}
-            {refs.length > 0 && <span>קשור ל: {refs.slice(0, 4).map((r) => <bdi key={r} dir="ltr" className="mono">{r}={fmt(res.values[r])} </bdi>)}</span>}
-            {!/^-?\d+(\.\d+)?$/.test(cur.expr.trim()) && cur.expr !== '' && cur.kind !== 'text' && <span>ביטוי מקושר — מספר שתקלידו יישמר כהיסט</span>}
+            {!p.simple && refs.length > 0 && <span>קשור ל: {refs.slice(0, 4).map((r) => <bdi key={r} dir="ltr" className="mono">{r}={fmt(res.values[r])} </bdi>)}</span>}
+            {!p.simple && !/^-?\d+(\.\d+)?$/.test(cur.expr.trim()) && cur.expr !== '' && cur.kind !== 'text' && <span>ביטוי מקושר — מספר שתקלידו יישמר כהיסט</span>}
           </div>
         </div>
       )}
-      {links && (links.holes.length + links.bolts.length + links.welds.length > 0) && (
+      {!p.simple && links && (links.holes.length + links.bolts.length + links.welds.length > 0) && (
         <div className="p6-links" data-testid="p6-links"><b>קשרים</b>
           {[...links.holes.map((o) => [o.id, 'חורים']), ...links.bolts.map((o) => [o.id, 'ברגים']), ...links.welds.map((o) => [o.id, 'ריתוך'])].map(([id, t]) => <button key={id} type="button" className="p6-link" data-testid={`p6-link-${id}`} onClick={() => p.select(id!)}>{t} {id}</button>)}
         </div>

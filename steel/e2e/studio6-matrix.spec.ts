@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import { boot, openNav } from './helpers';
 
 // מטריצת QA של 6.1: כל מחבר בספריית הסטודיו × שלוש רזולוציות — טעינה, כרטיסי הפאנל השמאלי, הפוטר גלוי ולא מכוסה, אין שגיאות, צילום מסך אמיתי
-test.beforeEach(async ({ page }) => { await page.addInitScript(() => { (window as unknown as { __KSP_L5?: boolean }).__KSP_L5 = true; }); });
+test.beforeEach(async ({ page }) => { await page.addInitScript(() => { (window as unknown as { __KSP_L5?: boolean }).__KSP_L5 = true; localStorage.setItem('ksp-studio-mode6','adv'); }); });
 const SIZES = [[1366, 768], [1600, 900], [1920, 1080]] as const;
 const OUT = 'qa-6.1/matrix';
 

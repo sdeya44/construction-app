@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { boot, openNav } from './helpers';
 
 // החלונית השמאלית 6.1 בתוך סטודיו 5.0: תרשים, ערכים, עורך יחיד, לפני/אחרי, ביטול
-test.beforeEach(async ({ page }) => { await page.addInitScript(() => { (window as unknown as { __KSP_L5?: boolean }).__KSP_L5 = true; }); });
+test.beforeEach(async ({ page }) => { await page.addInitScript(() => { (window as unknown as { __KSP_L5?: boolean }).__KSP_L5 = true; localStorage.setItem('ksp-studio-mode6','adv'); }); });
 
 const openStudio = async (page: Page, preset = 'preset-flange') => {
   await boot(page);
@@ -179,4 +179,57 @@ test('P6-08 Ctrl+Enter פותח את בדיקת ההחלה (האישור הסו�
   await page.keyboard.press('Control+Enter');
   await expect(page.getByTestId('cs-review')).toBeVisible({ timeout: 8000 });
   await expect(page.getByTestId('detail-studio')).toBeVisible();
+});
+
+test('P6-09 מצב פשוט/מתקדם: פשוט מסתיר קשרים וביטויים, מתקדם מחזיר; הערכים והעריכה נשארים', async ({ page }) => {
+  await openStudio(page);
+  await pick(page, 'plate');
+  await page.getByTestId('p6-mode-adv').click();
+  await expect(page.getByTestId('p6-links')).toBeVisible();
+  await page.getByTestId('p6-mode-simple').click();
+  await expect(page.getByTestId('p6-mode-simple')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('p6-links')).toHaveCount(0);
+  await expect(page.locator('[data-testid="p5"]').first()).toHaveAttribute('data-mode', 'simple');
+  // עריכה עדיין עובדת במצב פשוט
+  await chip(page, 'w').click();
+  const v0 = await page.getByTestId('p6-edit').inputValue();
+  await page.getByTestId('p6-plus').click();
+  expect(await page.getByTestId('p6-edit').inputValue()).not.toBe(v0);
+  await page.getByTestId('p6-mode-adv').click();
+  await expect(page.getByTestId('p6-links')).toBeVisible();
+});
+
+test('P6-10 ידית על המודל: גרירה משנה רוחב, מוצגת תווית חיה, וה-Undo מחזיר בפעולה אחת', async ({ page }) => {
+  await openStudio(page);
+  await pick(page, 'plate');
+  const w0 = await val(page, 'w');
+  const hp = page.getByTestId('ds-handle-w+'), hm = page.getByTestId('ds-handle-w-');
+  await expect(hp).toBeVisible();
+  const hb = (await hp.boundingBox())!, hn = (await hm.boundingBox())!;
+  const dx = hb.x - hn.x, dy = hb.y - hn.y, dl = Math.hypot(dx, dy) || 1;
+  const sx = hb.x + hb.width / 2, sy = hb.y + hb.height / 2;
+  await page.mouse.move(sx, sy); await page.mouse.down();
+  await page.mouse.move(sx + (dx / dl) * 25, sy + (dy / dl) * 25, { steps: 6 });
+  await expect(page.getByTestId('ds-draglab')).toBeVisible();
+  await expect(page.getByTestId('ds-draglab')).toContainText('רוחב');
+  await page.mouse.move(sx + (dx / dl) * 50, sy + (dy / dl) * 50, { steps: 6 });
+  await page.mouse.up();
+  await expect(page.getByTestId('ds-draglab')).toHaveCount(0);
+  expect(await val(page, 'w')).not.toBe(w0);
+  await page.getByTestId('p6-undo').click();
+  expect(await val(page, 'w')).toBe(w0);
+});
+
+test('P6-11 שלבי עבודה: כל שלב פעיל ומוביל לרכיב/בדיקה, השלב הנוכחי נגזר מהבחירה', async ({ page }) => {
+  await openStudio(page);
+  await page.getByTestId('p6-step-1').click();
+  await expect(page.getByTestId('p6-step-1')).toHaveAttribute('aria-current', 'step');
+  await expect(page.getByTestId('p5').first()).toHaveAttribute('data-kind', 'plate');
+  await page.getByTestId('p6-step-2').click();
+  await expect(page.getByTestId('p6-step-2')).toHaveAttribute('aria-current', 'step');
+  await expect(page.getByTestId('p5').first()).not.toHaveAttribute('data-kind', 'plate');
+  await page.getByTestId('p6-step-0').click();
+  await expect(page.getByTestId('p6-step-0')).toHaveAttribute('aria-current', 'step');
+  await page.getByTestId('p6-step-3').click();
+  await expect(page.getByTestId('cs-review')).toBeVisible({ timeout: 8000 });
 });

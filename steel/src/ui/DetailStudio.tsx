@@ -555,6 +555,8 @@ function Studio({ siteKey: key }: { siteKey: string }) {
   const selOp=sel?det.ops.find((o) => o.id === sel):undefined;
   // ── ריתוך כתפר בין שני חלקים ──
   const [lt5, setLt5] = useState<number | null>(() => { const v = Number(localStorage.getItem('ksp-studio-lt5')); return v >= 258 && v <= 560 ? v : null; });
+  const [mode6, setMode6s] = useState<'simple' | 'adv'>(() => { try { return localStorage.getItem('ksp-studio-mode6') === 'adv' ? 'adv' : 'simple'; } catch { return 'simple'; } });
+  const setMode6 = (m: 'simple' | 'adv') => { setMode6s(m); try { localStorage.setItem('ksp-studio-mode6', m); } catch { /* ללא אחסון */ } };
   const setLt = (v: number | null) => { setLt5(v); try { if (v) localStorage.setItem('ksp-studio-lt5', String(v)); else localStorage.removeItem('ksp-studio-lt5'); } catch { /* ללא אחסון */ } };
   const [seamD, setSeamD] = useState<{ a: string; b: string; picks: SeamPick[] } | null>(null);
   const [seamStep, setSeamStep] = useState<'A' | 'B' | 'lines'>('A');
@@ -832,8 +834,12 @@ function Studio({ siteKey: key }: { siteKey: string }) {
             const bad=g==='checks'?errors.length:0,warn=g==='checks'?res.issues.filter(i=>i.severity==='warning').length:0;
             return <button key={g} type="button" className={`${bad?'bad':warn?'warn':''}`} onClick={()=>{const el=side.current?.querySelector<HTMLElement>(`[data-grp="${g}"]`);if(el instanceof HTMLDetailsElement)el.open=true;el?.scrollIntoView({block:'start',behavior:'smooth'})}}>{t}{bad>0&&<i>{bad}</i>}{!bad&&warn>0&&<i>{warn}</i>}</button>})}</nav>}
           {lay5&&pm5&&<Pick5Card mode={pm5} pk={pk5} acts={acts5} act={act5} setAct={setAct5} run={run5} clear={()=>{setPk5(null);setAct5(null)}} />}
-          {lay5&&pm5&&(pk5?.face??pk5?.edge??pk5?.point)?.ownerKind==='member'&&<Panel6 op={null} title="" det={det} res={res} patchOp={patchOp} select={setSel} setHl={setHl} holdBefore={holdBefore} undo={undo} redo={redo} canUndo={hist.current.length>0} member={[res.main,...(site.host?[site.host]:[]),...others].find(m=>m.id===(pk5?.face??pk5?.edge??pk5?.point)?.owner)??null} memberRole={(pk5?.face??pk5?.edge??pk5?.point)?.owner===site.main.id?'האלמנט':(pk5?.face??pk5?.edge??pk5?.point)?.owner===site.host?.id?'המארח':'אלמנט נוסף'} />}
+          {lay5&&pm5&&(pk5?.face??pk5?.edge??pk5?.point)?.ownerKind==='member'&&<Panel6 simple={mode6 === 'simple'} op={null} title="" det={det} res={res} patchOp={patchOp} select={setSel} setHl={setHl} holdBefore={holdBefore} undo={undo} redo={redo} canUndo={hist.current.length>0} member={[res.main,...(site.host?[site.host]:[]),...others].find(m=>m.id===(pk5?.face??pk5?.edge??pk5?.point)?.owner)??null} memberRole={(pk5?.face??pk5?.edge??pk5?.point)?.owner===site.main.id?'האלמנט':(pk5?.face??pk5?.edge??pk5?.point)?.owner===site.host?.id?'המארח':'אלמנט נוסף'} />}
+          {lay5&&(()=>{const firstOf=(ks:string[])=>det.ops.find((o)=>ks.includes(o.k));const cur6=!selOp?0:selOp.k==='plate'?1:2;
+            const go=[()=>{setSel(null);},()=>{const o=firstOf(['plate']);if(o)setSel(o.id)},()=>{const o=firstOf(['bolts','weld']);if(o)setSel(o.id)},()=>{if(det.ops.length&&res&&Object.keys(res.errors).length===0)apply(!!inLib&&changed)}];
+            return <ol className="p6-steps" data-testid="p6-steps" aria-label="שלבי עבודה">{['בחירת רכיב','מידות','ברגים וריתוך','בדיקה והחלה'].map((t,i)=><li key={t}><button type="button" className={'p6-step'+(i===cur6?' on':'')+(i<cur6?' done':'')} aria-current={i===cur6?'step':undefined} data-testid={`p6-step-${i}`} disabled={i===3&&(!det.ops.length||!res||Object.keys(res.errors).length>0)} onClick={go[i]}><i>{i<cur6?'✓':i+1}</i>{t}</button></li>)}</ol>})()}
           {lay5&&<div className="p6-width" data-testid="p6-width" role="group" aria-label="רוחב החלונית">
+            <span className="p6-mode" role="group" aria-label="מצב עריכה" data-testid="p6-mode"><button type="button" className={'btn small'+(mode6==='simple'?' on':'')} aria-pressed={mode6==='simple'} data-testid="p6-mode-simple" onClick={()=>setMode6('simple')}>פשוט</button><button type="button" className={'btn small'+(mode6==='adv'?' on':'')} aria-pressed={mode6==='adv'} data-testid="p6-mode-adv" onClick={()=>setMode6('adv')}>מתקדם</button></span>
             <button type="button" className="btn small" data-testid="p6-narrow" onClick={()=>setLt(Math.max(258,(lt5??Math.round((document.querySelector('.studio-side') as HTMLElement|null)?.offsetWidth??310))-40))}>⇥ צר</button>
             <button type="button" className="btn small" data-testid="p6-wide" onClick={()=>setLt(Math.min(560,(lt5??Math.round((document.querySelector('.studio-side') as HTMLElement|null)?.offsetWidth??310))+60))}>⇤ רחב</button>
             <button type="button" className="btn small" data-testid="p6-width-reset" disabled={!lt5} onClick={()=>setLt(null)}>איפוס</button>
@@ -846,7 +852,7 @@ function Studio({ siteKey: key }: { siteKey: string }) {
             onAll={()=>seamSetPicks(seamPicksOf(seamCtx.cands))} onNone={()=>seamSetPicks([])} onDefault={()=>seamSetPicks(seamPicksOf(defaultSeam(seamCtx.cands)))}
             onConfirm={seamConfirm} onCancel={seamClose} missing={seamOp?res.errors[seamOp.id]:undefined} />}
           {!seamCtx&&<button className="btn small seam-start" data-testid="cs-seam-start" onClick={seamStart} title="בוחרים שני חלקים, ואז את קווי המגע שבהם מרתכים">ריתוך בין שני חלקים</button>}
-          {lay5&&selOp&&(['plate','bolts','weld'].includes(selOp.k)?<Panel6 op={selOp} title={OPNAME[selOp.k]} det={det} res={res} patchOp={patchOp} select={setSel} setHl={setHl} holdBefore={holdBefore} undo={undo} redo={redo} canUndo={hist.current.length>0} member={null} memberRole="" />:<Props5 op={selOp} title={OPNAME[selOp.k]} res={res} patch={p=>patchOp(selOp.id,p)} member={null} memberRole="" />)}
+          {lay5&&selOp&&(['plate','bolts','weld'].includes(selOp.k)?<Panel6 simple={mode6 === 'simple'} op={selOp} title={OPNAME[selOp.k]} det={det} res={res} patchOp={patchOp} select={setSel} setHl={setHl} holdBefore={holdBefore} undo={undo} redo={redo} canUndo={hist.current.length>0} member={null} memberRole="" />:<Props5 op={selOp} title={OPNAME[selOp.k]} res={res} patch={p=>patchOp(selOp.id,p)} member={null} memberRole="" />)}
           {!det.ops.length&&<section className="intro31"><ToolArt kind="plate:rect"/><h3>מתחילים בפלטה</h3><p>בחרו פאה במודל כדי להצמיד אליה פלטה. אחר כך לחצו על המידות כדי לערוך אותן.</p>
           <button className="btn primary" data-testid="start31" onClick={()=>{setArmed(null);setSurface(true);setPicking(true);setMsg('לחצו על פאה בפרופיל')}}>בחירת פאה במודל</button>
           <button className="btn" onClick={()=>{guide(true);gotoStage(0)}}>יצירה מודרכת</button></section>}
@@ -1264,6 +1270,7 @@ function Viewer({ clip, seam, onPart,hid,finish,fine,spread,picking,focusMember,
   const ghost=finish==='ray', split=finish==='split';
   const splitRef=useRef(split);splitRef.current=split;
   const [lost,setLost]=useState(false);
+  const [dragLab,setDragLab]=useState<{x:number;y:number;t:string}|null>(null);
   const [faults,report]=useState<string[]>([]);
   const target=useRef<Vec3|null>(null);
   const [, force] = useState(0);
@@ -1606,8 +1613,9 @@ function Viewer({ clip, seam, onPart,hid,finish,fine,spread,picking,focusMember,
       const mm = (((ev.clientX - x0) * sx + (ev.clientY - y0) * sy) / L2) * 100 * sg;
       const nv = Math.max(20, r5(v0 + 2 * mm));
       cbsResize.current(sl, field, nv, v0, first); first = false;
+      const rc = cv.getBoundingClientRect(); setDragLab({ x: ev.clientX - rc.left, y: ev.clientY - rc.top, t: `${field === 'w' ? 'רוחב' : 'גובה'} ${v0} → ${nv}` });
     };
-    const up = () => { window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); };
+    const up = () => { setDragLab(null); window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); };
     window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up);
   };
   const surfacePick=useRef(picking);surfacePick.current=picking;
@@ -1817,6 +1825,7 @@ function Viewer({ clip, seam, onPart,hid,finish,fine,spread,picking,focusMember,
       <div className="k3zoom" dir="ltr">{[0.8,1.25,0].map((z,i)=><button type="button" key={z} aria-label={['הגדלה','הקטנה','מבט התחלתי'][i]} onClick={()=>{const c=ctx.current;if(!c)return;if(z)c.orbit.r=Math.min(8000,Math.max(250,c.orbit.r*z));else {target.current=null;c.orbit={th:Math.atan2(site.w.x,-site.w.y)+(site.cross?-1.01:0.5),ph:.42,r:site.cross?680:1950}};c.dirty=true}}>{['+','−','⌂'][i]}</button>)}</div>
       <canvas ref={cvRef} title="גרירה לסיבוב · גלגלת לזום · לחצן ימני לגרירת המבט" className="studio-cv" data-testid="ds-canvas" data-pm5={pm5 ?? ''} style={pm5 ? { cursor: 'crosshair' } : undefined} />
       <div ref={ovBox} className="ds-ov">
+        {dragLab && <div className="ds-draglab" data-testid="ds-draglab" dir="ltr" style={{ left: dragLab.x + 14, top: dragLab.y - 34 }}>{dragLab.t}</div>}
         {ctxPlate && ['w+', 'w-', 'h+', 'h-'].map((hd) => <span key={hd} className="ds-handle" data-h={hd} data-testid={`ds-handle-${hd}`} style={{ visibility: 'hidden' }} title={`גרירה משנה את ${hd[0] === 'w' ? 'הרוחב w' : 'הגובה h'} (סימטרי סביב המרכז)`} onPointerDown={(e) => startResize(e, hd)} />)}
         {ctxPlate && <div className="ds-ctx" data-testid="ds-ctx" style={{ visibility: 'hidden' }}>
           <b title={ctxPlate.id}>{ctxPlate.name}</b>
