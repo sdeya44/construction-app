@@ -95,9 +95,27 @@ describe('STUDIO-CORE חוזה', () => {
     const a = api(), out: Record<string, unknown> = { joints: a.listJoints(), connectors: {}, builds: {} };
     for (const j of a.listJoints()) {
       (out.connectors as Record<string, unknown>)[j.id] = a.listConnectors(j.id);
-      for (const c of a.listConnectors(j.id).filter((x) => x.fits).slice(0, 3)) (out.builds as Record<string, unknown>)[`${j.id}/${c.id}`] = a.build(j.id, a.getConnector(c.id)!);
+      const fits = a.listConnectors(j.id).filter((x) => x.fits), seen = new Set<string>();
+      fits.forEach((c, idx) => {
+        const b = a.build(j.id, a.getConnector(c.id)!), codes = b.issues.map((i) => i.code), fresh = codes.some((k) => !seen.has(k));
+        codes.forEach((k) => seen.add(k));
+        // שלושת הראשונים + כל מחבר שמוסיף קוד ממצא חדש במפגש (כך שגם CD_EDGE וכו' מיוצגים)
+        if (idx < 3 || fresh) (out.builds as Record<string, unknown>)[`${j.id}/${c.id}`] = b;
+      });
     }
     out.docs = Object.fromEntries(a.listConnectors('J1').map((c) => [c.id, a.getConnector(c.id)]));
     writeFileSync('studio-core/fixtures/api-snapshot.json', JSON.stringify(out));
+  });
+});
+
+describe('STUDIO-CORE CD_EDGE', () => {
+  it('CORE-11 ממצא מרחק שפה: חלקים (פלטה+בורג), פעולה ונקודת מיקוד מובנים', () => {
+    const a = createEngineStudio(memoryStorage()); const edges = [];
+    for (const j of a.listJoints()) for (const c of a.listConnectors(j.id).filter((x) => x.fits)) edges.push(...a.build(j.id, a.getConnector(c.id)!).issues.filter((i) => i.code === 'CD_EDGE'));
+    expect(edges.length).toBeGreaterThan(0);
+    for (const i of edges) {
+      expect(i.memberIds.length).toBe(2); expect(i.operationIds.length).toBeGreaterThan(0);
+      expect(i.focus && Number.isFinite(i.focus.x + i.focus.y + i.focus.z)).toBe(true);
+    }
   });
 });

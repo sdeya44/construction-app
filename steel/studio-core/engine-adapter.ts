@@ -192,6 +192,7 @@ function detailing(r:DetailResult,doc:ConnectorDoc,full=false) {
     if (i.studioFix?.op && !operationIds.includes(i.studioFix.op)) operationIds.push(i.studioFix.op)
     const issue:IssueDTO = {code:i.code,message:i.message,severity:i.severity,memberIds,operationIds}
     const x = byId.get(memberIds[0]), y = byId.get(memberIds[1])
+    if (i.at && i.code!=='CLASH') issue.focus = v3(i.at.x,i.at.y,i.at.z)
     if (i.code==='CLASH' && x && y) {
       issue.stage='beforeSlots'
       const hit = clash(x,y)

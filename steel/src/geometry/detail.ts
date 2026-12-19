@@ -811,7 +811,7 @@ export function buildDetail(site: Site, det: CustomDetail, opts: { connId?: stri
         const opId = pm.id.startsWith(`${cid}.`) ? pm.id.slice(cid.length + 1) : '', pOp = det.ops.find((o) => o.k === 'plate' && o.id === opId) as Extract<DetailOp, { k: 'plate' }> | undefined;
         const add = Math.ceil(((1.2 * d0Of(bo) - dmin) * 2) / 5) * 5, field: 'w' | 'h' = horiz ? 'h' : 'w';
         const studioFix = pOp && pOp.shape === 'rect' ? { label: `הגדל ${field === 'w' ? 'רוחב' : 'גובה'} פלטה ${opId} ב-${add} מ"מ`, op: opId, field, add } : undefined;
-        issues.push({ code: 'CD_EDGE', severity: 'warning', elementId: cid, message: `פרט ${det.name}: ${pm.label} — מרחק שפה לחור ${dmin.toFixed(0)} < 1.2·d0 = ${(1.2 * d0Of(bo)).toFixed(0)} מ"מ`, ...(studioFix ? { studioFix } : {}) });
+        issues.push({ code: 'CD_EDGE', severity: 'warning', elementId: cid, relatedIds: [pm.id, bo.id], at: bo.p, message: `פרט ${det.name}: ${pm.label} — מרחק שפה לחור ${dmin.toFixed(0)} < 1.2·d0 = ${(1.2 * d0Of(bo)).toFixed(0)} מ"מ`, ...(studioFix ? { studioFix } : {}) });
         break;
       }
     }

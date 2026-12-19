@@ -985,6 +985,8 @@ export interface ValidationIssue {
   /** אלמנטים נוספים הקשורים לממצא (בהתנגשות: הצד השני) — להדגשה בתצוגה */
   relatedIds?: string[];
   field?: string;
+  /** נקודת מיקוד בעולם (מ"מ), כשהמנוע יודע אותה במדויק (למשל מרכז החור בממצא מרחק שפה) */
+  at?: Vec3;
   /** הצעת תיקון בלחיצה: עדכון פרמטרי פטות לסט מסוים */
   fix?: { label: string; purlinKey: string; patch: Partial<PurlinSideParams> };
   /** הצעת תיקון לתומך פטה: לכל תומכי הצד, או לתומך בודד (cleatId) */
