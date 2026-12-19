@@ -1,5 +1,6 @@
 import { QtyCard } from './QtyCard';
 import { CheckCard } from './CheckCard';
+import { WeldQuick } from './WeldQuick';
 import {ToolArt,PartPrint,toolNames} from './StudioArt';
 import { StudioToolbar5, ComponentTree5, type TbGroup, type TreeRow } from './StudioToolbar5';
 
@@ -855,7 +856,7 @@ function Studio({ siteKey: key }: { siteKey: string }) {
             onAll={()=>seamSetPicks(seamPicksOf(seamCtx.cands))} onNone={()=>seamSetPicks([])} onDefault={()=>seamSetPicks(seamPicksOf(defaultSeam(seamCtx.cands)))}
             onConfirm={seamConfirm} onCancel={seamClose} missing={seamOp?res.errors[seamOp.id]:undefined} />}
           {!seamCtx&&<button className="btn small seam-start" data-testid="cs-seam-start" onClick={seamStart} title="בוחרים שני חלקים, ואז את קווי המגע שבהם מרתכים">ריתוך בין שני חלקים</button>}
-          {lay5&&selOp&&(['plate','bolts','weld'].includes(selOp.k)?<Panel6 simple={mode6 === 'simple'} op={selOp} title={OPNAME[selOp.k]} det={det} res={res} patchOp={patchOp} select={setSel} setHl={setHl} holdBefore={holdBefore} undo={undo} redo={redo} canUndo={hist.current.length>0} member={null} memberRole="" />:<Props5 op={selOp} title={OPNAME[selOp.k]} res={res} patch={p=>patchOp(selOp.id,p)} member={null} memberRole="" />)}
+          {lay5&&selOp&&(['plate','bolts','weld'].includes(selOp.k)?<Panel6 simple={mode6 === 'simple'} op={selOp} title={OPNAME[selOp.k]} det={det} res={res} patchOp={patchOp} select={setSel} setHl={setHl} holdBefore={holdBefore} undo={undo} redo={redo} canUndo={hist.current.length>0} member={null} memberRole="" extra={selOp.k==='plate'?<WeldQuick op={selOp} det={det} res={res} site={site} mainLabel={main.label} addWeld={(o)=>setDet((d0)=>({...d0,ops:[...d0.ops,o]}))} delWeld={(id)=>delOp(id)} patchWeld={(id,pt)=>patchOp(id,pt)} openLines={(id)=>setSel(id)} nextId={()=>nextId('weld')} />:undefined} />:<Props5 op={selOp} title={OPNAME[selOp.k]} res={res} patch={p=>patchOp(selOp.id,p)} member={null} memberRole="" />)}
           {!det.ops.length&&<section className="intro31"><ToolArt kind="plate:rect"/><h3>מתחילים בפלטה</h3><p>בחרו פאה במודל כדי להצמיד אליה פלטה. אחר כך לחצו על המידות כדי לערוך אותן.</p>
           <button className="btn primary" data-testid="start31" onClick={()=>{setArmed(null);setSurface(true);setPicking(true);setMsg('לחצו על פאה בפרופיל')}}>בחירת פאה במודל</button>
           <button className="btn" onClick={()=>{guide(true);gotoStage(0)}}>יצירה מודרכת</button></section>}

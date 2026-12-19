@@ -130,6 +130,8 @@ export interface Panel6Props {
   holdBefore: (on: boolean) => void;
   /** מצב פשוט: בלי ביטויים, משתנים וקשרים */
   simple?: boolean;
+  /** תוכן נוסף מעל הפוטר (למשל ריתוך מהיר לפלטה) */
+  extra?: React.ReactNode;
   undo: () => void;
   redo: () => void;
   canUndo: boolean;
@@ -273,6 +275,7 @@ export function Panel6(p: Panel6Props) {
           {[...links.holes.map((o) => [o.id, 'חורים']), ...links.bolts.map((o) => [o.id, 'ברגים']), ...links.welds.map((o) => [o.id, 'ריתוך'])].map(([id, t]) => <button key={id} type="button" className="p6-link" data-testid={`p6-link-${id}`} onClick={() => p.select(id!)}>{t} {id}</button>)}
         </div>
       )}
+      {p.extra}
       <footer className="p6-foot" data-testid="p6-foot">
         {errs.length > 0 && <ul className="p6-errs" data-testid="p6-errs">{errs.slice(0, 3).map((e, i) => <li key={i}>{e}</li>)}</ul>}
         {diffs.length > 0

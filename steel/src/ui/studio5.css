@@ -137,7 +137,7 @@
 .k4 .p6-nochg{margin:0;font-size:11.5px}
 .k4 .p6-foot{padding-top:4px;gap:4px}
 .k4[data-lay="5"] .studio-side .ss-save{padding:6px 10px}.k4[data-lay="5"] .studio-side .ss-save h4{margin:0 0 4px;font-size:13px}
-@media (max-height:820px){.k4 .p6-svg{max-height:112px}.k4 .p6-grp{padding:2px 6px 6px}}
+@media (max-height:920px){.k4 .p6-svg{max-height:120px}.k4 .p6-grp{padding:2px 6px 6px}}
 .ds-clip{position:absolute;left:10px;top:216px;display:flex;flex-wrap:wrap;align-items:center;gap:4px;width:auto;padding:3px 4px;background:rgba(255,255,255,.94);border:1px solid #cdd6e4;border-radius:8px;font-size:12px;z-index:5;box-shadow:0 1px 4px rgba(20,40,80,.12)}
 .ds-clip-t{padding:0 8px;white-space:nowrap}
 .ds-clip-b{min-width:26px;height:24px;border:1px solid #b8c4d8;border-radius:5px;background:#fff;cursor:pointer;font-weight:600}
@@ -180,3 +180,12 @@
 .p6-chk-in{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}.p6-chk-in label{display:flex;flex-direction:column;font-size:11px;color:#4a5b75;gap:2px;flex:1;min-width:64px}
 .p6-chk-t{width:100%;border-collapse:collapse;font-size:12px}.p6-chk-t td{padding:2px 4px;border-bottom:1px dashed #d5deea}
 .p6-chk-t tr.warn td{background:#fff6e3}.p6-chk-t tr.bad td{background:#fde8e6;color:#8a1f12}.p6-chk-n{font-size:11px;margin:4px 0 0;color:#5b6b83}
+.wq{border:1px solid #cdd6e4;border-radius:10px;padding:6px 8px;margin:6px 0;background:#fbfdff}
+.wq-h{font-size:12px;color:#33445f}.wq-row{display:flex;align-items:center;gap:6px;justify-content:space-between;padding:3px 0;border-bottom:1px dashed #e2e8f1}
+.wq-row.on{background:#effaf8}.wq-sw{display:flex;align-items:center;gap:6px;font-size:12.5px;cursor:pointer}.wq-sw input{width:16px;height:16px;accent-color:#0b6f6b}
+.wq-ctl{display:flex;align-items:center;gap:4px}.wq-ctl .inp{width:70px;padding:2px 4px;text-align:center}.wq-info,.wq-leg{color:#5b6b83;font-size:11px}.wq-n{margin:4px 0 0;font-size:11px}
+/* 1.159: הפאנל השמאלי גולל כולו — כרטיסים לא מתכווצים לתוך גלילה פנימית */
+.k4[data-lay="5"] .studio-side>*{flex-shrink:0}
+.k4[data-lay="5"] .studio-side .p6{overflow:visible}
+/* ריתוך מיד אחרי הסכמה */
+.k4 .p6>*{order:3}.k4 .p6>.p6-head,.k4 .p6>.p6-svg,.k4 .p6>.p6-chips{order:0}.k4 .p6>.wq{order:1}

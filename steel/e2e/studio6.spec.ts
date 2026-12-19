@@ -304,3 +304,28 @@ test('P6-16 בדיקת חוזק ראשונית: הזנת עומס מציגה ש�
   await page.getByTestId('p6-chk-v').fill('5000');
   await expect(page.getByTestId('p6-chk-sum')).toContainText('לא עובר');
 });
+
+test('P6-17 ריתוך פשוט: מתג לכל חלק נוגע — הוספה/הסרה של ריתוך בלחיצה אחת, גרון, Undo', async ({ page }) => {
+  await openStudio(page);
+  await pick(page, 'plate');
+  await expect(page.getByTestId('wq')).toBeVisible();
+  const welds = () => page.evaluate(() => (window as any).__kspStudio.welds() as { id: string; a: number; length: number; seam: number }[]);
+  const rows = page.locator('[data-testid^="wq-row-"]');
+  expect(await rows.count()).toBeGreaterThan(0);
+  // מוצאים שורה בלי ריתוך ומפעילים
+  let target: string | null = null;
+  for (const r of await rows.all()) { const id = (await r.getAttribute('data-testid'))!.slice(7); if (!(await page.getByTestId(`wq-sw-${id}`).isChecked())) { target = id; break; } }
+  expect(target, 'אין חלק נוגע בלי ריתוך להפעלה').toBeTruthy();
+  const n0 = (await welds()).length;
+  await page.getByTestId(`wq-sw-${target}`).check();
+  await expect.poll(async () => (await welds()).length).toBe(n0 + 1);
+  const added = (await welds()).find((w) => w.seam > 0);
+  expect(added, 'הריתוך החדש הוא תפר עם קווים').toBeTruthy();
+  expect(added!.length).toBeGreaterThan(0);
+  await page.getByTestId(`wq-a-${target}`).fill('6'); await page.getByTestId(`wq-a-${target}`).press('Enter');
+  await expect.poll(async () => (await welds()).some((w) => w.a === 6)).toBe(true);
+  await page.getByTestId(`wq-sw-${target}`).uncheck();
+  await expect.poll(async () => (await welds()).length).toBe(n0);
+  await page.getByTestId('p6-undo').click();
+  await expect.poll(async () => (await welds()).length).toBe(n0 + 1);
+});
