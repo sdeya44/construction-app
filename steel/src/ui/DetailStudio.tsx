@@ -214,7 +214,7 @@ function Studio({ siteKey: key }: { siteKey: string }) {
   const [tagInfo, setTagInfo] = useState<string | null>(null);
   const [tagAt, setTagAt] = useState<{ x: number; y: number } | null>(null);
   const stageRef = useRef<HTMLElement>(null);
-  const resizeBase = useRef<{ id: string; field: 'w' | 'h'; expr: string; v0: number } | null>(null);
+  const resizeBase = useRef<{ id: string; field: 'w' | 'h' | 't'; expr: string; v0: number } | null>(null);
   const [fx, setFx] = useState<FxTarget | null>(null);
   const [fxTokens, setFxTokens] = useState<string[]>([]);
   const [showDims, setShowDims] = useState(true);
@@ -328,7 +328,7 @@ function Studio({ siteKey: key }: { siteKey: string }) {
     setTagInfo(k); setHl(opsUsing(det, k));
   };
   /** שינוי גודל פלטה בגרירת ידית בשרטוט: ערך מספרי מוחלף; נוסחה נשמרת ומתווספת לה הפרש (כך הקישור לפרמטרים לא נשבר). הגרירה כולה = פעולה אחת בביטול */
-  const resizeOp = (id: string, field: 'w' | 'h', nv: number, v0: number, first: boolean) => {
+  const resizeOp = (id: string, field: 'w' | 'h' | 't', nv: number, v0: number, first: boolean) => {
     if (first) { const o = det.ops.find((x) => x.id === id); if (!o || !('w' in o)) return; resizeBase.current = { id, field, expr: String((o as unknown as Record<string, string>)[field]), v0 }; remember(det); }
     const b = resizeBase.current; if (!b || b.id !== id) return;
     const dlt = Math.round((nv - b.v0) * 10) / 10;
@@ -810,7 +810,7 @@ function Studio({ siteKey: key }: { siteKey: string }) {
           <button className="btn primary" aria-label="אישור מידה">✓</button><button type="button" className="btn" aria-label="ביטול מידה" onClick={()=>editDirect(null)}>×</button></form>}
           {tagInfo && !fx && <TagPop at={tagAt} k={tagInfo} det={det} res={res} setDet={setDet} onClose={() => { setTagInfo(null); setHl([]); }} onSel={(id) => setSel(id)} />}
           {<SectionCards mainProfile={main.profile} hostProfile={site.host?.profile} values={res.values} det={det} onTag={onTag} />}
-          <div className="ds-clip" data-testid="ds-clip" dir="rtl" role="group" aria-label="חיתוך תצוגה">
+          <div className={'ds-clip'+((clipOpen||clip)?' open':'')} data-testid="ds-clip" dir="rtl" role="group" aria-label="חיתוך תצוגה">
             <button type="button" className={'ds-clip-b ds-clip-t' + (clip ? ' on' : '')} data-testid="ds-clip-toggle" aria-expanded={clipOpen || !!clip} title="חיתוך תצוגה בלבד — הגיאומטריה והחישובים לא משתנים" onClick={() => { if (clip) setClip(null); setClipOpen(!clipOpen && !clip); }}>חיתוך ▾</button>
             {(clipOpen || clip) && (['x', 'y', 'z'] as const).map((a) => <button key={a} type="button" className={'ds-clip-b' + (clip?.axis === a ? ' on' : '')} aria-pressed={clip?.axis === a} data-testid={`ds-clip-${a}`} onClick={() => setClip(clip?.axis === a ? null : { axis: a, off: clip?.off ?? 0, flip: clip?.flip ?? false })}>{a.toUpperCase()}</button>)}
             {clip && <>
@@ -1259,7 +1259,7 @@ function VarsCard({ det, res, setDet, onHover, adv }: { det: CustomDetail; res: 
 
 // ---------------------------------------------------------------
 type SeamV = { lines: { a: Vec3; b: Vec3; gap: number; on: boolean }[]; hover: number | null; step: 'A' | 'B' | 'lines'; onToggle: (i: number) => void; onPart: (on: string) => void };
-function Viewer({ clip, seam, onPart,hid,finish,fine,spread,picking,focusMember,ctxPlate, onResize, onField, onDup, onDel, hl, res, site, others, sel, armed, onSelect, onPlace, onMove, tags, tagLabel, onTag, pickMode, pm5, pk5, pv5, onPick5 }: { clip?: { axis: 'x' | 'y' | 'z'; off: number; flip: boolean } | null; seam?: SeamV | null; pm5?: PickMode | null; pk5?: Picked5 | null; pv5?: Preview5 | null; onPick5?: (p: Picked5 | null) => void; onPart?:(role:'main'|'host',x:number,y:number)=>void;hid:string[];finish:Finish;fine:boolean;spread:number;picking:boolean;focusMember:string;ctxPlate: { id: string; name: string; w: string; h: string; t: string } | null; onResize: (id: string, field: 'w' | 'h', nv: number, v0: number, first: boolean) => void; onField: (f: string, v: string) => void; onDup: () => void; onDel: () => void; hl: string[]; res: DetailResult; site: Site; others: Member[]; sel: string | null; armed: ToolId | null; onSelect: (id: string | null) => void; onPlace: (h: Hit) => void; onMove: (op: string, along: number, across: number,first:boolean) => void; tags: Tag[]; tagLabel: (k: string) => string; onTag: (k: string, at?: DOMRect) => void; pickMode: boolean }) {
+function Viewer({ clip, seam, onPart,hid,finish,fine,spread,picking,focusMember,ctxPlate, onResize, onField, onDup, onDel, hl, res, site, others, sel, armed, onSelect, onPlace, onMove, tags, tagLabel, onTag, pickMode, pm5, pk5, pv5, onPick5 }: { clip?: { axis: 'x' | 'y' | 'z'; off: number; flip: boolean } | null; seam?: SeamV | null; pm5?: PickMode | null; pk5?: Picked5 | null; pv5?: Preview5 | null; onPick5?: (p: Picked5 | null) => void; onPart?:(role:'main'|'host',x:number,y:number)=>void;hid:string[];finish:Finish;fine:boolean;spread:number;picking:boolean;focusMember:string;ctxPlate: { id: string; name: string; w: string; h: string; t: string } | null; onResize: (id: string, field: 'w' | 'h' | 't', nv: number, v0: number, first: boolean) => void; onField: (f: string, v: string) => void; onDup: () => void; onDel: () => void; hl: string[]; res: DetailResult; site: Site; others: Member[]; sel: string | null; armed: ToolId | null; onSelect: (id: string | null) => void; onPlace: (h: Hit) => void; onMove: (op: string, along: number, across: number,first:boolean) => void; tags: Tag[]; tagLabel: (k: string) => string; onTag: (k: string, at?: DOMRect) => void; pickMode: boolean }) {
   const tagBox = useRef<HTMLDivElement>(null);
   const ovBox = useRef<HTMLDivElement>(null);
   const cbsResize = useRef(onResize); cbsResize.current = onResize;
@@ -1442,8 +1442,8 @@ function Viewer({ clip, seam, onPart,hid,finish,fine,spread,picking,focusMember,
           const hys: number[] = [];
           ov.querySelectorAll<HTMLElement>('.ds-handle').forEach((el) => {
             if (!g) { el.style.visibility = 'hidden'; return; }
-            const hd = el.dataset.h!; const ax = hd[0] === 'w' ? g.X : g.Y, sg = hd[1] === '+' ? 1 : -1, half = (hd[0] === 'w' ? g.w : g.h) / 2;
-            const S = scr2(add(g.center, scale(ax, sg * half)));
+            const hd = el.dataset.h!; const ax = hd[0] === 'w' ? g.X : hd[0] === 't' ? g.Z : g.Y, sg = hd[1] === '+' ? 1 : -1, half = (hd[0] === 'w' ? g.w : hd[0] === 't' ? g.t : g.h) / 2;
+            const S = scr2(hd[0] === 't' ? add(add(add(g.center, scale(g.Z, g.t / 2)), scale(g.Y, g.h / 2)), scale(g.X, g.w / 4)) : add(g.center, scale(ax, sg * half)));
             el.style.left = `${S.x}px`; el.style.top = `${S.y}px`; el.style.visibility = S.ok ? 'visible' : 'hidden'; hys.push(S.y);
           });
           const cb = ov.querySelector<HTMLElement>('.ds-ctx');
@@ -1604,16 +1604,16 @@ function Viewer({ clip, seam, onPart,hid,finish,fine,spread,picking,focusMember,
     if (!c || !cv || !g || !sl) return;
     const Wv = cv.clientWidth, Hv = cv.clientHeight;
     const scr = (p: Vec3) => { const m = new THREE.Vector3(p.x, p.y, p.z).project(c.cam); return { x: ((m.x + 1) / 2) * Wv, y: ((1 - m.y) / 2) * Hv }; };
-    const axis = hd[0] === 'w' ? g.X : g.Y, sg = hd[1] === '+' ? 1 : -1, field = hd[0] === 'w' ? 'w' as const : 'h' as const, v0 = field === 'w' ? g.w : g.h;
+    const axis = hd[0] === 'w' ? g.X : hd[0] === 't' ? g.Z : g.Y, sg = hd[1] === '+' ? 1 : -1, field = hd[0] === 'w' ? 'w' as const : hd[0] === 't' ? 't' as const : 'h' as const, v0 = field === 'w' ? g.w : field === 't' ? g.t : g.h;
     const a = scr(g.center), b = scr(add(g.center, scale(axis, 100)));
     const sx = b.x - a.x, sy = b.y - a.y, L2 = sx * sx + sy * sy;
     if (L2 < 4) return;
     const x0 = e.clientX, y0 = e.clientY; let first = true;
     const mv = (ev: PointerEvent) => {
       const mm = (((ev.clientX - x0) * sx + (ev.clientY - y0) * sy) / L2) * 100 * sg;
-      const nv = Math.max(20, r5(v0 + 2 * mm));
+      const nv = field === 't' ? Math.max(3, Math.round(v0 + 2 * mm)) : Math.max(20, r5(v0 + 2 * mm));
       cbsResize.current(sl, field, nv, v0, first); first = false;
-      const rc = cv.getBoundingClientRect(); setDragLab({ x: ev.clientX - rc.left, y: ev.clientY - rc.top, t: `${field === 'w' ? 'רוחב' : 'גובה'} ${v0} → ${nv}` });
+      const rc = cv.getBoundingClientRect(); setDragLab({ x: ev.clientX - rc.left, y: ev.clientY - rc.top, t: `${field === 'w' ? 'רוחב' : field === 't' ? 'עובי' : 'גובה'} ${v0} → ${nv}` });
     };
     const up = () => { setDragLab(null); window.removeEventListener('pointermove', mv); window.removeEventListener('pointerup', up); };
     window.addEventListener('pointermove', mv); window.addEventListener('pointerup', up);
@@ -1826,7 +1826,7 @@ function Viewer({ clip, seam, onPart,hid,finish,fine,spread,picking,focusMember,
       <canvas ref={cvRef} title="גרירה לסיבוב · גלגלת לזום · לחצן ימני לגרירת המבט" className="studio-cv" data-testid="ds-canvas" data-pm5={pm5 ?? ''} style={pm5 ? { cursor: 'crosshair' } : undefined} />
       <div ref={ovBox} className="ds-ov">
         {dragLab && <div className="ds-draglab" data-testid="ds-draglab" dir="ltr" style={{ left: dragLab.x + 14, top: dragLab.y - 34 }}>{dragLab.t}</div>}
-        {ctxPlate && ['w+', 'w-', 'h+', 'h-'].map((hd) => <span key={hd} className="ds-handle" data-h={hd} data-testid={`ds-handle-${hd}`} style={{ visibility: 'hidden' }} title={`גרירה משנה את ${hd[0] === 'w' ? 'הרוחב w' : 'הגובה h'} (סימטרי סביב המרכז)`} onPointerDown={(e) => startResize(e, hd)} />)}
+        {ctxPlate && ['w+', 'w-', 'h+', 'h-', 't+'].map((hd) => <span key={hd} className="ds-handle" data-h={hd} data-testid={`ds-handle-${hd}`} style={{ visibility: 'hidden' }} title={`גרירה משנה את ${hd[0] === 'w' ? 'הרוחב w' : hd[0] === 't' ? 'העובי t' : 'הגובה h'} (סימטרי סביב המרכז)`} onPointerDown={(e) => startResize(e, hd)} />)}
         {ctxPlate && <div className="ds-ctx" data-testid="ds-ctx" style={{ visibility: 'hidden' }}>
           <b title={ctxPlate.id}>{ctxPlate.name}</b>
           {(['w', 'h', 't'] as const).map((f) => <label key={f} className="ds-ctx-f"><span>{f}</span><input className="inp mono" value={ctxPlate[f]} data-testid={`ds-ctx-${f}`} aria-label={`${f} של ${ctxPlate.name}`} onChange={(e) => onField(f, e.target.value)} /></label>)}

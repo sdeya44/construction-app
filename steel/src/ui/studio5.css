@@ -138,7 +138,7 @@
 .k4 .p6-foot{padding-top:4px;gap:4px}
 .k4[data-lay="5"] .studio-side .ss-save{padding:6px 10px}.k4[data-lay="5"] .studio-side .ss-save h4{margin:0 0 4px;font-size:13px}
 @media (max-height:820px){.k4 .p6-svg{max-height:112px}.k4 .p6-grp{padding:2px 6px 6px}}
-.ds-clip{position:absolute;left:10px;top:216px;display:flex;flex-wrap:wrap;align-items:center;gap:4px;width:152px;padding:3px 4px;background:rgba(255,255,255,.94);border:1px solid #cdd6e4;border-radius:8px;font-size:12px;z-index:5;box-shadow:0 1px 4px rgba(20,40,80,.12)}
+.ds-clip{position:absolute;left:10px;top:216px;display:flex;flex-wrap:wrap;align-items:center;gap:4px;width:auto;padding:3px 4px;background:rgba(255,255,255,.94);border:1px solid #cdd6e4;border-radius:8px;font-size:12px;z-index:5;box-shadow:0 1px 4px rgba(20,40,80,.12)}
 .ds-clip-t{padding:0 8px;white-space:nowrap}
 .ds-clip-b{min-width:26px;height:24px;border:1px solid #b8c4d8;border-radius:5px;background:#fff;cursor:pointer;font-weight:600}
 .ds-clip-b.on{background:#0b6f6b;border-color:#0b6f6b;color:#fff}
@@ -166,3 +166,6 @@
   .p6-width .btn.small{padding:2px 6px;font-size:11px;white-space:nowrap}
   .p6-mode{margin-inline-end:2px}
 }
+.k4[data-lay="5"] .ds-handle[data-h="t+"]{background:#2dd4bf;box-shadow:0 0 0 4px rgba(45,212,191,.3),0 1px 4px rgba(0,0,0,.4)}
+@media (max-height:820px){.k4 .hint5:not(.armed){display:none}}
+.ds-clip.open{width:152px}

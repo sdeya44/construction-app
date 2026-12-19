@@ -233,3 +233,24 @@ test('P6-11 שלבי עבודה: כל שלב פעיל ומוביל לרכיב/ב
   await page.getByTestId('p6-step-3').click();
   await expect(page.getByTestId('cs-review')).toBeVisible({ timeout: 8000 });
 });
+
+test('P6-12 ידית עובי על המודל: גרירה משנה עובי עם תווית, Undo מחזיר', async ({ page }) => {
+  await openStudio(page);
+  await pick(page, 'plate');
+  const t0 = await val(page, 't');
+  const h = page.getByTestId('ds-handle-t+');
+  await expect(h).toBeVisible();
+  const b = (await h.boundingBox())!, sx = b.x + b.width / 2, sy = b.y + b.height / 2;
+  // כיוון גרירה: לכל כיוון על המסך ייתכן שינוי; מנסים החוצה, ואם לא השתנה — הפוך
+  const drag = async (sgn: number) => {
+    await page.mouse.move(sx, sy); await page.mouse.down();
+    await page.mouse.move(sx + sgn * 30, sy, { steps: 8 });
+    await expect(page.getByTestId('ds-draglab')).toContainText('עובי');
+    await page.mouse.move(sx + sgn * 60, sy, { steps: 8 }); await page.mouse.up();
+  };
+  await drag(1);
+  if ((await val(page, 't')) === t0) await drag(-1);
+  expect(await val(page, 't')).not.toBe(t0);
+  await page.getByTestId('p6-undo').click();
+  expect(await val(page, 't')).toBe(t0);
+});
