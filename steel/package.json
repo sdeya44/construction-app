@@ -14,6 +14,8 @@
     "test:all": "npm run typecheck && npm test && npm run build && npm run test:e2e",
     "release": "vite build --config vite.release.config.ts && node scripts-singlefile.mjs",
     "test:mod": "node scripts/test-mod.mjs",
+    "core:test": "vitest run --config studio-core/vitest.config.ts",
+    "core:fixtures": "WRITE_FIXTURES=1 vitest run --config studio-core/vitest.config.ts",
     "test:smoke": "vitest run tests/smoke.test.ts tests/modules.test.ts",
     "test:full": "npm run typecheck && vitest run && npm run build && npm run test:e2e"
   },

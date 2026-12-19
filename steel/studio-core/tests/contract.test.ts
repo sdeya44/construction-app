@@ -1,0 +1,59 @@
+import { describe, it, expect } from 'vitest';
+import { writeFileSync } from 'node:fs';
+import { createEngineStudio, memoryStorage } from '../engine-adapter';
+
+describe('STUDIO-CORE חוזה', () => {
+  const api = () => createEngineStudio(memoryStorage());
+  it('CORE-01 ארבעה מפגשים לדוגמה, כולם בלי מחבר בהתחלה', () => {
+    const j = api().listJoints();
+    expect(j.map((x) => x.id)).toEqual(['J1', 'J2', 'J3', 'J4']);
+    expect(j.every((x) => x.status === 'none')).toBe(true);
+    expect(j[3]!.host).toBeNull();
+  });
+  it('CORE-02 כל מחבר שמתאים נבנה בלי שגיאות, ו-DTO הוא JSON טהור', () => {
+    const a = api(); const bad: string[] = [];
+    for (const j of a.listJoints()) for (const c of a.listConnectors(j.id).filter((x) => x.fits)) {
+      const doc = a.getConnector(c.id)!, r = a.build(j.id, doc);
+      if (!r.ok) bad.push(`${j.id}/${c.id}: ${JSON.stringify(r.errors)}`);
+      expect(JSON.stringify(JSON.parse(JSON.stringify(r)))).toBe(JSON.stringify(r));
+    }
+    expect(bad).toEqual([]);
+  });
+  it('CORE-03 שכפול לא משנה את המקור; שם ריק נדחה; דריסת ספרייה נדחית', () => {
+    const a = api(), src = a.getConnector('preset-flange')!, before = JSON.stringify(src);
+    const nid = a.duplicate('preset-flange', 'עותק שלי'), copy = a.getConnector(nid)!;
+    copy.name = 'שונה'; a.saveConnector(copy);
+    expect(JSON.stringify(a.getConnector('preset-flange'))).toBe(before);
+    expect(a.getConnector(nid)!.name).toBe('שונה');
+    expect(() => a.duplicate('preset-flange', ' ')).toThrow();
+    expect(() => a.saveConnector(src)).toThrow();
+    expect(a.listConnectors('J1').some((c) => c.id === nid && c.source === 'user')).toBe(true);
+  });
+  it('CORE-04 החלה על מפגש משנה סטטוס, מחזיקה אחרי "רענון" (אותו storage), וניקוי מחזיר none', () => {
+    const st = memoryStorage(), a = createEngineStudio(st);
+    a.apply('J1', a.getConnector('preset-flange')!);
+    expect(a.listJoints()[0]!.status).toBe('has');
+    expect(createEngineStudio(st).getApplied('J1')!.id).toBe('preset-flange');
+    a.clear('J1'); expect(a.listJoints()[0]!.status).toBe('none');
+  });
+  it('CORE-05 מטריצת ריתוך: אלכסון↔עמוד בפלטה-אל-פלטה — ריתוך לשני החלקים, ושום ריתוך בין הפלטות', () => {
+    const a = api(), r = a.build('J1', a.getConnector('preset-plate-plate')!);
+    expect(r.welds.length).toBe(2);
+    expect(r.welds.every((w) => w.length > 0 && w.lines.length > 0)).toBe(true);
+    expect(r.welds.some((w) => w.between.includes('P1') && w.between.includes('P2'))).toBe(false);
+    expect(r.bolts.length).toBeGreaterThan(0);
+  });
+  it('CORE-06 בדיקת חוזק מחזירה verified=false תמיד', () => {
+    const a = api(), c = a.check('J1', a.getConnector('preset-flange')!, { V: 20, N: 0, steel: 'S235' });
+    expect(c.verified).toBe(false);
+  });
+  it.skipIf(!process.env.WRITE_FIXTURES)('כתיבת fixtures ל-JSON (WRITE_FIXTURES=1)', () => {
+    const a = api(), out: Record<string, unknown> = { joints: a.listJoints(), connectors: {}, builds: {} };
+    for (const j of a.listJoints()) {
+      (out.connectors as Record<string, unknown>)[j.id] = a.listConnectors(j.id);
+      for (const c of a.listConnectors(j.id).filter((x) => x.fits).slice(0, 3)) (out.builds as Record<string, unknown>)[`${j.id}/${c.id}`] = a.build(j.id, a.getConnector(c.id)!);
+    }
+    out.docs = Object.fromEntries(a.listConnectors('J1').map((c) => [c.id, a.getConnector(c.id)]));
+    writeFileSync('studio-core/fixtures/api-snapshot.json', JSON.stringify(out));
+  });
+});
