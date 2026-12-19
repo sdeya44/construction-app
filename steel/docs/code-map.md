@@ -87,6 +87,6 @@
 
 **ריתוך כתפר בין שני חלקים (1.151):** `geometry/weldSeam.ts` (גופים כאשכולות פיאות, `seamCandidates` = קווי מגע/מרווח, `matchPicks`/`pickOf` = בחירה שמורה), חיבור במנוע ב-`geometry/detail.ts` (ענף `op.seam` בפעולת weld; `DetailResult.seamLines/seamBody`), כרטיס `ui/SeamCard.tsx`, ציור הקווים ובחירה בלחיצה ב-`Viewer` (`seam` prop). בדיקות: `tests/weldseam.test.ts` (WELDSEAM-01/02), `tests/weldcontact.test.ts`, `e2e/studio-seam.spec.ts`.
 
-**כמויות מחבר (1.156):** `geometry/connQuantities.ts` (`connQuantities`, `quantitiesCsv`), כרטיס `ui/QtyCard.tsx`; ספרייה מורחבת: `geometry/data/connLibrary.json`. בדיקות: `tests/connquantities.test.ts`, `tests/connlib.test.ts`.
+**כמויות מחבר (1.156):** `geometry/connQuantities.ts` (`connQuantities`, `quantitiesCsv`), כרטיס `ui/QtyCard.tsx`; דף מחבר (SVG/הדפסה) `geometry/connSheet.ts`; ספרייה מורחבת: `geometry/data/connLibrary.json`. בדיקות: `tests/connquantities.test.ts`, `tests/connlib.test.ts`.
 
 **פאנל שמאלי 6.1 (1.152):** `ui/panel6Model.ts` (מודל שדות טהור: `fieldsFor`, `patchOf`, `shiftExpr`, `holePoints`, `diffRows`), `ui/panel6.tsx` (תרשימים + עורך + פוטר), חיבור ב-`DetailStudio.tsx` (`Panel6`, `lt5` רוחב). חיתוך תצוגה: `clip` ב-`DetailStudio.tsx` (Viewer). בדיקות: `e2e/studio6.spec.ts`, `e2e/studio6-matrix.spec.ts`.

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { boot, openNav } from './helpers';
 
@@ -281,4 +282,13 @@ test('P6-14 ספריית מחברים: סינון לפי סוג וספירת מ�
   expect(await page.locator('[data-testid^="ds-preset-"]').count()).toBeLessThanOrEqual(all);
   await page.getByTestId('lib5-cat-all').click();
   await expect.poll(() => page.locator('[data-testid^="ds-preset-"]').count()).toBe(all);
+});
+
+test('P6-15 דף מחבר: SVG להורדה עם פלטות, חורים ומידות', async ({ page }) => {
+  await openStudio(page);
+  await page.getByTestId('p6-qty-sum').click();
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.getByTestId('p6-sheet-svg').click()]);
+  expect(dl.suggestedFilename()).toMatch(/\.svg$/);
+  const txt = readFileSync((await dl.path())!, 'utf8');
+  expect(txt).toContain('data-plate='); expect(txt).toContain('data-hole="1"'); expect(txt).toContain('דף מחבר');
 });

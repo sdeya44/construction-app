@@ -175,3 +175,4 @@
 .lib5-cats{display:flex;gap:6px;align-items:center;padding:6px 16px;flex-wrap:wrap}
 .lib5-cats .chip{padding:3px 11px;border:1px solid #b8c4d8;border-radius:999px;background:#fff;cursor:pointer;font-size:12.5px}
 .lib5-cats .chip.on{background:#0b6f6b;border-color:#0b6f6b;color:#fff}.lib5-count{margin-inline-start:auto;font-size:12px;color:#5b6b83}
+.p6-qty-acts{display:flex;gap:4px;flex-wrap:wrap}
