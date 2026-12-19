@@ -13,8 +13,8 @@ const bad = (iss: { severity: string; code: string; message: string }[]) => iss.
 const LIB = detailPresets().filter((x) => x.id.startsWith('lib-'));
 
 describe('LIB ספריית מחברים', () => {
-  it('LIB-01: 7 פרטים בספרייה, עם מקור וקטגוריה', () => {
-    expect(LIB.map((x) => x.id)).toEqual(['lib-fin-web', 'lib-double-fin', 'lib-flush-end', 'lib-extended-end', 'lib-seat', 'lib-purlin-single', 'lib-purlin-double']);
+  it('LIB-01: 13 פרטים בספרייה (7 בסיס + 6 וריאנטים), עם מקור וקטגוריה', () => {
+    expect(LIB.map((x) => x.id)).toEqual(['lib-fin-web', 'lib-double-fin', 'lib-flush-end', 'lib-extended-end', 'lib-seat', 'lib-purlin-single', 'lib-purlin-double', 'lib-fin-web-2', 'lib-fin-web-m20', 'lib-flush-end-light', 'lib-flush-end-m20', 'lib-extended-end-m20', 'lib-double-fin-m20']);
     for (const x of LIB) { expect(x.provenance?.url).toMatch(/^https:/); expect(x.category).toBeTruthy(); }
   });
   for (const [label, make] of libSites) it(`LIB-02: כל פרט על אתר מתאים — ${label}`, () => {
@@ -49,6 +49,6 @@ describe('LIB ספריית מחברים', () => {
     expect(() => importLibrary('{"x":1}', [])).toThrow();
     expect(() => importLibrary(JSON.stringify({ format: 'kayan-connection-library', details: [{ id: 'a', name: 'b', vars: [], ops: [{ k: 'zzz' }] }] }), [])).toThrow(/zzz/);
     // ייבוא מערך גולמי (קובץ ספרייה חיצוני באותו פורמט)
-    expect(importLibrary(JSON.stringify(LIB), []).added.length).toBe(7);
+    expect(importLibrary(JSON.stringify(LIB), []).added.length).toBe(LIB.length);
   });
 });

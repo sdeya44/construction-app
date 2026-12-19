@@ -169,3 +169,9 @@
 .k4[data-lay="5"] .ds-handle[data-h="t+"]{background:#2dd4bf;box-shadow:0 0 0 4px rgba(45,212,191,.3),0 1px 4px rgba(0,0,0,.4)}
 @media (max-height:820px){.k4 .hint5:not(.armed){display:none}}
 .ds-clip.open{width:152px}
+.p6-qty{padding:6px 10px}.p6-qty summary{cursor:pointer;font-size:12px;font-weight:600;color:#0b6f6b}
+.p6-qty-t{width:100%;border-collapse:collapse;font-size:12px;margin:6px 0}.p6-qty-t td{padding:2px 4px;border-bottom:1px dashed #d5deea}
+.p6-qty-n{margin:2px 0 6px;font-size:11px}
+.lib5-cats{display:flex;gap:6px;align-items:center;padding:6px 16px;flex-wrap:wrap}
+.lib5-cats .chip{padding:3px 11px;border:1px solid #b8c4d8;border-radius:999px;background:#fff;cursor:pointer;font-size:12.5px}
+.lib5-cats .chip.on{background:#0b6f6b;border-color:#0b6f6b;color:#fff}.lib5-count{margin-inline-start:auto;font-size:12px;color:#5b6b83}

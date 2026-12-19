@@ -254,3 +254,31 @@ test('P6-12 ידית עובי על המודל: גרירה משנה עובי עם
   await page.getByTestId('p6-undo').click();
   expect(await val(page, 't')).toBe(t0);
 });
+
+test('P6-13 כרטיס כמויות: סיכום, טבלה ו-CSV להורדה', async ({ page }) => {
+  await openStudio(page);
+  await expect(page.getByTestId('p6-qty')).toBeVisible();
+  await expect(page.getByTestId('p6-qty-sum')).toContainText('ברגים');
+  await page.getByTestId('p6-qty-sum').click();
+  await expect(page.getByTestId('p6-qty-table')).toContainText('פלטה');
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.getByTestId('p6-qty-csv').click()]);
+  expect(dl.suggestedFilename()).toMatch(/\.csv$/);
+});
+
+test('P6-14 ספריית מחברים: סינון לפי סוג וספירת מחברים מתאימים', async ({ page }) => {
+  await boot(page);
+  await openNav(page, 'b:knee');
+  await page.getByTestId('kb-on').check();
+  await page.evaluate(() => (window as any).__ksp.store.select(['KB.F2.L.L.R']));
+  await page.getByTestId('ks-sec-conn').click();
+  await page.getByTestId('ks-sec-conn').click();
+  await page.getByTestId('studio-start').click();
+  await page.getByTestId('tb5-library').click();
+  const all = await page.locator('[data-testid^="ds-preset-"]').count();
+  await expect(page.getByTestId('lib5-count')).toContainText(String(all));
+  await page.getByTestId('lib5-cat-cleat').click();
+  await expect(page.getByTestId('lib5-cat-cleat')).toHaveAttribute('aria-pressed', 'true');
+  expect(await page.locator('[data-testid^="ds-preset-"]').count()).toBeLessThanOrEqual(all);
+  await page.getByTestId('lib5-cat-all').click();
+  await expect.poll(() => page.locator('[data-testid^="ds-preset-"]').count()).toBe(all);
+});
