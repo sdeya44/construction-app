@@ -1107,6 +1107,26 @@ export function presetFits(det: CustomDetail, site: Site | null): boolean {
   const a = Math.round(site.ang);
   return !((mt.angMin !== undefined && a < mt.angMin) || (mt.angMax !== undefined && a > mt.angMax));
 }
+/** למה פרט לא מתאים לאתר — רשימת סיבות בעברית (ריקה = מתאים). חייבת להתיישר עם presetFits (נבדק ב-tests/connsweep.test.ts). */
+export function whyNotFit(det: CustomDetail, site: Site | null): string[] {
+  if (!site) return ['אין מפגש'];
+  const why: string[] = [];
+  if (det.horizontalBrace && !horizontalBraceSite(site)) why.push('הפרט מיועד לאלכסון אופקי');
+  if ((det.family === 'cleat') !== !!site.cross) why.push(det.family === 'cleat' ? 'פרט צלעית דורש מפגש חוצה' : 'המפגש חוצה — דרוש פרט צלעית');
+  if ((det.family === 'splice') !== !!site.mid) why.push(det.family === 'splice' ? 'פרט המשכיות דורש אמצע אלמנט' : 'המפגש באמצע אלמנט — דרוש פרט המשכיות');
+  if (!site.host && needsHost(det)) why.push('אין אלמנט מארח, והפרט מרתך אליו');
+  const mt = det.match;
+  if (mt) {
+    if (mt.noHost && site.host) why.push('הפרט מיועד לקצה חופשי (בלי מארח)');
+    const fam = (id?: string) => (id ? tryProfile(id)?.family ?? '' : '');
+    if (mt.member?.length && !mt.member.includes(fam(site.main.profile))) why.push(`משפחת האלמנט ${fam(site.main.profile) || '?'} — נדרש ${mt.member.join('/')}`);
+    if (mt.host?.length && !mt.host.includes(fam(site.host?.profile))) why.push(`משפחת המארח ${fam(site.host?.profile) || '—'} — נדרש ${mt.host.join('/')}`);
+    const a = Math.round(site.ang);
+    if (mt.angMin !== undefined && a < mt.angMin) why.push(`זווית ${a}° קטנה מהמינימום ${mt.angMin}°`);
+    if (mt.angMax !== undefined && a > mt.angMax) why.push(`זווית ${a}° גדולה מהמקסימום ${mt.angMax}°`);
+  }
+  return why;
+}
 const R = (on: string, face: string, along = '0', across = '0'): DetailRef => ({ on, face, along, across });
 const pBolt = (opts: number[]): DetailParam => ({ name: 'd', label: 'קוטר בורג', kind: 'select', group: 'ברגים', options: opts.map((v) => ({ value: v, label: `M${v}` })) });
 const pNum = (name: string, label: string, min: number, max: number, group: string, hint?: string): DetailParam => ({ name, label, kind: 'number', unit: 'מ"מ', min, max, group, ...(hint ? { hint } : {}) });
