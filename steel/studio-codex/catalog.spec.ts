@@ -126,7 +126,7 @@ test('all matching joint and catalog combinations open with a real build', async
     await page.getByText('כל המפגשים',{exact:false}).click()
   }
   console.log('Opened', count, 'compatible connectors, blocked', blocked)
-  expect(count).toBe(23)
+  expect(count).toBe(24) // 23 + מחבר adv-rhs-endplate-ribs (1.160.0)
   expect(blocked).toBeGreaterThan(0)
   expect(failures).toEqual([])
 })

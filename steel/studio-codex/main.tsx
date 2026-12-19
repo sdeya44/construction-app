@@ -2,7 +2,7 @@ import { createRoot } from 'react-dom/client'
 import { useMemo, useReducer } from 'react'
 import { assess } from './assessment'
 import type { ConnectorDoc, JointDTO } from '../studio-core/contract'
-import { createMock, type CatalogApi } from './mock'
+import type { CatalogApi } from './mock'
 import './style.css'
 import { Editor } from './Editor'
 import { createEngineStudio } from '../studio-core/engine-adapter'
@@ -26,11 +26,12 @@ function Profiles({ joint }: { joint: Pick<JointDTO,'main'|'host'> }) {
   return <small><bdi>{joint.main.profile}</bdi> · <bdi>{joint.host?.profile ?? 'קצה חופשי'}</bdi></small>
 }
 
-function Studio({ api }: { api: CatalogApi & Pick<StudioApi, 'build' | 'review'> }) {
+function Studio({ api }: { api: CatalogApi & Pick<StudioApi, 'build' | 'review' | 'bodies'> }) {
   const [s, set] = useReducer((state: State, patch: Partial<State>) =>
     ({ ...state, message: '', ...patch }), initial)
   const d = s.draft
   const review = useMemo(() => d && s.joint ? assess(api.build,s.joint,d) : null,[api,d,s.joint])
+  const context = useMemo(() => { try { return d && s.joint ? api.bodies(s.joint,d).filter(b => b.role==='main' || b.role==='host') : [] } catch { return [] } },[api,d,s.joint])
   const joints = api.listJoints()
   const j = joints.find(row => row.id === s.joint)
   const items = j ? api.listConnectors(j.id) : []
@@ -81,7 +82,7 @@ function Studio({ api }: { api: CatalogApi & Pick<StudioApi, 'build' | 'review'>
           <span className={row.status}>{statuses[row.status]}</span><span>←</span>
         </button>)}</section>
       </> : d && review ? <>
-        <Editor doc={d} review={review} change={(draft,dirty) => set({ draft,dirty })}>
+        <Editor doc={d} review={review} context={context} change={(draft,dirty) => set({ draft,dirty })}>
           {s.mode === 'copy' && <button className="primary" onClick={() => attempt(() => {
             api.saveConnector(d)
             set({ draft: undefined, dirty: false, query: '', message: review.blocked ?
@@ -142,5 +143,6 @@ function Studio({ api }: { api: CatalogApi & Pick<StudioApi, 'build' | 'review'>
   </>
 }
 
-const engine=createEngineStudio()
-createRoot(document.getElementById('root')!).render(<Studio api={{ ...createMock(engine), build:engine.build, review:engine.review }}/>)
+const persist = { get:(k:string)=>localStorage.getItem('studio-engine.'+k), set:(k:string,v:string)=>localStorage.setItem('studio-engine.'+k,v) }
+const engine=createEngineStudio(persist)
+createRoot(document.getElementById('root')!).render(<Studio api={engine}/>)

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import type { BuildDTO, ConnectorDoc } from '../studio-core/contract'
+import type { BodyDTO, BuildDTO, ConnectorDoc } from '../studio-core/contract'
 import type { Assessment } from './assessment'
 import { Diagnostics } from './Diagnostics'
 import { Viewport } from './Viewport'
@@ -8,6 +8,7 @@ import './editor.css'
 type Props = {
   doc: ConnectorDoc
   review: Assessment
+  context?: BodyDTO[]
   change: (doc: ConnectorDoc, dirty: boolean) => void
   children: ReactNode
 }
@@ -35,7 +36,7 @@ function parts(result: BuildDTO, doc: ConnectorDoc) {
   ]
 }
 
-export function Editor({ doc, review, change, children }: Props) {
+export function Editor({ doc, review, context, change, children }: Props) {
   const [advanced,setAdvanced] = useState(false)
   const [selection,pick] = useState('')
   const tree = useRef<HTMLDivElement>(null)
@@ -93,7 +94,7 @@ export function Editor({ doc, review, change, children }: Props) {
         {list.map(p => <button key={p.id} aria-pressed={active?.id === p.id}
           onClick={() => pick(p.id)}>{p.title}<small><bdi>{p.info}</bdi></small></button>)}
       </div>
-      {result && !invalid ? <Viewport build={result} selected={active?.id ?? ''} pick={pick}/> :
+      {result && !invalid ? <Viewport build={result} context={context} selected={active?.id ?? ''} pick={pick}/> :
         <div className="empty">התצוגה תתעדכן לאחר תיקון הערכים</div>}
       <div className="properties">
         {active && <h3>{active.title} <small><bdi>{active.info}</bdi></small></h3>}

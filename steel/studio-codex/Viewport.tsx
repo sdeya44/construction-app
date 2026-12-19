@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import * as T from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
-import type { BuildDTO, Vec3 } from '../studio-core/contract'
+import type { BodyDTO, BuildDTO, Vec3 } from '../studio-core/contract'
 
 const point = (p: Vec3) => new T.Vector3(p.x, p.y, p.z)
 const up = new T.Vector3(0, 1, 0)
@@ -57,6 +57,21 @@ function model(build: BuildDTO) {
   return group
 }
 
+function contextModel(bodies: BodyDTO[]) {
+  const group = new T.Group()
+  for (const b of bodies) {
+    const geometry = new T.BufferGeometry()
+    geometry.setAttribute('position', new T.Float32BufferAttribute(b.triangles,3))
+    geometry.computeVertexNormals()
+    const color = b.role === 'main' ? 0x8fa3b5 : 0xb7c2cc
+    const mesh = new T.Mesh(geometry,new T.MeshStandardMaterial({ color, roughness:.8, transparent:true, opacity:.38, side:T.DoubleSide, depthWrite:false }))
+    mesh.userData = { context:true }
+    mesh.add(new T.LineSegments(new T.EdgesGeometry(geometry,30),new T.LineBasicMaterial({ color:0x4b6376, transparent:true, opacity:.5 })))
+    group.add(mesh)
+  }
+  return group
+}
+
 function viewport(canvas: HTMLCanvasElement, pick: (id: string) => void) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: true })
   renderer.setPixelRatio(Math.min(devicePixelRatio,2))
@@ -70,6 +85,8 @@ function viewport(canvas: HTMLCanvasElement, pick: (id: string) => void) {
   sun.position.set(4,-3,6)
   scene.add(sun,new T.HemisphereLight(0xffffff,0xc6d4e3,1.85))
   let group = new T.Group()
+  let ctx = new T.Group()
+  scene.add(ctx)
   let frame: T.Vector3 | undefined
   const draw = () => renderer.render(scene,camera)
   function resize() {
@@ -95,7 +112,8 @@ function viewport(canvas: HTMLCanvasElement, pick: (id: string) => void) {
   }
   function clear() {
     scene.remove(group)
-    group.traverse(o => {
+    scene.remove(ctx)
+    for (const g of [group,ctx]) g.traverse(o => {
       if (o instanceof T.Mesh || o instanceof T.LineSegments) {
         o.geometry.dispose()
         o.material.dispose()
@@ -117,10 +135,11 @@ function viewport(canvas: HTMLCanvasElement, pick: (id: string) => void) {
   }
   return {
     fit,
-    load(build: BuildDTO) {
+    load(build: BuildDTO, context: BodyDTO[]) {
       clear()
       group = model(build)
-      scene.add(group)
+      ctx = contextModel(context)
+      scene.add(group,ctx)
       if (!frame) fit()
       draw()
     },
@@ -140,8 +159,8 @@ function viewport(canvas: HTMLCanvasElement, pick: (id: string) => void) {
   }
 }
 
-export function Viewport({ build, selected, pick }: {
-  build: BuildDTO; selected: string; pick: (id: string) => void
+export function Viewport({ build, context = [], selected, pick }: {
+  build: BuildDTO; context?: BodyDTO[]; selected: string; pick: (id: string) => void
 }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const view = useRef<ReturnType<typeof viewport>>()
@@ -151,7 +170,7 @@ export function Viewport({ build, selected, pick }: {
     catch { setFailed(true) }
     return () => view.current?.dispose()
   },[pick])
-  useEffect(() => { view.current?.load(build) },[build])
+  useEffect(() => { view.current?.load(build,context) },[build,context])
   useEffect(() => { view.current?.highlight(selected) },[build,selected])
   return <div className="viewport">
     {failed ? <p role="alert">התצוגה התלת־ממדית אינה זמינה בדפדפן זה</p> : <>
