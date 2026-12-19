@@ -1,0 +1,409 @@
+[
+  {
+    "id": "adv-rhs-endplate-ribs",
+    "name": "RHS לעמוד: פלטת קצה + צלעות",
+    "family": "any",
+    "category": "beam",
+    "match": {
+      "member": [
+        "RHS",
+        "SHS"
+      ],
+      "host": [
+        "IPE",
+        "HEA",
+        "HEB",
+        "HEM",
+        "INP"
+      ],
+      "angMin": 30,
+      "angMax": 90
+    },
+    "vars": [
+      {
+        "name": "d",
+        "expr": "16"
+      },
+      {
+        "name": "d0",
+        "expr": "d+2"
+      },
+      {
+        "name": "e",
+        "expr": "max(30, r5(1.5*d0))"
+      },
+      {
+        "name": "tp",
+        "expr": "15"
+      },
+      {
+        "name": "g",
+        "expr": "r5(mb + 2*d0 + 20)"
+      },
+      {
+        "name": "p",
+        "expr": "r5(mh/sin(ang) + 2*d0 + 20)"
+      },
+      {
+        "name": "tr",
+        "expr": "10"
+      },
+      {
+        "name": "hr",
+        "expr": "50"
+      },
+      {
+        "name": "lr",
+        "expr": "90"
+      },
+      {
+        "name": "rch",
+        "expr": "35"
+      },
+      {
+        "name": "rc",
+        "expr": "r5(mb/4)"
+      },
+      {
+        "name": "rw",
+        "expr": "r5(2*(mh/2+hr)*cos(ang)/sin(ang) + lr + 5)",
+        "note": "אורך הצלע (מכסה את קו המגע של הדופן עם הפלטה לאורך כל גובה הצלע)"
+      },
+      {
+        "name": "ra",
+        "expr": "tp/sin(ang) + (lr-5)/2",
+        "note": "היסט מרכז הצלע לאורך הציר"
+      }
+    ],
+    "ops": [
+      {
+        "k": "plate",
+        "id": "P1",
+        "name": "פלטת קצה",
+        "ref": {
+          "on": "host",
+          "face": "hit",
+          "along": "0",
+          "across": "0"
+        },
+        "mode": "flat",
+        "spin": "0",
+        "off": "0",
+        "shape": "rect",
+        "w": "max(g+2*e, mb+20)",
+        "h": "p+2*e",
+        "t": "tp",
+        "ch": "0",
+        "corners": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      {
+        "k": "cut",
+        "id": "C1",
+        "kind": "host",
+        "at": "P1.t"
+      },
+      {
+        "k": "holes",
+        "id": "H1",
+        "ref": {
+          "on": "P1",
+          "face": "z+",
+          "along": "0",
+          "across": "0"
+        },
+        "rows": "2",
+        "cols": "2",
+        "px": "g",
+        "py": "p",
+        "d0": "d0"
+      },
+      {
+        "k": "bolts",
+        "id": "B1",
+        "holes": "H1",
+        "d": "d",
+        "grade": "8.8",
+        "site": true
+      },
+      {
+        "k": "weld",
+        "id": "W1",
+        "part": "P1",
+        "a": "max(4, ceil(mt))",
+        "site": false,
+        "to": "main"
+      },
+      {
+        "k": "plate",
+        "id": "R1",
+        "name": "צלע חיזוק",
+        "ref": {
+          "on": "main",
+          "face": "axis",
+          "along": "ra",
+          "across": "1*(mh/2+hr/2)"
+        },
+        "mode": "flat",
+        "spin": "90",
+        "off": "1*rc - tr/2",
+        "shape": "rect",
+        "w": "rw",
+        "h": "hr",
+        "t": "tr",
+        "ch": "0",
+        "corners": [
+          false,
+          false,
+          false,
+          false
+        ],
+        "clipHost": true,
+        "clipOff": "-P1.t"
+      },
+      {
+        "k": "plate",
+        "id": "R2",
+        "name": "צלע חיזוק",
+        "ref": {
+          "on": "main",
+          "face": "axis",
+          "along": "ra",
+          "across": "1*(mh/2+hr/2)"
+        },
+        "mode": "flat",
+        "spin": "90",
+        "off": "-1*rc - tr/2",
+        "shape": "rect",
+        "w": "rw",
+        "h": "hr",
+        "t": "tr",
+        "ch": "0",
+        "corners": [
+          false,
+          false,
+          false,
+          false
+        ],
+        "clipHost": true,
+        "clipOff": "-P1.t"
+      },
+      {
+        "k": "plate",
+        "id": "R3",
+        "name": "צלע חיזוק",
+        "ref": {
+          "on": "main",
+          "face": "axis",
+          "along": "ra",
+          "across": "-1*(mh/2+hr/2)"
+        },
+        "mode": "flat",
+        "spin": "90",
+        "off": "1*rc - tr/2",
+        "shape": "rect",
+        "w": "rw",
+        "h": "hr",
+        "t": "tr",
+        "ch": "0",
+        "corners": [
+          false,
+          false,
+          false,
+          false
+        ],
+        "clipHost": true,
+        "clipOff": "-P1.t"
+      },
+      {
+        "k": "plate",
+        "id": "R4",
+        "name": "צלע חיזוק",
+        "ref": {
+          "on": "main",
+          "face": "axis",
+          "along": "ra",
+          "across": "-1*(mh/2+hr/2)"
+        },
+        "mode": "flat",
+        "spin": "90",
+        "off": "-1*rc - tr/2",
+        "shape": "rect",
+        "w": "rw",
+        "h": "hr",
+        "t": "tr",
+        "ch": "0",
+        "corners": [
+          false,
+          false,
+          false,
+          false
+        ],
+        "clipHost": true,
+        "clipOff": "-P1.t"
+      },
+      {
+        "k": "weld",
+        "id": "V1",
+        "part": "R1",
+        "a": "5",
+        "site": false,
+        "to": "main"
+      },
+      {
+        "k": "weld",
+        "id": "U1",
+        "part": "R1",
+        "a": "5",
+        "site": false,
+        "to": "P1"
+      },
+      {
+        "k": "weld",
+        "id": "V2",
+        "part": "R2",
+        "a": "5",
+        "site": false,
+        "to": "main"
+      },
+      {
+        "k": "weld",
+        "id": "U2",
+        "part": "R2",
+        "a": "5",
+        "site": false,
+        "to": "P1"
+      },
+      {
+        "k": "weld",
+        "id": "V3",
+        "part": "R3",
+        "a": "5",
+        "site": false,
+        "to": "main"
+      },
+      {
+        "k": "weld",
+        "id": "U3",
+        "part": "R3",
+        "a": "5",
+        "site": false,
+        "to": "P1"
+      },
+      {
+        "k": "weld",
+        "id": "V4",
+        "part": "R4",
+        "a": "5",
+        "site": false,
+        "to": "main"
+      },
+      {
+        "k": "weld",
+        "id": "U4",
+        "part": "R4",
+        "a": "5",
+        "site": false,
+        "to": "P1"
+      }
+    ],
+    "constraints": [
+      {
+        "id": "rib-in-plate",
+        "label": "קצה הצלע בתוך הפלטה",
+        "expr": "(mh/2+hr)/sin(ang) <= (p+2*e)/2 - 5",
+        "severity": "warning",
+        "message": "הצלע חורגת מקצה הפלטה — הקטן את גובה הצלע hr"
+      },
+      {
+        "id": "rib-thin",
+        "label": "עובי צלע ≤ עובי פלטה",
+        "expr": "tr <= tp",
+        "severity": "warning",
+        "message": "עובי הצלע גדול מעובי הפלטה"
+      },
+      {
+        "id": "bolt-edge",
+        "label": "מרחק קצה ≥ 1.2·d0 (כלל אצבע)",
+        "expr": "e >= 1.2*d0",
+        "severity": "warning",
+        "message": "מרחק הבורג מהקצה קטן מדי"
+      }
+    ],
+    "params": [
+      {
+        "name": "d",
+        "label": "קוטר בורג",
+        "kind": "select",
+        "group": "ברגים",
+        "options": [
+          {
+            "value": 12,
+            "label": "M12"
+          },
+          {
+            "value": 16,
+            "label": "M16"
+          },
+          {
+            "value": 20,
+            "label": "M20"
+          },
+          {
+            "value": 24,
+            "label": "M24"
+          }
+        ]
+      },
+      {
+        "name": "tp",
+        "label": "עובי פלטת קצה",
+        "kind": "number",
+        "unit": "מ\"מ",
+        "min": 8,
+        "max": 40,
+        "group": "פלטה"
+      },
+      {
+        "name": "tr",
+        "label": "עובי צלע",
+        "kind": "number",
+        "unit": "מ\"מ",
+        "min": 6,
+        "max": 25,
+        "group": "צלעות"
+      },
+      {
+        "name": "hr",
+        "label": "גובה צלע",
+        "kind": "number",
+        "unit": "מ\"מ",
+        "min": 20,
+        "max": 200,
+        "group": "צלעות"
+      },
+      {
+        "name": "lr",
+        "label": "אורך צלע על הפלטה",
+        "kind": "number",
+        "unit": "מ\"מ",
+        "min": 40,
+        "max": 300,
+        "group": "צלעות"
+      },
+      {
+        "name": "rc",
+        "label": "מרחק צלע מציר",
+        "kind": "number",
+        "unit": "מ\"מ",
+        "min": 10,
+        "max": 200,
+        "group": "צלעות"
+      }
+    ]
+  }
+]

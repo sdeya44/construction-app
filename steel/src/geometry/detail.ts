@@ -4,6 +4,7 @@ import {horizontalBraceSite} from './studioBrace';
 import { externalIds, faceList, nearby, resolveDimensions, structural } from './studioFaces';
 import { add, cross, dot, len, norm, rotateAxis, scale, sub, v3, type Plane, type Vec3 } from '../core/vec';
 import CONN_LIBRARY from './data/connLibrary.json';
+import CONN_LIBRARY_ADV from './data/connLibraryAdv.json';
 import { tryExpr, type Vars } from '../core/expr';
 import { getProfile, tryProfile } from '../profiles/library';
 import type { BoltInfo, Connection, CustomDetail, DetailPlane, SiteAnchor, DetailOp, DetailParam, DetailRef, Member, Project, ValidationIssue, WeldInfo } from '../model/types';
@@ -499,7 +500,12 @@ export function buildDetail(site: Site, det: CustomDetail, opts: { connId?: stri
     if (bodyCache.has(on)) return bodyCache.get(on)!;
     let b: SeamBody | null = null;
     const g = plates.get(on);
-    if (g) b = bodyOfPlate(g);
+    if (g) {
+      // פלטה עם חיתוך קצה בזווית (clipHost): גוף התפר הוא המוצק החתוך, לא המלבן הגולמי — אחרת קו המגע עם הפלטה שמתחתיה מוזז
+      const pm = members.find((x) => x.id === g.memberId);
+      if (pm && (pm.startCut || pm.endCut) && !pm.contour) { try { b = bodyFromTris(memberSolid(pm).tris); } catch { b = null; } }
+      if (!b) b = bodyOfPlate(g);
+    }
     else { const m = memberOn(on); if (m) { try { b = bodyFromTris(memberSolid(m).tris); } catch { b = null; } } }
     bodyCache.set(on, b); return b;
   };
@@ -1105,7 +1111,7 @@ const R = (on: string, face: string, along = '0', across = '0'): DetailRef => ({
 const pBolt = (opts: number[]): DetailParam => ({ name: 'd', label: 'קוטר בורג', kind: 'select', group: 'ברגים', options: opts.map((v) => ({ value: v, label: `M${v}` })) });
 const pNum = (name: string, label: string, min: number, max: number, group: string, hint?: string): DetailParam => ({ name, label, kind: 'number', unit: 'מ"מ', min, max, group, ...(hint ? { hint } : {}) });
 export function detailPresets(): CustomDetail[] {
-  return [...basePresets(), ...(structuredClone(CONN_LIBRARY) as CustomDetail[])];
+  return [...basePresets(), ...(structuredClone(CONN_LIBRARY) as CustomDetail[]), ...(structuredClone(CONN_LIBRARY_ADV) as unknown as CustomDetail[])];
 }
 function basePresets(): CustomDetail[] {
   return [
