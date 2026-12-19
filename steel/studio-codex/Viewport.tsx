@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import * as T from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
+import { plateMatrix } from './plateMatrix'
 import type { BodyDTO, BuildDTO, Vec3 } from '../studio-core/contract'
 
 const point = (p: Vec3) => new T.Vector3(p.x, p.y, p.z)
@@ -29,8 +30,10 @@ function model(build: BuildDTO) {
     const geometry = new T.ExtrudeGeometry(shape, { depth: p.t, bevelEnabled: false })
     geometry.translate(0,0,-p.t/2)
     const mesh = solid(geometry, p.id, 0x93aaba)
-    mesh.position.copy(point(p.center))
-    mesh.setRotationFromMatrix(new T.Matrix4().makeBasis(point(p.X), point(p.Y), point(p.Z)))
+    // המטריצה ישירות (לא דרך קוואטרניון): בסיס X,Y,Z של המנוע יכול להיות שמאלי (X×Y = −Z) —
+    // פירוק לסיבוב היה מציג את הפלטה בכיוון שגוי, בלי קשר לריתוכים והברגים.
+    mesh.matrixAutoUpdate = false
+    mesh.matrix.copy(plateMatrix(p))
   }
   for (const b of build.bolts) {
     const head = point(b.head)
