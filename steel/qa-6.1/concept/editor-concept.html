@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>KAYAN STEEL PRO — קונספט עורך פרטים (מוקאפ)</title>
+<style>
+:root{--bg:#0d1520;--panel:#121d2b;--panel2:#16243a;--line:#243449;--tx:#e6edf6;--mut:#8fa3bb;--acc:#2dd4bf;--acc2:#f5b942;--bad:#f87171;--r:12px}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--tx);font:14px/1.4 "Segoe UI",Arial,sans-serif;overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer}
+.app{display:grid;grid-template-rows:48px 1fr 56px;height:100vh}
+/* top bar */
+.top{display:flex;align-items:center;gap:14px;padding:0 14px;background:var(--panel);border-bottom:1px solid var(--line)}
+.brand{font-weight:700;letter-spacing:.5px}.brand em{color:var(--acc);font-style:normal}
+.crumb{color:var(--mut);display:flex;gap:6px;align-items:center}.crumb b{color:var(--tx)}
+.sp{flex:1}
+.seg{display:flex;background:#0b121c;border:1px solid var(--line);border-radius:10px;padding:2px}
+.seg button{border:0;background:none;padding:5px 14px;border-radius:8px;color:var(--mut)}
+.seg button.on{background:var(--acc);color:#04201c;font-weight:600}
+.kbd{border:1px solid var(--line);border-radius:6px;padding:1px 6px;font:12px monospace;color:var(--mut)}
+.ghost{background:none;border:1px solid var(--line);border-radius:9px;padding:6px 12px}
+.pri{background:var(--acc);color:#04201c;border:0;border-radius:9px;padding:7px 16px;font-weight:700}
+/* body */
+.body{display:grid;grid-template-columns:230px 1fr 340px;min-height:0}
+.tree{background:var(--panel);border-inline-end:1px solid var(--line);padding:10px;overflow:auto}
+.tree h6{margin:10px 6px 4px;color:var(--mut);font-size:11px;letter-spacing:.8px}
+.row{display:flex;align-items:center;gap:8px;padding:7px 8px;border-radius:8px;cursor:pointer}
+.row:hover{background:var(--panel2)}.row.on{background:#10393a;outline:1px solid var(--acc)}
+.ic{width:22px;height:22px;display:grid;place-items:center;border-radius:6px;background:var(--panel2);font-size:12px;color:var(--acc)}
+.row small{color:var(--mut);margin-inline-start:auto}
+/* viewport */
+.view{position:relative;background:radial-gradient(ellipse at 50% 35%,#1b2d45,#0a111b 70%);overflow:hidden}
+.view svg.scene{position:absolute;inset:0;width:100%;height:100%}
+.float{position:absolute;background:rgba(18,29,43,.92);border:1px solid var(--line);border-radius:var(--r);backdrop-filter:blur(6px)}
+.tools{top:12px;inset-inline-start:50%;transform:translateX(50%);display:flex;gap:2px;padding:4px}
+.tools button{border:0;background:none;padding:7px 12px;border-radius:9px;color:var(--mut);display:flex;gap:6px;align-items:center}
+.tools button:hover{background:var(--panel2);color:var(--tx)}.tools button.on{background:var(--panel2);color:var(--acc)}
+.nav{bottom:14px;inset-inline-start:14px;display:flex;flex-direction:column;padding:4px}
+.nav button{border:0;background:none;width:34px;height:34px;border-radius:8px}.nav button:hover{background:var(--panel2)}
+.clip{bottom:14px;inset-inline-end:14px;padding:8px 12px;display:flex;gap:8px;align-items:center}
+.clip input{width:120px;accent-color:var(--acc)}
+.chip{padding:3px 9px;border-radius:999px;border:1px solid var(--line);background:#0b121c;color:var(--mut);cursor:pointer}
+.chip.on{background:var(--acc);color:#04201c;border-color:var(--acc)}
+/* handles on model */
+.hnd{position:absolute;display:flex;align-items:center;gap:6px;transform:translate(-50%,-50%);cursor:ew-resize;user-select:none}
+.hnd .dot{width:14px;height:14px;border-radius:50%;background:var(--acc2);border:2px solid #fff;box-shadow:0 0 0 4px rgba(245,185,66,.25)}
+.hnd .lab{background:#0b121c;border:1px solid var(--acc2);color:var(--acc2);border-radius:7px;padding:2px 8px;font:12px monospace}
+.hnd:hover .lab,.hnd.drag .lab{background:var(--acc2);color:#2a1c00}
+.hnd.v{cursor:ns-resize}
+/* inspector */
+.insp{background:var(--panel);border-inline-start:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+.insp-h{padding:14px 16px;border-bottom:1px solid var(--line)}
+.insp-h h3{margin:0 0 2px;font-size:16px}.insp-h span{color:var(--mut);font-size:12px}
+.insp-b{padding:14px 16px;overflow:auto;flex:1}
+.card{background:var(--panel2);border:1px solid var(--line);border-radius:var(--r);padding:12px;margin-bottom:12px}
+.card h5{margin:0 0 10px;font-size:12px;color:var(--mut);letter-spacing:.6px;display:flex;justify-content:space-between}
+.param{display:grid;grid-template-columns:90px 1fr 64px;gap:8px;align-items:center;margin:9px 0}
+.param label{color:var(--mut)}
+.param input[type=range]{width:100%;accent-color:var(--acc)}
+.param output{font:13px monospace;text-align:end;color:var(--tx)}
+.num{width:100%;background:#0b121c;border:1px solid var(--line);color:var(--tx);border-radius:7px;padding:4px 6px;font:13px monospace;text-align:end}
+.warn{display:flex;gap:8px;padding:9px 10px;border-radius:9px;background:rgba(245,185,66,.1);border:1px solid rgba(245,185,66,.35);color:var(--acc2);font-size:12.5px}
+.ok{background:rgba(45,212,191,.1);border-color:rgba(45,212,191,.35);color:var(--acc)}
+.adv{display:none}.advmode .adv{display:block}
+.simple-only{display:block}.advmode .simple-only{display:none}
+.expr{font:12px monospace;background:#0b121c;border:1px dashed var(--line);border-radius:7px;padding:6px 8px;color:#9bd}
+.diff{font:12px monospace;color:var(--mut);display:flex;justify-content:space-between;padding:3px 0;border-bottom:1px dashed var(--line)}
+.diff b{color:var(--acc2)}
+/* stage bar */
+.stages{display:flex;align-items:center;gap:6px;padding:0 14px;background:var(--panel);border-top:1px solid var(--line)}
+.st{display:flex;align-items:center;gap:8px;padding:7px 14px;border-radius:10px;border:1px solid transparent;color:var(--mut);background:none}
+.st i{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:var(--panel2);font-style:normal;font-size:12px}
+.st.done{color:var(--tx)}.st.done i{background:var(--acc);color:#04201c}
+.st.on{border-color:var(--acc);color:var(--tx);background:#10393a}.st.on i{background:var(--acc);color:#04201c}
+.ln{width:26px;height:2px;background:var(--line)}
+.toast{position:absolute;bottom:80px;inset-inline-start:50%;transform:translateX(50%);background:#0b121c;border:1px solid var(--acc);padding:8px 14px;border-radius:10px;display:none;z-index:9}
+.pal{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;place-items:start center;padding-top:14vh;z-index:20}
+.pal div{width:520px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px}
+.pal input{width:100%;background:#0b121c;border:1px solid var(--line);color:var(--tx);border-radius:9px;padding:10px;font-size:15px}
+.pal .it{padding:9px 10px;border-radius:8px;display:flex;justify-content:space-between}.pal .it:hover{background:var(--panel2)}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <header class="top">
+    <div class="brand">KAYAN <em>STEEL PRO</em></div>
+    <div class="crumb">פרויקט · <b>סככה 12</b> › קורה—עמוד › <b>חיבור KB.F2.L.L.R</b></div>
+    <div class="sp"></div>
+    <div class="seg" role="tablist" aria-label="מצב עריכה">
+      <button class="on" id="mSimple">פשוט</button><button id="mAdv">מתקדם</button>
+    </div>
+    <button class="ghost" id="palBtn">חיפוש פקודות <span class="kbd">Ctrl K</span></button>
+    <button class="ghost">↶ ביטול</button><button class="ghost">↷ שחזור</button>
+    <button class="pri" id="apply">בדיקה והחלה <span class="kbd" style="color:#04201c;border-color:#04201c55">Ctrl ↵</span></button>
+  </header>
+
+  <div class="body">
+    <aside class="tree">
+      <h6>רכיבי החיבור</h6>
+      <div class="row on" data-sel="plate"><span class="ic">▭</span>פלטת קצה <small>T1</small></div>
+      <div class="row" data-sel="bolts"><span class="ic">◎</span>ברגים M20 · 8.8 <small>8</small></div>
+      <div class="row" data-sel="weld"><span class="ic">≈</span>ריתוך היקפי <small>a=6</small></div>
+      <div class="row" data-sel="stiff"><span class="ic">◣</span>צלעות חיזוק <small>2</small></div>
+      <h6>אלמנטים</h6>
+      <div class="row"><span class="ic">I</span>עמוד HEA200</div>
+      <div class="row"><span class="ic">▯</span>קורה RHS 80×80×4</div>
+      <h6>בדיקות</h6>
+      <div class="row"><span class="ic" style="color:var(--acc)">✓</span>0 שגיאות</div>
+      <div class="row"><span class="ic" style="color:var(--acc2)">!</span>1 אזהרה</div>
+    </aside>
+
+    <main class="view" id="view">
+      <svg class="scene" viewBox="0 0 800 560" preserveAspectRatio="xMidYMid meet">
+        <defs>
+          <linearGradient id="gs" x1="0" x2="1"><stop offset="0" stop-color="#6c86a8"/><stop offset="1" stop-color="#3f566f"/></linearGradient>
+          <linearGradient id="gp" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="#2dd4bf" stop-opacity=".85"/><stop offset="1" stop-color="#0f8f85" stop-opacity=".85"/></linearGradient>
+          <pattern id="gr" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M40 0H0V40" fill="none" stroke="#fff" stroke-opacity=".04"/></pattern>
+        </defs>
+        <rect width="800" height="560" fill="url(#gr)"/>
+        <!-- column -->
+        <polygon points="250,40 330,20 330,520 250,540" fill="url(#gs)"/>
+        <polygon points="330,20 360,34 360,534 330,520" fill="#2d3f55"/>
+        <!-- beam -->
+        <polygon points="360,210 640,150 640,300 360,360" fill="#51698a"/>
+        <polygon points="360,210 640,150 660,162 380,222" fill="#7d96b5"/>
+        <!-- plate -->
+        <g id="plateG">
+          <polygon id="plate" points="330,190 372,181 372,372 330,381" fill="url(#gp)" stroke="#9ff5e8" stroke-width="1.5"/>
+        </g>
+        <g fill="#cfd8e3" stroke="#0b121c" id="bolts">
+          <circle cx="351" cy="215" r="6"/><circle cx="351" cy="258" r="6"/><circle cx="351" cy="301" r="6"/><circle cx="351" cy="344" r="6"/>
+        </g>
+        <path d="M330 190 372 181 M372 372 330 381" stroke="#f5b942" stroke-width="3" stroke-dasharray="6 4" fill="none"/>
+      </svg>
+
+      <div class="float tools" role="toolbar" aria-label="כלים">
+        <button class="on">↖ בחירה</button><button>▭ פלטה</button><button>◎ ברגים</button><button>≈ ריתוך</button><button>◣ צלע</button><button>⌖ מדידה</button>
+      </div>
+
+      <!-- on-model handles -->
+      <div class="hnd" id="hW" style="left:50%;top:70%"><span class="dot"></span><span class="lab" id="hWl">רוחב 260</span></div>
+      <div class="hnd v" id="hH" style="left:41%;top:34%"><span class="dot"></span><span class="lab" id="hHl">גובה 190</span></div>
+      <div class="hnd v" id="hT" style="left:51%;top:20%"><span class="dot" style="background:var(--acc)"></span><span class="lab" id="hTl" style="border-color:var(--acc);color:var(--acc)">עובי 10</span></div>
+
+      <div class="float nav"><button title="מבט על">⌂</button><button title="התקרב">＋</button><button title="התרחק">－</button><button title="פירוק">⇲</button></div>
+      <div class="float clip"><span>חיתוך</span><span class="chip">X</span><span class="chip on">Y</span><span class="chip">Z</span><input type="range" min="-200" max="200" value="0" aria-label="היסט חיתוך"><span class="chip">⇄</span></div>
+      <div class="toast" id="toast"></div>
+    </main>
+
+    <aside class="insp">
+      <div class="insp-h"><h3 id="ih">פלטת קצה · T1</h3><span id="is">מלבנית 260×190×10 · פלדה S355</span></div>
+      <div class="insp-b">
+        <div class="card">
+          <h5>מידות עיקריות <span class="kbd">גרירה על המודל</span></h5>
+          <div class="param"><label>רוחב</label><input id="rW" type="range" min="160" max="400" value="260"><output id="oW">260</output></div>
+          <div class="param"><label>גובה</label><input id="rH" type="range" min="120" max="320" value="190"><output id="oH">190</output></div>
+          <div class="param"><label>עובי</label><input id="rT" type="range" min="6" max="30" value="10"><output id="oT">10</output></div>
+          <div class="param"><label>טורי ברגים</label><input id="rC" type="range" min="1" max="3" value="1"><output id="oC">1</output></div>
+        </div>
+        <div class="card">
+          <h5>בדיקה מהירה</h5>
+          <div class="warn ok" id="chk">✓ מרחקי שפה ומרווחים עומדים בדרישות הגיאומטריות</div>
+        </div>
+        <div class="card">
+          <h5>שינויים מאז הבחירה <button class="ghost" style="padding:1px 8px;font-size:12px" id="hold">הצג לפני (החזק)</button></h5>
+          <div id="diff"><div class="diff"><span>אין שינויים</span><span></span></div></div>
+        </div>
+        <div class="card adv">
+          <h5>מתקדם · ביטויים ומשתנים</h5>
+          <div class="param" style="grid-template-columns:90px 1fr"><label>רוחב</label><div class="expr">max(mb, hb) + 20</div></div>
+          <div class="param" style="grid-template-columns:90px 1fr"><label>היסט</label><div class="expr">r5(mh / sin(ang))</div></div>
+          <div class="param" style="grid-template-columns:90px 1fr"><label>קשרים</label><div class="expr">S1 · H1 · W1</div></div>
+        </div>
+        <div class="simple-only" style="color:var(--mut);font-size:12.5px">מצב פשוט: רק הפרמטרים החשובים. ביטויים, משתנים וקשרים נפתחים במצב "מתקדם".</div>
+      </div>
+    </aside>
+  </div>
+
+  <footer class="stages" aria-label="שלבי העבודה">
+    <button class="st done"><i>✓</i>בחירת מתכון</button><span class="ln"></span>
+    <button class="st on"><i>2</i>התאמת מידות</button><span class="ln"></span>
+    <button class="st"><i>3</i>ברגים וריתוך</button><span class="ln"></span>
+    <button class="st"><i>4</i>בדיקה</button><span class="ln"></span>
+    <button class="st"><i>5</i>החלה על הפרויקט</button>
+    <div class="sp"></div>
+    <span style="color:var(--mut)">שינויים מיידיים · Ctrl+Z מחזיר · <span class="kbd">H</span> הסתר <span class="kbd">I</span> בודד</span>
+  </footer>
+</div>
+
+<div class="pal" id="pal"><div><input placeholder="חפש פקודה: הוסף צלע, הסתר פלטה, חיתוך Z…" id="pin"><div class="it"><span>הוסף צלע חיזוק</span><span class="kbd">S</span></div><div class="it"><span>בודד רכיב נבחר</span><span class="kbd">I</span></div><div class="it"><span>חיתוך תצוגה</span><span class="kbd">C</span></div><div class="it"><span>מצב מתקדם</span><span class="kbd">Ctrl+M</span></div></div></div>
+
+<script>
+const $=id=>document.getElementById(id), app=$('app');
+const base={W:260,H:190,T:10,C:1};let cur={...base};
+const lab={W:'רוחב',H:'גובה',T:'עובי',C:'טורי ברגים'};
+function render(){
+  $('oW').textContent=cur.W;$('oH').textContent=cur.H;$('oT').textContent=cur.T;$('oC').textContent=cur.C;
+  $('hWl').textContent='רוחב '+cur.W;$('hHl').textContent='גובה '+cur.H;$('hTl').textContent='עובי '+cur.T;
+  $('is').textContent=`מלבנית ${cur.W}×${cur.H}×${cur.T} · פלדה S355`;
+  const sc=cur.H/190, wsc=cur.W/260;
+  $('plate').setAttribute('points',`330,${285-95*sc} ${330+42*wsc},${276-95*sc} ${330+42*wsc},${467-95*sc-0} 330,${476-95*sc}`.replace(/(\d+\.\d+)/g,m=>(+m).toFixed(1)));
+  const rows=[...document.querySelectorAll('#diff')][0];
+  const ch=Object.keys(base).filter(k=>base[k]!==cur[k]);
+  rows.innerHTML=ch.length?ch.map(k=>`<div class="diff"><span>${lab[k]}</span><span>${base[k]} → <b>${cur[k]}</b></span></div>`).join(''):'<div class="diff"><span>אין שינויים</span><span></span></div>';
+  const bad=cur.T<8&&cur.W>340;
+  const c=$('chk');c.className='warn'+(bad?'':' ok');c.textContent=bad?'! עובי קטן ביחס לרוחב — מומלץ להגדיל או להוסיף צלעות':'✓ מרחקי שפה ומרווחים עומדים בדרישות הגיאומטריות';
+}
+[['rW','W'],['rH','H'],['rT','T'],['rC','C']].forEach(([id,k])=>$(id).addEventListener('input',e=>{cur[k]=+e.target.value;render()}));
+// drag handles
+function drag(id,k,min,max,axis,step){
+  const el=$(id);let sx,sv,on=false;
+  el.addEventListener('pointerdown',e=>{on=true;sx=axis==='x'?e.clientX:e.clientY;sv=cur[k];el.classList.add('drag');el.setPointerCapture(e.pointerId)});
+  el.addEventListener('pointermove',e=>{if(!on)return;const d=(axis==='x'?e.clientX:e.clientY)-sx;let v=Math.round((sv+(axis==='y'?-d:d)*step)/5)*5;v=Math.max(min,Math.min(max,v));cur[k]=v;$({W:'rW',H:'rH',T:'rT'}[k]).value=v;render()});
+  el.addEventListener('pointerup',()=>{on=false;el.classList.remove('drag')});
+  el.addEventListener('dblclick',()=>{cur[k]=base[k];$({W:'rW',H:'rH',T:'rT'}[k]).value=base[k];render()});
+}
+drag('hW','W',160,400,'x',1);drag('hH','H',120,320,'y',1);drag('hT','T',6,30,'y',.2);
+// mode
+$('mSimple').onclick=()=>{app.classList.remove('advmode');$('mSimple').classList.add('on');$('mAdv').classList.remove('on')};
+$('mAdv').onclick=()=>{app.classList.add('advmode');$('mAdv').classList.add('on');$('mSimple').classList.remove('on')};
+// hold before
+const hold=$('hold');let saved;
+hold.addEventListener('pointerdown',()=>{saved={...cur};cur={...base};render()});
+['pointerup','pointerleave'].forEach(ev=>hold.addEventListener(ev,()=>{if(saved){cur=saved;saved=null;render()}}));
+// tree selection
+const T={plate:['פלטת קצה · T1','מלבנית 260×190×10 · פלדה S355'],bolts:['ברגים · B1','M20 · 8.8 · 8 ברגים'],weld:['ריתוך · W1','היקפי · a=6 · לפי קו מגע'],stiff:['צלעות חיזוק · S1','2 צלעות · עובי 10']};
+document.querySelectorAll('[data-sel]').forEach(r=>r.onclick=()=>{document.querySelectorAll('.row').forEach(x=>x.classList.remove('on'));r.classList.add('on');$('ih').textContent=T[r.dataset.sel][0];if(r.dataset.sel!=='plate')$('is').textContent=T[r.dataset.sel][1];else render()});
+// palette + apply
+const pal=$('pal');
+function openPal(){pal.style.display='grid';$('pin').focus()}
+$('palBtn').onclick=openPal;pal.onclick=e=>{if(e.target===pal)pal.style.display='none'};
+addEventListener('keydown',e=>{
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();openPal()}
+  if(e.key==='Escape')pal.style.display='none';
+  if((e.ctrlKey||e.metaKey)&&e.key==='Enter')$('apply').click();
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='m'){e.preventDefault();($('app').classList.contains('advmode')?$('mSimple'):$('mAdv')).click()}
+});
+$('apply').onclick=()=>{const t=$('toast');t.textContent='נפתחת בדיקת החלה — (מוקאפ: לא מבצע שינוי)';t.style.display='block';setTimeout(()=>t.style.display='none',2200)};
+render();
+</script>
+</body>
+</html>
