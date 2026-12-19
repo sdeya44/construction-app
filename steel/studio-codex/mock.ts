@@ -13,7 +13,8 @@ const key = 'studio-codex.mock.v1'
 const docs = snapshot.docs as unknown as Record<string, ConnectorDoc>
 const catalog = snapshot.connectors as Record<string, ConnectorSummary[]>
 
-export function createMock(): CatalogApi {
+export function createMock(engine: Pick<StudioApi,'listJoints'|'assertApplicable'|'build'>): CatalogApi {
+  const angles = new Map(engine.listJoints().map(j=>[j.id,j.angleDeg]))
   const read = (): State => JSON.parse(localStorage.getItem(key) ?? '{"applied":{},"users":{}}')
   const write = (state: State) => localStorage.setItem(key, JSON.stringify(state))
   return {
@@ -21,7 +22,14 @@ export function createMock(): CatalogApi {
       const { applied } = read()
       return snapshot.joints.map((joint): JointDTO => {
         const doc = applied[joint.id]
-        return { ...structuredClone(joint), status: doc ? 'has' : 'none', connectorId: doc?.id }
+        let status:JointDTO['status']='none'
+        if (doc) {
+          try {
+            const state=engine.build(joint.id,doc).application.state
+            status=state==='blocked'?'error':state==='confirm'?'warning':'has'
+          } catch { status='error' }
+        }
+        return { ...structuredClone(joint), angleDeg:angles.get(joint.id) ?? joint.angleDeg, status, connectorId: doc?.id }
       })
     },
     listConnectors(id) {
@@ -33,8 +41,9 @@ export function createMock(): CatalogApi {
     },
     getConnector: id => structuredClone(docs[id] ?? read().users[id]?.doc ?? null),
     getApplied: id => read().applied[id] ?? null,
-    apply(id, doc) {
+    apply(id, doc, key) {
       if (!this.listConnectors(id).some(c => c.id === doc.id && c.fits)) throw Error('מחבר לא מתאים')
+      engine.assertApplicable(id,doc,key)
       const state = read()
       state.applied[id] = doc
       write(state)

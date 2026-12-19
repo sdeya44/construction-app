@@ -35,13 +35,14 @@ function model(build: BuildDTO) {
   for (const b of build.bolts) {
     const head = point(b.head)
     const offset = (n: number) => head.clone().addScaledVector(point(b.axis).normalize(), n)
-    const parts = build.members.filter(m => m.id.startsWith(b.id + '.'))
+    const parts = build.members.filter(m => b.hardware.some(h => h.memberId === m.id))
     if (!parts.length) {
       rod(head, offset(b.length), b.d/2, b.id, 0x415469)
       rod(offset(-b.d*.6), head, b.d*.85, b.id, 0x415469, 6)
     }
     for (const m of parts) {
-      const hex = m.profile.startsWith('HX')
+      const role = b.hardware.find(h => h.memberId === m.id)?.role
+      const hex = role === 'head' || role === 'nut'
       const diameter = Number(m.profile.match(/[\d.]+/)?.[0]) || b.d
       rod(point(m.start),point(m.end),diameter/(hex ? Math.sqrt(3) : 2),b.id,0x485b72,hex ? 6 : 20)
     }
@@ -49,8 +50,8 @@ function model(build: BuildDTO) {
   for (const w of build.welds)
     for (const line of w.lines) rod(point(line.a),point(line.b),w.a/2,w.id,0xe67a26)
   for (const m of build.members) {
-    if (build.plates.some(p => m.id.endsWith('.'+p.id)) ||
-        build.bolts.some(b => m.id.startsWith(b.id+'.'))) continue
+    if (build.plates.some(p => m.id===p.memberId) ||
+        build.bolts.some(b => b.hardware.some(h=>h.memberId===m.id))) continue
     rod(point(m.start),point(m.end),3,m.id,0x647689)
   }
   return group

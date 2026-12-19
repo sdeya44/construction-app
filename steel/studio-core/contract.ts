@@ -16,9 +16,10 @@ export interface JointDTO {
   main: { id: string; profile: string; label: string };
   host: { id: string; profile: string; label: string } | null; // null = קצה חופשי (למשל בסיס עמוד)
   end: string; // 'start' | 'end' | 'x:<מזהה>' (אתר באמצע אלמנט)
+  /** מעלות מול מישור החיבור, 0–90, ללא חסם המינימום של משתנה הבנייה. */
   angleDeg: number;
-  /** none = אין מחבר · has = יש מחבר שנבנה תקין · error = יש מחבר עם שגיאות */
-  status: 'none' | 'has' | 'error';
+  /** warning = חיבור עם אזהרות, error = חיבור שמור שחסום כעת להחלה */
+  status: 'none' | 'has' | 'warning' | 'error';
   connectorId?: string;
 }
 
@@ -33,8 +34,50 @@ export interface ConnectorSummary {
   fits: boolean;
 }
 
-export interface PlateDTO { id: string; name: string; center: Vec3; X: Vec3; Y: Vec3; Z: Vec3; t: number; w: number; h: number; poly: [number, number][] }
-export interface BoltDTO { id: string; d: number; holeD: number; grade: string; length: number; location: 'site' | 'shop'; head: Vec3; axis: Vec3 }
+export interface PlateDTO { id: string; memberId:string; name: string; center: Vec3; X: Vec3; Y: Vec3; Z: Vec3; t: number; w: number; h: number; poly: [number, number][] }
+export interface HoleDTO {
+  id: string; memberId: string; center: Vec3; axis: Vec3; diameter: number
+  slotLength?:number
+  source: 'bolt' | 'independent'; boltId?: string; operationId?: string
+}
+export interface LayerDTO {
+  memberId: string; entry: Vec3; exit: Vec3; thickness: number
+  holeId: string | null; clamped: boolean
+}
+export interface BoltDTO {
+  id: string; d: number; holeD: number; grade: string; length: number; location: 'site' | 'shop'
+  head: Vec3; axis: Vec3; grip: number; operationId: string; holeGroupId: string
+  /** intended = יעד הקידוח של המנוע. clamped = שכבות שלמות בתחום האחיזה לפי המודל בלבד. */
+  intended: string[]; layers: LayerDTO[]; clamped: string[]; unexpected: string[]; unchecked:string[]
+  missing: string[]; outsideGrip:string[]; access: 'unchecked'; anchor: boolean
+  hardware: { memberId: string; role:'head'|'shank'|'washer'|'nut' }[]
+}
+export interface IssueDTO {
+  code: string; severity: 'error'|'warning'|'info'; message: string
+  memberIds: string[]; operationIds: string[]; focus?: Vec3
+  depth?: number; stage?: 'beforeSlots'
+}
+export interface ApplicationDTO {
+  state: 'blocked'|'confirm'|'ready'; fieldErrors: Record<string,string>
+  /** מפתח השוואה לטיוטה ולממצאים, אינו אישור הנדסי או אסימון אבטחה */
+  warningKey?: string
+  strength: 'unverified'; production: 'unchecked'
+}
+export type SeamPickDTO = { m: [number,number,number]; d: [number,number,number] }
+export interface SeamPairDTO {
+  part: string; to: string; memberIds: [string,string]; available: boolean
+  candidates: { a:Vec3; b:Vec3; length:number; gap:number; side:'A'|'B'
+    pick:SeamPickDTO; selected:boolean; suggested:boolean; kind:'contact'|'gap'|'slot' }[]
+  matches: { operationId:string; index:number; state:'unique'|'missing'|'ambiguous'; candidate:number|null }[]
+}
+export interface BodyDTO {
+  memberId:string; role:'main'|'host'|'plate'|'hardware'|'other'; operationId?:string
+  profile:string; frame:{origin:Vec3; ex:Vec3; u:Vec3; v:Vec3}
+  /** משולשים במרחב העולם, לפני קידוח. אין קיטום לצורכי תצוגה. */
+  triangles:number[]; displayClipped:false; holeIds:string[]; boltId?:string
+  slots:{p:Vec3;axis:Vec3;nrm:Vec3;L:number;w:number}[]
+  slotGeometry:'none'|'applied'|'unchecked'
+}
 export interface WeldDTO { id: string; a: number; length: number; location: 'site' | 'shop'; between: [string, string]; lines: { a: Vec3; b: Vec3; gap: number }[] }
 export interface MemberDTO { id: string; label: string; profile: string; start: Vec3; end: Vec3 }
 
@@ -46,7 +89,10 @@ export interface BuildDTO {
   ok: boolean;
   /** שגיאה לפי מזהה פעולה/משתנה במסמך */
   errors: Record<string, string>;
-  issues: { code: string; severity: string; message: string }[];
+  issues: IssueDTO[];
+  application: ApplicationDTO;
+  holes: HoleDTO[];
+  plateMassBasis: 'contourBeforeDrilling';
   /** ערכי הנוסחאות: משתנים ותוצאות פעולות */
   values: Record<string, number>;
   members: MemberDTO[]; // האלמנטים אחרי חיתוך (לציור)
@@ -77,13 +123,16 @@ export interface StudioApi {
   getApplied(jointId: string): ConnectorDoc | null;
   // ── עריכה (טהור: לא שומר דבר) ──
   build(jointId: string, doc: ConnectorDoc): BuildDTO;
+  seamOptions(jointId:string, doc:ConnectorDoc, part:string): SeamPairDTO[];
+  bodies(jointId:string, doc:ConnectorDoc): BodyDTO[];
+  assertApplicable(jointId:string, doc:ConnectorDoc, warningKey?:string): void;
   check(jointId: string, doc: ConnectorDoc, loads: Loads): CheckDTO;
   /** דף ייצור SVG */
   sheetSvg(jointId: string, doc: ConnectorDoc): string;
   // ── שמירה ──
   /** חיבור חדש / עריכה: מחיל מסמך על המפגש */
-  apply(jointId: string, doc: ConnectorDoc, ackToken?: string): void;
-  /** סקירה לפני החלה: חסימה, האזהרות, ואסימון אישור קשור למסמך ולממצאים כפי שהם עכשיו */
+  apply(jointId: string, doc: ConnectorDoc, warningKey?:string): void;
+  /** סקירה לפני החלה. האסימון זהה למפתח האזהרות של אותה תוצאה כאשר נדרש אישור. */
   review(jointId: string, doc: ConnectorDoc): ReviewDTO;
   /** הסרת המחבר מהמפגש */
   clear(jointId: string): void;

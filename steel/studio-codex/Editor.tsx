@@ -30,8 +30,8 @@ function parts(result: BuildDTO, doc: ConnectorDoc) {
     }),
     ...result.bolts.map((b,i) => ({ id:b.id, title:'בורג '+(i+1), info:'M'+b.d+' × '+b.length })),
     ...result.welds.map((w,i) => ({ id:w.id, title:'ריתוך '+(i+1), info:number(w.length)+' מ״מ' })),
-    ...result.members.filter(m => !result.plates.some(p => m.id.endsWith('.'+p.id)) &&
-      !result.bolts.some(b => m.id.startsWith(b.id+'.'))).map(m => ({ id:m.id,title:m.label,info:m.profile }))
+    ...result.members.filter(m => !result.plates.some(p => m.id===p.memberId) &&
+      !result.bolts.some(b => b.hardware.some(h=>h.memberId===m.id))).map(m => ({ id:m.id,title:m.label,info:m.profile }))
   ]
 }
 

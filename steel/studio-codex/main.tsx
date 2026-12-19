@@ -31,12 +31,7 @@ function Studio({ api }: { api: CatalogApi & Pick<StudioApi, 'build' | 'review'>
     ({ ...state, message: '', ...patch }), initial)
   const d = s.draft
   const review = useMemo(() => d && s.joint ? assess(api.build,s.joint,d) : null,[api,d,s.joint])
-  const joints = api.listJoints().map(row => {
-    if (d || row.status === 'none' || (s.joint && s.joint !== row.id)) return row
-    const saved = api.getApplied(row.id)
-    const status = !saved || row.status === 'error' ? 'error' : assess(api.build,row.id,saved).status
-    return { ...row, status } as const
-  })
+  const joints = api.listJoints()
   const j = joints.find(row => row.id === s.joint)
   const items = j ? api.listConnectors(j.id) : []
   const catalogStatus = useMemo(() => {
@@ -82,7 +77,7 @@ function Studio({ api }: { api: CatalogApi & Pick<StudioApi, 'build' | 'review'>
           onClick={() => navigate({ joint: row.id })}>
           <span className="number">{String(i+1).padStart(2,'0')}</span>
           <span><strong>{row.label}</strong><Profiles joint={row}/></span>
-          <small>{Math.abs(row.angleDeg) <= 360 ? <bdi>{row.angleDeg}°</bdi> : 'זווית לא תקינה'}</small>
+          <small>{Math.abs(row.angleDeg) <= 360 ? <bdi>{+row.angleDeg.toFixed(3)}°</bdi> : 'זווית לא תקינה'}</small>
           <span className={row.status}>{statuses[row.status]}</span><span>←</span>
         </button>)}</section>
       </> : d && review ? <>
@@ -100,7 +95,7 @@ function Studio({ api }: { api: CatalogApi & Pick<StudioApi, 'build' | 'review'>
                 review.warnings.map(w => w.message).join('\n')
             ].filter(Boolean).join('\n')
             if (prompt && !confirm(prompt+'\nלהחיל את החיבור על המפגש?')) return
-            api.apply(j.id, d, api.review(j.id, d).token)
+            api.apply(j.id, d, review.result?.application.warningKey)
             set({ draft: undefined, dirty: false, message: 'החיבור הוחל על המפגש' })
           })}>החל על המפגש</button>
         </Editor>
@@ -147,5 +142,5 @@ function Studio({ api }: { api: CatalogApi & Pick<StudioApi, 'build' | 'review'>
   </>
 }
 
-const engine = createEngineStudio()
-createRoot(document.getElementById('root')!).render(<Studio api={{ ...createMock(), build:engine.build, review:engine.review }}/>)
+const engine=createEngineStudio()
+createRoot(document.getElementById('root')!).render(<Studio api={{ ...createMock(engine), build:engine.build, review:engine.review }}/>)
