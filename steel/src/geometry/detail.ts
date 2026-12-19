@@ -1071,6 +1071,7 @@ export function presetFits(det: CustomDetail, site: Site | null): boolean {
   if (!site.host && needsHost(det)) return false;
   const mt = det.match;
   if (!mt) return true;
+  if (mt.noHost && site.host) return false;
   const fam = (id?: string) => (id ? tryProfile(id)?.family ?? '' : '');
   if (mt.member?.length && !mt.member.includes(fam(site.main.profile))) return false;
   if (mt.host?.length && !mt.host.includes(fam(site.host?.profile))) return false;

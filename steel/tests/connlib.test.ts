@@ -13,8 +13,8 @@ const bad = (iss: { severity: string; code: string; message: string }[]) => iss.
 const LIB = detailPresets().filter((x) => x.id.startsWith('lib-'));
 
 describe('LIB ספריית מחברים', () => {
-  it('LIB-01: 13 פרטים בספרייה (7 בסיס + 6 וריאנטים), עם מקור וקטגוריה', () => {
-    expect(LIB.map((x) => x.id)).toEqual(['lib-fin-web', 'lib-double-fin', 'lib-flush-end', 'lib-extended-end', 'lib-seat', 'lib-purlin-single', 'lib-purlin-double', 'lib-fin-web-2', 'lib-fin-web-m20', 'lib-flush-end-light', 'lib-flush-end-m20', 'lib-extended-end-m20', 'lib-double-fin-m20']);
+  it('LIB-01: 15 פרטים בספרייה (7 בסיס + 6 וריאנטים + 2 בסיס עמוד), עם מקור וקטגוריה', () => {
+    expect(LIB.map((x) => x.id)).toEqual(['lib-fin-web', 'lib-double-fin', 'lib-flush-end', 'lib-extended-end', 'lib-seat', 'lib-purlin-single', 'lib-purlin-double', 'lib-fin-web-2', 'lib-fin-web-m20', 'lib-flush-end-light', 'lib-flush-end-m20', 'lib-extended-end-m20', 'lib-double-fin-m20', 'lib-base-plate', 'lib-base-plate-heavy']);
     for (const x of LIB) { expect(x.provenance?.url).toMatch(/^https:/); expect(x.category).toBeTruthy(); }
   });
   for (const [label, make] of libSites) it(`LIB-02: כל פרט על אתר מתאים — ${label}`, () => {
@@ -27,7 +27,7 @@ describe('LIB ספריית מחברים', () => {
       expect(Object.keys(r.errors), det.id).toEqual([]);
       expect(r.conn.bolts.length, det.id).toBeGreaterThan(0);
       // לפחות שני חלקים (שני סנפירים + ווב = 3)
-      for (const b of r.conn.bolts) expect(b.holesIn.length, `${det.id} ${b.id}`).toBeGreaterThanOrEqual(2);
+      for (const b of r.conn.bolts) expect(b.holesIn.length, `${det.id} ${b.id}`).toBeGreaterThanOrEqual(det.category === 'base' ? 1 : 2); // עוגן לבטון: חלק אחד בלבד
     }
   });
   it('LIB-02b: פרט קורה לא מוצע לאלכסון RHS', () => {

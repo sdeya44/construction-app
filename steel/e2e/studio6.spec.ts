@@ -292,3 +292,15 @@ test('P6-15 דף מחבר: SVG להורדה עם פלטות, חורים ומיד
   const txt = readFileSync((await dl.path())!, 'utf8');
   expect(txt).toContain('data-plate='); expect(txt).toContain('data-hole="1"'); expect(txt).toContain('דף מחבר');
 });
+
+test('P6-16 בדיקת חוזק ראשונית: הזנת עומס מציגה שורות ניצולת, עומס גבוה = לא עובר, ההסתייגות מוצגת', async ({ page }) => {
+  await openStudio(page);
+  await expect(page.getByTestId('p6-chk')).toBeVisible();
+  await page.getByTestId('p6-chk-sum').click();
+  await expect(page.getByTestId('p6-chk-note')).toContainText('אינה תכן');
+  await page.getByTestId('p6-chk-v').fill('20');
+  await expect(page.getByTestId('p6-chk-table')).toContainText('גזירה');
+  await expect(page.getByTestId('p6-chk-sum')).toContainText('עובר');
+  await page.getByTestId('p6-chk-v').fill('5000');
+  await expect(page.getByTestId('p6-chk-sum')).toContainText('לא עובר');
+});

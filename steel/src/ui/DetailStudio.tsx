@@ -1,4 +1,5 @@
 import { QtyCard } from './QtyCard';
+import { CheckCard } from './CheckCard';
 import {ToolArt,PartPrint,toolNames} from './StudioArt';
 import { StudioToolbar5, ComponentTree5, type TbGroup, type TreeRow } from './StudioToolbar5';
 
@@ -728,7 +729,7 @@ function Studio({ siteKey: key }: { siteKey: string }) {
       {lay5&&libOpen&&<div className="lib5-bg" onMouseDown={e=>{if(e.target===e.currentTarget)setLibOpen(false)}}>
         <section className="lib5" role="dialog" aria-modal="true" aria-label="ספריית מחברים" data-testid="lib5">
           <header><h3>ספריית מחברים</h3><input type="search" className="inp" autoFocus placeholder="חיפוש לפי שם, סוג או פרופיל…" aria-label="חיפוש בספרייה" data-testid="lib5-search" value={catalog} onChange={e=>setCatalog(e.target.value)}/><button className="btn" data-testid="lib5-close" onClick={()=>setLibOpen(false)} aria-label="סגירה">✕</button></header>
-          <div className="lib5-cats" role="group" aria-label="סוג מחבר" data-testid="lib5-cats">{([['', 'הכל'], ['beam', 'קורה לעמוד'], ['cleat', 'תושבת פטה'], ['plate', 'פלטה לפלטה']] as const).map(([k, l]) => <button key={k} type="button" className={'chip' + (catalog.trim().toLowerCase() === k ? ' on' : '')} data-testid={`lib5-cat-${k || 'all'}`} aria-pressed={catalog.trim().toLowerCase() === k} onClick={() => setCatalog(k)}>{l}</button>)}<span className="lib5-count" data-testid="lib5-count">{[...detailPresets(), horizontalBrace()].filter((p) => matches(p) && presetFits(p, site)).length} מחברים מתאימים לאתר</span></div>
+          <div className="lib5-cats" role="group" aria-label="סוג מחבר" data-testid="lib5-cats">{([['', 'הכל'], ['beam', 'קורה לעמוד'], ['cleat', 'תושבת פטה'], ['base', 'בסיס עמוד'], ['plate', 'פלטה לפלטה']] as const).map(([k, l]) => <button key={k} type="button" className={'chip' + (catalog.trim().toLowerCase() === k ? ' on' : '')} data-testid={`lib5-cat-${k || 'all'}`} aria-pressed={catalog.trim().toLowerCase() === k} onClick={() => setCatalog(k)}>{l}</button>)}<span className="lib5-count" data-testid="lib5-count">{[...detailPresets(), horizontalBrace()].filter((p) => matches(p) && presetFits(p, site)).length} מחברים מתאימים לאתר</span></div>
           <div className="lib5-body">
             <div className="lib5-col"><h4>מחברים מובנים</h4>
               <PresetGallery presets={[...detailPresets(),horizontalBrace()].filter((p) => matches(p)&&presetFits(p, site))} site={site} base={base} siteKey={key} onPick={(p) => {loadPreset(p, true);setLibOpen(false)}} />
@@ -901,6 +902,7 @@ function Studio({ siteKey: key }: { siteKey: string }) {
             <Help>זה לא הפרט שאתם בונים כאן: אלו הפלטות של החיבור הקיים בקצה הזה (לפני הפרט המותאם), לעריכת מידות מהירה. שינוי כאן חל על כל הפלטות מאותו סוג בפרויקט.</Help>
             <PlateWizard c={stdConn} /></details>}
           {lay5&&res&&det.ops.length>0&&<QtyCard det={det} res={res} />}
+          {lay5&&res&&det.ops.length>0&&<CheckCard det={det} res={res} />}
           <section className="ss-card ss-save" data-grp="save"><h4>שמירה והחלה</h4>
             <label className="ef"><span className="ef-l">היקף</span><select className="inp" value={scope} onChange={(e) => setScope(e.target.value as typeof scope)} data-testid="ds-scope" aria-label="היקף ההחלה">
               <option value="one">רק הקצה הזה</option>

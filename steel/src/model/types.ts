@@ -944,7 +944,7 @@ export interface CustomDetail {
   /** סוג האתר שעליו נבנה (לסינון ולהצעה): "brace>column" וכד' */
   family?: string;
   /** תנאי התאמה לאשף החיבורים (1.47): משפחות חתך של האלמנט ושל המארח, טווח זווית (מעלות) */
-  match?: { member?: string[]; host?: string[]; angMin?: number; angMax?: number };
+  match?: { member?: string[]; host?: string[]; angMin?: number; angMax?: number; /** רק בקצה חופשי (בלי אלמנט מארח) — למשל בסיס עמוד */ noHost?: boolean };
   /** קטגוריה בספרייה (beam / cleat / …) */
   category?: string;
   /** מקור הפרט (ספרייה מיובאת): קישור, נתיב ונימוק — מידע בלבד */

@@ -14,7 +14,7 @@ function make(col: string, beam: string) {
   const members = [...d.members, bm];
   const pur = d.members.find((m) => m.purlin)!;
   const fr = b.frames[1]!.id;
-  const sites = [findSite(members, bm, 'end'), findSite(members, pur, `x:${fr}`)].filter(Boolean) as Site[];
+  const sites = [findSite(members, bm, 'end'), findSite(members, pur, `x:${fr}`), findSite(members, c, 'start')].filter(Boolean) as Site[];
   const dd: DerivedModel = { ...d, members, byId: new Map(members.map((m) => [m.id, m])) };
   return { sites, d: dd };
 }

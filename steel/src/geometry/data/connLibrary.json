@@ -2282,5 +2282,303 @@
       "angMin": 75,
       "angMax": 90
     }
+  },
+  {
+    "id": "lib-base-plate",
+    "name": "בסיס עמוד — פלטה + 4 עוגנים",
+    "family": "any",
+    "category": "base",
+    "note": "פלטת בסיס מרותכת לעמוד וארבעה עוגנים (M20). קצה חופשי בלבד; העוגנים לבטון מוצגים כברגים ללא חלק נגדי. ללא בדיקת חוזק לבטון.",
+    "vars": [
+      {
+        "name": "d",
+        "expr": "20",
+        "note": "קוטר עוגן — מ״מ"
+      },
+      {
+        "name": "d0",
+        "expr": "d+4",
+        "note": "קוטר קדח"
+      },
+      {
+        "name": "t",
+        "expr": "20",
+        "note": "עובי פלטה"
+      },
+      {
+        "name": "e",
+        "expr": "40",
+        "note": "מרחק שפה"
+      }
+    ],
+    "params": [
+      {
+        "name": "d",
+        "label": "קוטר עוגן",
+        "kind": "select",
+        "group": "עוגנים",
+        "options": [
+          {
+            "value": 16,
+            "label": "M16"
+          },
+          {
+            "value": 20,
+            "label": "M20"
+          },
+          {
+            "value": 24,
+            "label": "M24"
+          },
+          {
+            "value": 30,
+            "label": "M30"
+          }
+        ]
+      },
+      {
+        "name": "t",
+        "label": "עובי פלטה",
+        "kind": "number",
+        "unit": "מ\"מ",
+        "min": 12,
+        "max": 60,
+        "group": "פלטות"
+      },
+      {
+        "name": "e",
+        "label": "מרחק שפה",
+        "kind": "number",
+        "unit": "מ\"מ",
+        "min": 30,
+        "max": 120,
+        "group": "עוגנים"
+      }
+    ],
+    "ops": [
+      {
+        "k": "plate",
+        "id": "P1",
+        "name": "פלטת בסיס",
+        "ref": {
+          "on": "main",
+          "face": "end",
+          "along": "0",
+          "across": "0"
+        },
+        "mode": "flat",
+        "spin": "0",
+        "off": "0",
+        "shape": "rect",
+        "w": "mh+2*(e+40)+20",
+        "h": "mb+2*(e+40)",
+        "t": "t",
+        "ch": "0",
+        "corners": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      {
+        "k": "holes",
+        "id": "H1",
+        "ref": {
+          "on": "P1",
+          "face": "z-",
+          "along": "0",
+          "across": "0"
+        },
+        "rows": "2",
+        "cols": "2",
+        "px": "mh+80",
+        "py": "mb+80",
+        "d0": "d0"
+      },
+      {
+        "k": "bolts",
+        "id": "B1",
+        "holes": "H1",
+        "d": "d",
+        "grade": "8.8",
+        "site": true,
+        "anchor": "1"
+      },
+      {
+        "k": "weld",
+        "id": "W1",
+        "part": "P1",
+        "a": "6",
+        "site": false,
+        "to": "main"
+      }
+    ],
+    "provenance": {
+      "url": "https://github.com/osdag-admin/osdag-core",
+      "path": "src/osdag_core/design_type/connection/end_plate_connection.py",
+      "basis": "Connection family reference; independently authored native geometry. No upstream design code imported.",
+      "commit": "9e9de582b6578da770812a5b7a9408d15bd47466"
+    },
+    "version": 1,
+    "match": {
+      "member": [
+        "IPE",
+        "HEA",
+        "HEB",
+        "HEM",
+        "INP"
+      ],
+      "noHost": true
+    }
+  },
+  {
+    "id": "lib-base-plate-heavy",
+    "name": "בסיס עמוד — כבד (M24, 30 מ״מ)",
+    "family": "any",
+    "category": "base",
+    "note": "פלטת בסיס עבה וארבעה עוגני M24. קצה חופשי בלבד; ללא בדיקת חוזק לבטון.",
+    "vars": [
+      {
+        "name": "d",
+        "expr": "24",
+        "note": "קוטר עוגן — מ״מ"
+      },
+      {
+        "name": "d0",
+        "expr": "d+4",
+        "note": "קוטר קדח"
+      },
+      {
+        "name": "t",
+        "expr": "30",
+        "note": "עובי פלטה"
+      },
+      {
+        "name": "e",
+        "expr": "50",
+        "note": "מרחק שפה"
+      }
+    ],
+    "params": [
+      {
+        "name": "d",
+        "label": "קוטר עוגן",
+        "kind": "select",
+        "group": "עוגנים",
+        "options": [
+          {
+            "value": 16,
+            "label": "M16"
+          },
+          {
+            "value": 20,
+            "label": "M20"
+          },
+          {
+            "value": 24,
+            "label": "M24"
+          },
+          {
+            "value": 30,
+            "label": "M30"
+          }
+        ]
+      },
+      {
+        "name": "t",
+        "label": "עובי פלטה",
+        "kind": "number",
+        "unit": "מ\"מ",
+        "min": 12,
+        "max": 60,
+        "group": "פלטות"
+      },
+      {
+        "name": "e",
+        "label": "מרחק שפה",
+        "kind": "number",
+        "unit": "מ\"מ",
+        "min": 30,
+        "max": 120,
+        "group": "עוגנים"
+      }
+    ],
+    "ops": [
+      {
+        "k": "plate",
+        "id": "P1",
+        "name": "פלטת בסיס",
+        "ref": {
+          "on": "main",
+          "face": "end",
+          "along": "0",
+          "across": "0"
+        },
+        "mode": "flat",
+        "spin": "0",
+        "off": "0",
+        "shape": "rect",
+        "w": "mh+2*(e+40)+20",
+        "h": "mb+2*(e+40)",
+        "t": "t",
+        "ch": "0",
+        "corners": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      {
+        "k": "holes",
+        "id": "H1",
+        "ref": {
+          "on": "P1",
+          "face": "z-",
+          "along": "0",
+          "across": "0"
+        },
+        "rows": "2",
+        "cols": "2",
+        "px": "mh+80",
+        "py": "mb+80",
+        "d0": "d0"
+      },
+      {
+        "k": "bolts",
+        "id": "B1",
+        "holes": "H1",
+        "d": "d",
+        "grade": "8.8",
+        "site": true,
+        "anchor": "1"
+      },
+      {
+        "k": "weld",
+        "id": "W1",
+        "part": "P1",
+        "a": "6",
+        "site": false,
+        "to": "main"
+      }
+    ],
+    "provenance": {
+      "url": "https://github.com/osdag-admin/osdag-core",
+      "path": "src/osdag_core/design_type/connection/end_plate_connection.py",
+      "basis": "Connection family reference; independently authored native geometry. No upstream design code imported.",
+      "commit": "9e9de582b6578da770812a5b7a9408d15bd47466"
+    },
+    "version": 1,
+    "match": {
+      "member": [
+        "IPE",
+        "HEA",
+        "HEB",
+        "HEM",
+        "INP"
+      ],
+      "noHost": true
+    }
   }
 ]
