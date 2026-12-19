@@ -1,0 +1,161 @@
+{
+ "rows": [
+  {
+   "id": "preset-flange",
+   "state": "loaded",
+   "size": "1600x900",
+   "kinds": [
+    "plate",
+    "bolts",
+    "weld"
+   ],
+   "panels": 3,
+   "footOk": true,
+   "applyEnabled": true
+  },
+  {
+   "id": "preset-flange",
+   "state": "edited",
+   "size": "1600x900",
+   "kinds": [
+    "plate",
+    "bolts",
+    "weld"
+   ],
+   "panels": 3,
+   "footOk": true,
+   "applyEnabled": true
+  },
+  {
+   "id": "preset-flange",
+   "state": "clipped",
+   "size": "1600x900",
+   "kinds": [
+    "plate",
+    "bolts",
+    "weld"
+   ],
+   "panels": 3,
+   "footOk": true,
+   "applyEnabled": true
+  },
+  {
+   "id": "preset-fin",
+   "state": "loaded",
+   "size": "1600x900",
+   "kinds": [
+    "plate",
+    "bolts",
+    "weld"
+   ],
+   "panels": 3,
+   "footOk": true,
+   "applyEnabled": true
+  },
+  {
+   "id": "preset-fin",
+   "state": "edited",
+   "size": "1600x900",
+   "kinds": [
+    "plate",
+    "bolts",
+    "weld"
+   ],
+   "panels": 3,
+   "footOk": true,
+   "applyEnabled": true
+  },
+  {
+   "id": "preset-fin",
+   "state": "clipped",
+   "size": "1600x900",
+   "kinds": [
+    "plate",
+    "bolts",
+    "weld"
+   ],
+   "panels": 3,
+   "footOk": true,
+   "applyEnabled": true
+  },
+  {
+   "id": "preset-plate-plate",
+   "state": "loaded",
+   "size": "1600x900",
+   "kinds": [
+    "plate",
+    "bolts",
+    "weld"
+   ],
+   "panels": 3,
+   "footOk": true,
+   "applyEnabled": true
+  },
+  {
+   "id": "preset-plate-plate",
+   "state": "edited",
+   "size": "1600x900",
+   "kinds": [
+    "plate",
+    "bolts",
+    "weld"
+   ],
+   "panels": 3,
+   "footOk": true,
+   "applyEnabled": true
+  },
+  {
+   "id": "preset-plate-plate",
+   "state": "clipped",
+   "size": "1600x900",
+   "kinds": [
+    "plate",
+    "bolts",
+    "weld"
+   ],
+   "panels": 3,
+   "footOk": true,
+   "applyEnabled": true
+  },
+  {
+   "id": "preset-plate-plate-cham",
+   "state": "loaded",
+   "size": "1600x900",
+   "kinds": [
+    "plate",
+    "bolts",
+    "weld"
+   ],
+   "panels": 3,
+   "footOk": true,
+   "applyEnabled": true
+  },
+  {
+   "id": "preset-plate-plate-cham",
+   "state": "edited",
+   "size": "1600x900",
+   "kinds": [
+    "plate",
+    "bolts",
+    "weld"
+   ],
+   "panels": 3,
+   "footOk": true,
+   "applyEnabled": true
+  },
+  {
+   "id": "preset-plate-plate-cham",
+   "state": "clipped",
+   "size": "1600x900",
+   "kinds": [
+    "plate",
+    "bolts",
+    "weld"
+   ],
+   "panels": 3,
+   "footOk": true,
+   "applyEnabled": true
+  }
+ ],
+ "errors": []
+}

@@ -223,6 +223,8 @@ function Studio({ siteKey: key }: { siteKey: string }) {
   // 5.0: פריסה חדשה (סרגל עליון + עץ מחבר) עם גיבוי לפריסה הקלאסית; מצב מיקוד; הסתרה/בידוד תצוגה בלבד (לא נשמר בפרט)
   const [lay5, setLay5] = useState<boolean>(() => { try { return localStorage.getItem('ksp-studio-l5') !== '0'; } catch { return true; } });
   const [hid, setHid] = useState<string[]>([]);
+  const [clipOpen, setClipOpen] = useState(false);
+  const [clip, setClip] = useState<{ axis: 'x' | 'y' | 'z'; off: number; flip: boolean } | null>(null);
   const [isolated, setIsolated] = useState<string | null>(null);
   const [libOpen, setLibOpen] = useState(false);
   const [foc5, setFoc5] = useState(false);
@@ -353,7 +355,15 @@ function Studio({ siteKey: key }: { siteKey: string }) {
       if(direct&&e.key==='Escape'){editDirect(null);return}
       if(picking&&e.key==='Escape'){setPicking(false);return}
       if(pm5&&e.key==='Escape'){if(act5)setAct5(null);else if(pk5)setPk5(null);else setPm5(null);return}
+      // 6.1: Ctrl+Enter = שמירה והחלה (גם מתוך שדה — השדה נסגר קודם כדי שהערך יישמר)
+      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && det.ops.length && res && Object.keys(res.errors).length === 0) {
+        e.preventDefault(); (e.target as HTMLElement)?.blur?.(); setTimeout(() => apply(!!inLib && changed), 0); return;
+      }
       if ((e.target as HTMLElement)?.matches?.('input,select,textarea')) return;
+      if (!e.ctrlKey && !e.metaKey && !e.altKey && sel && lay5) {
+        if (e.key.toLowerCase() === 'i') { e.preventDefault(); isolate(sel); return; }
+        if (e.key.toLowerCase() === 'h') { e.preventDefault(); toggleHid(sel); return; }
+      }
       if (e.key === 'Escape') { if (armed) setArmed(null); else close(); }
       if ((e.key === 'Delete' || e.key === 'Backspace') && sel) delOp(sel);
       if ((e.ctrlKey || e.metaKey) && ['z','y'].includes(e.key.toLowerCase())) { e.preventDefault(); (e.shiftKey||e.key.toLowerCase()==='y'?redo:undo)(); }
@@ -776,7 +786,7 @@ function Studio({ siteKey: key }: { siteKey: string }) {
         <section className="studio-stage" ref={stageRef}>
           <div className="views4" aria-label="סגנון תצוגה">{(Object.keys(modes) as Finish[]).map(f=><button key={f} disabled={f==='split'&&(!res.plates.size||!!armed||picking||!!fx||surface)} data-testid={f==='ray'?'ghost31':'style-'+f} aria-pressed={finish===f} onClick={()=>{setFinish(f===finish?'steel':f);editDirect(null);adjusting(false);setTagInfo(null);setHl([])}}><i className={'v4-'+f}/>{modes[f]}</button>)}</div>
           {finish==='split'&&<div className="split4"><b>המחשת פירוק</b><input type="range" aria-label="מרחק פירוק" min="10" max="155" value={spread} onChange={e=>explode(+e.target.value)}/><button onClick={()=>setFinish('steel')}>חזרה לעריכה</button></div>}
-          <Viewer seam={seamCtx?{lines:seamCtx.cands.map((c,i)=>({a:c.a,b:c.b,gap:c.gap,on:seamCtx.on[i]})),hover:seamHover,step:seamCtx.draft?seamStep:'lines',onToggle:seamToggle,onPart:seamPartAt}:null} onPart={(role,x,y)=>{if(lay5&&!armed&&!picking&&!fx&&!pm5)setPartMenu({role,x,y})}} hid={hid} finish={finish} fine={fine} spread={spread} ctxPlate={(() => { const o = det.ops.find((x) => x.id === sel); return o && o.k === 'plate' ? { id: o.id, name: o.name || 'פלטה', w: o.w, h: o.h, t: o.t } : null; })()} onResize={resizeOp} onField={(f, v) => sel && patchOp(sel, { [f]: v })} onDup={() => { const r = stackPlate(det, sel!); if ('error' in r) setMsg(r.error); else { setDet(() => r.det); setSel(r.sel); } }} onDel={() => { if (sel) { delOp(sel); setSel(null); } }} hl={hl} res={res} site={site} others={surface?[...nearMembers,...others.filter(x=>!structural(x))]:neighbors} focusMember={surface?activeMember:''} picking={picking} sel={sel} armed={picking?'plate:rect':armed} onSelect={setSel} onPlace={(h) => { if(picking){pickSkin(h);return} if (armed && place(armed, h)) setArmed(null); }} onMove={moveSel}
+          <Viewer clip={clip} seam={seamCtx?{lines:seamCtx.cands.map((c,i)=>({a:c.a,b:c.b,gap:c.gap,on:seamCtx.on[i]})),hover:seamHover,step:seamCtx.draft?seamStep:'lines',onToggle:seamToggle,onPart:seamPartAt}:null} onPart={(role,x,y)=>{if(lay5&&!armed&&!picking&&!fx&&!pm5)setPartMenu({role,x,y})}} hid={hid} finish={finish} fine={fine} spread={spread} ctxPlate={(() => { const o = det.ops.find((x) => x.id === sel); return o && o.k === 'plate' ? { id: o.id, name: o.name || 'פלטה', w: o.w, h: o.h, t: o.t } : null; })()} onResize={resizeOp} onField={(f, v) => sel && patchOp(sel, { [f]: v })} onDup={() => { const r = stackPlate(det, sel!); if ('error' in r) setMsg(r.error); else { setDet(() => r.det); setSel(r.sel); } }} onDel={() => { if (sel) { delOp(sel); setSel(null); } }} hl={hl} res={res} site={site} others={surface?[...nearMembers,...others.filter(x=>!structural(x))]:neighbors} focusMember={surface?activeMember:''} picking={picking} sel={sel} armed={picking?'plate:rect':armed} onSelect={setSel} onPlace={(h) => { if(picking){pickSkin(h);return} if (armed && place(armed, h)) setArmed(null); }} onMove={moveSel}
             tags={showDims || fx ? (() => { const base = adv && dimMode === 'stick' && stickTags.length ? stickTags : tags; return sel && !fx && !tagAll ? base.filter((t) => t.grp === sel) : base; })() : []} tagLabel={(k) => !adv && !fx ? fmt(res.values[k]) : `${varLabel(k, det)} = ${fmt(res.values[k])}`} onTag={onTag} pickMode={!!fx} pm5={lay5?pm5:null} pk5={pk5} pv5={pv5} onPick5={(p)=>{setPk5(p);setAct5(null)}} />
           <button className={`btn small studio-dims${showDims ? ' on' : ''}`} onClick={() => setShowDims(!showDims)} data-testid="ds-dims">{showDims?'הסתר מידות':'הצג מידות'}</button>{showDims&&sel&&<button className={`btn small studio-tagall${tagAll?' on':''}`} onClick={()=>setTagAll(!tagAll)} data-testid="ds-tagall" title="בחירת היקף המידות על המודל: הרכיב הנבחר בלבד, או כל המידות (כולל האלמנטים והאתר)">{tagAll?'מידות: הכול':'מידות: הנבחר'}</button>}
           {res.issues.some(i=>i.code==='CLASH')&&<button className="clash4" data-testid="ds-clash-badge" onClick={()=>{const c=res.issues.find(i=>i.code==='CLASH');const id=c?.elementId?c.elementId.slice(res.conn.id.length+1).split('.')[0]:'';if(id&&det.ops.some(o=>o.id===id))setSel(id)}} title="מסומנים באדום בבמה — לחיצה בוחרת את הרכיב">⚠ {(n=>n===1?'התנגשות אחת':n+' התנגשויות')(res.issues.filter(i=>i.code==='CLASH').length)}</button>}
@@ -798,6 +808,16 @@ function Studio({ siteKey: key }: { siteKey: string }) {
           <button className="btn primary" aria-label="אישור מידה">✓</button><button type="button" className="btn" aria-label="ביטול מידה" onClick={()=>editDirect(null)}>×</button></form>}
           {tagInfo && !fx && <TagPop at={tagAt} k={tagInfo} det={det} res={res} setDet={setDet} onClose={() => { setTagInfo(null); setHl([]); }} onSel={(id) => setSel(id)} />}
           {<SectionCards mainProfile={main.profile} hostProfile={site.host?.profile} values={res.values} det={det} onTag={onTag} />}
+          <div className="ds-clip" data-testid="ds-clip" dir="rtl" role="group" aria-label="חיתוך תצוגה">
+            <button type="button" className={'ds-clip-b ds-clip-t' + (clip ? ' on' : '')} data-testid="ds-clip-toggle" aria-expanded={clipOpen || !!clip} title="חיתוך תצוגה בלבד — הגיאומטריה והחישובים לא משתנים" onClick={() => { if (clip) setClip(null); setClipOpen(!clipOpen && !clip); }}>חיתוך ▾</button>
+            {(clipOpen || clip) && (['x', 'y', 'z'] as const).map((a) => <button key={a} type="button" className={'ds-clip-b' + (clip?.axis === a ? ' on' : '')} aria-pressed={clip?.axis === a} data-testid={`ds-clip-${a}`} onClick={() => setClip(clip?.axis === a ? null : { axis: a, off: clip?.off ?? 0, flip: clip?.flip ?? false })}>{a.toUpperCase()}</button>)}
+            {clip && <>
+              <input type="range" min={-400} max={400} step={5} value={clip.off} data-testid="ds-clip-off" aria-label="היסט החיתוך במ״מ" onChange={(e) => setClip({ ...clip, off: +e.target.value })} onDoubleClick={() => setClip({ ...clip, off: 0 })} />
+              <bdi className="mono" dir="ltr" data-testid="ds-clip-val">{clip.off} mm</bdi>
+              <button type="button" className="ds-clip-b" data-testid="ds-clip-flip" title="הפוך צד חיתוך" onClick={() => setClip({ ...clip, flip: !clip.flip })}>⇄</button>
+              <button type="button" className="ds-clip-b" data-testid="ds-clip-off-btn" title="בטל חיתוך" onClick={() => setClip(null)}>✕</button>
+            </>}
+          </div>
           {adv&&<button className={`btn small studio-dims2${dimMode === 'stick' ? ' on' : ''}`} onClick={() => setDimMode(dimMode === 'stick' ? 'lines' : 'stick')} data-testid="ds-dimmode" title="פתקיות על הדפנות / קווי מידה">{dimMode === 'stick' ? 'פתקיות על דפנות' : 'קווי מידה'}</button>}
           <div className="studio-status" data-testid="ds-status">{msg || (fx ? 'בונה נוסחה: לחצו על תגית מידה בשרטוט כדי להוסיף אותה לנוסחה' : armed ? `כלי: ${TOOLS.flatMap((x) => x[1]).find((t) => t[0] === armed)?.[1]} — ${HINT[armed.split(':')[0]]} · לחיצה = הנחה, גרירה = סיבוב · Esc לביטול` : 'גררו כלי מהמחסן אל המודל, או לחצו על כלי ואז על המודל. גרירה על הרקע = סיבוב, גלגלת = זום')}</div>
           {preview !== key && <div className="studio-preview">תצוגה על קצה אחר: {base.byId.get(pKey.id)?.label} <button className="btn small" onClick={() => setPreview(key)}>חזרה</button></div>}
@@ -1233,7 +1253,7 @@ function VarsCard({ det, res, setDet, onHover, adv }: { det: CustomDetail; res: 
 
 // ---------------------------------------------------------------
 type SeamV = { lines: { a: Vec3; b: Vec3; gap: number; on: boolean }[]; hover: number | null; step: 'A' | 'B' | 'lines'; onToggle: (i: number) => void; onPart: (on: string) => void };
-function Viewer({ seam, onPart,hid,finish,fine,spread,picking,focusMember,ctxPlate, onResize, onField, onDup, onDel, hl, res, site, others, sel, armed, onSelect, onPlace, onMove, tags, tagLabel, onTag, pickMode, pm5, pk5, pv5, onPick5 }: { seam?: SeamV | null; pm5?: PickMode | null; pk5?: Picked5 | null; pv5?: Preview5 | null; onPick5?: (p: Picked5 | null) => void; onPart?:(role:'main'|'host',x:number,y:number)=>void;hid:string[];finish:Finish;fine:boolean;spread:number;picking:boolean;focusMember:string;ctxPlate: { id: string; name: string; w: string; h: string; t: string } | null; onResize: (id: string, field: 'w' | 'h', nv: number, v0: number, first: boolean) => void; onField: (f: string, v: string) => void; onDup: () => void; onDel: () => void; hl: string[]; res: DetailResult; site: Site; others: Member[]; sel: string | null; armed: ToolId | null; onSelect: (id: string | null) => void; onPlace: (h: Hit) => void; onMove: (op: string, along: number, across: number,first:boolean) => void; tags: Tag[]; tagLabel: (k: string) => string; onTag: (k: string, at?: DOMRect) => void; pickMode: boolean }) {
+function Viewer({ clip, seam, onPart,hid,finish,fine,spread,picking,focusMember,ctxPlate, onResize, onField, onDup, onDel, hl, res, site, others, sel, armed, onSelect, onPlace, onMove, tags, tagLabel, onTag, pickMode, pm5, pk5, pv5, onPick5 }: { clip?: { axis: 'x' | 'y' | 'z'; off: number; flip: boolean } | null; seam?: SeamV | null; pm5?: PickMode | null; pk5?: Picked5 | null; pv5?: Preview5 | null; onPick5?: (p: Picked5 | null) => void; onPart?:(role:'main'|'host',x:number,y:number)=>void;hid:string[];finish:Finish;fine:boolean;spread:number;picking:boolean;focusMember:string;ctxPlate: { id: string; name: string; w: string; h: string; t: string } | null; onResize: (id: string, field: 'w' | 'h', nv: number, v0: number, first: boolean) => void; onField: (f: string, v: string) => void; onDup: () => void; onDel: () => void; hl: string[]; res: DetailResult; site: Site; others: Member[]; sel: string | null; armed: ToolId | null; onSelect: (id: string | null) => void; onPlace: (h: Hit) => void; onMove: (op: string, along: number, across: number,first:boolean) => void; tags: Tag[]; tagLabel: (k: string) => string; onTag: (k: string, at?: DOMRect) => void; pickMode: boolean }) {
   const tagBox = useRef<HTMLDivElement>(null);
   const ovBox = useRef<HTMLDivElement>(null);
   const cbsResize = useRef(onResize); cbsResize.current = onResize;
@@ -1294,6 +1314,17 @@ function Viewer({ seam, onPart,hid,finish,fine,spread,picking,focusMember,ctxPla
     c.dirty = true;
   }, [seam]);
 
+  // 6.1: חיתוך תצוגה (X/Y/Z + היסט ממרכז הפרט) — מישור חיתוך גלובלי במצלמה; לא משנה את הגיאומטריה
+  useEffect(() => {
+    const c = ctx.current; if (!c) return;
+    if (!clip) c.R.clippingPlanes = [];
+    else {
+      const n = new THREE.Vector3(clip.axis === 'x' ? 1 : 0, clip.axis === 'y' ? 1 : 0, clip.axis === 'z' ? 1 : 0).multiplyScalar(clip.flip ? -1 : 1);
+      const at = (site.P as any)[clip.axis] + clip.off;
+      c.R.clippingPlanes = [new THREE.Plane(n, -n.dot(new THREE.Vector3(clip.axis === 'x' ? at : 0, clip.axis === 'y' ? at : 0, clip.axis === 'z' ? at : 0)))];
+    }
+    c.dirty = true;
+  }, [clip, site]);
   useEffect(() => {
     const cv = cvRef.current!;
     let R: THREE.WebGLRenderer;

@@ -115,3 +115,68 @@ for (const [W, H] of [[1366, 768], [1600, 900], [1920, 1080]] as const) {
     }
   });
 }
+
+test('P6-06 חיתוך תצוגה X/Y/Z: משנה את התצוגה בלבד, ביטול משחזר, הנתונים לא משתנים', async ({ page }) => {
+  await openStudio(page);
+  const snap = async () => (await page.getByTestId('ds-canvas').screenshot()).toString('base64');
+  const state = () => page.evaluate(() => JSON.stringify((window as any).__ksp.store.state.derived.byId.size));
+  const s0 = await snap(), n0 = await state();
+  for (const a of ['x', 'y', 'z']) {
+    if (!(await page.getByTestId(`ds-clip-${a}`).count())) await page.getByTestId('ds-clip-toggle').click();
+    await page.getByTestId(`ds-clip-${a}`).click();
+    await expect(page.getByTestId(`ds-clip-${a}`)).toHaveAttribute('aria-pressed', 'true');
+    await page.getByTestId('ds-clip-off').fill('-60');
+    await expect(page.getByTestId('ds-clip-val')).toHaveText('-60 mm');
+    await page.waitForTimeout(250);
+    expect(await snap(), `חיתוך ${a} לא שינה את התמונה`).not.toBe(s0);
+    await page.getByTestId('ds-clip-flip').click();
+    await page.waitForTimeout(250);
+    await page.getByTestId('ds-clip-off-btn').click();
+    await expect(page.getByTestId('ds-clip-off')).toHaveCount(0);
+  }
+  await page.getByTestId('ds-clip-toggle').click(); // סגירת החלונית
+  await expect(page.getByTestId('ds-clip-x')).toHaveCount(0);
+  await page.waitForTimeout(300);
+  // אחרי ביטול החיתוך התמונה חוזרת למקור (עד רעש החלקה): שיעור פיקסלים שונים < 0.5%
+  const diff = await page.evaluate(async ([a, b]) => {
+    const load = (x: string) => new Promise<ImageData>((ok) => { const i = new Image(); i.onload = () => { const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const g = c.getContext('2d')!; g.drawImage(i, 0, 0); ok(g.getImageData(0, 0, i.width, i.height)); }; i.src = 'data:image/png;base64,' + x; });
+    const A = await load(a), B = await load(b); let d = 0;
+    for (let i = 0; i < A.data.length; i += 4) if (Math.abs(A.data[i] - B.data[i]) + Math.abs(A.data[i + 1] - B.data[i + 1]) + Math.abs(A.data[i + 2] - B.data[i + 2]) > 48) d++;
+    return d / (A.data.length / 4);
+  }, [s0, await snap()]);
+  expect(diff, 'שיעור פיקסלים שונים אחרי ביטול').toBeLessThan(0.005);
+  expect(await state()).toBe(n0);
+});
+
+test('P6-07 קיצורי מקלדת: H מסתיר/מציג, I מבודד, לא נלקחים משדה טקסט, Ctrl+Enter פותח בדיקת החלה', async ({ page }) => {
+  await openStudio(page);
+  const id = await pick(page, 'plate');
+  const eye = page.getByTestId(`t5-eye-${id}`);
+  await expect(eye).toHaveAttribute('aria-pressed', 'false');
+  await page.keyboard.press('h');
+  await expect(eye).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('h');
+  await expect(eye).toHaveAttribute('aria-pressed', 'false');
+  // I מבודד: לפחות רכיב אחר אחד מוסתר
+  await page.keyboard.press('i');
+  await expect(page.locator('[data-testid^="t5-eye-"][aria-pressed="true"]').first()).toBeVisible();
+  await page.keyboard.press('i');
+  await expect(page.locator('[data-testid^="t5-eye-"][aria-pressed="true"]')).toHaveCount(0);
+  // בתוך שדה טקסט האות h לא מסתירה
+  await page.getByTestId('p6-chip-w').click();
+  await page.getByTestId('p6-edit').press('Control+a');
+  await page.getByTestId('p6-edit').pressSequentially('h');
+  await expect(eye).toHaveAttribute('aria-pressed', 'false');
+  await page.getByTestId('p6-edit').press('Escape').catch(() => undefined);
+  await page.getByTestId('p6-edit').fill('');
+  await page.getByTestId('p6-edit').press('Control+z').catch(() => undefined);
+});
+
+test('P6-08 Ctrl+Enter פותח את בדיקת ההחלה (האישור הסופי נשאר ידני)', async ({ page }) => {
+  await openStudio(page);
+  await pick(page, 'plate');
+  await page.locator('body').click({ position: { x: 5, y: 5 } }).catch(() => undefined);
+  await page.keyboard.press('Control+Enter');
+  await expect(page.getByTestId('cs-review')).toBeVisible({ timeout: 8000 });
+  await expect(page.getByTestId('detail-studio')).toBeVisible();
+});
