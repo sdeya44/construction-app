@@ -15,6 +15,19 @@ describe('STUDIO-CORE חוזה', () => {
     expect(a.J1).toBeCloseTo(45, 0);
     expect([a.J2, a.J3, a.J4]).toEqual([90, 90, 90]);
   });
+  it('CORE-08 סטטוס מפגש = error גם כשהבנייה הצליחה אבל יש ממצא חומרה error (התנגשות); אזהרות בלבד אינן שגיאה', () => {
+    const a = api(); let clash = 0, warnOnly = 0;
+    for (const j of a.listJoints()) for (const c of a.listConnectors(j.id).filter((x) => x.fits)) {
+      const doc = a.getConnector(c.id)!, r = a.build(j.id, doc), hasErr = r.issues.some((i) => i.severity === 'error');
+      a.apply(j.id, doc);
+      const st = a.listJoints().find((x) => x.id === j.id)!.status;
+      expect(st).toBe(!r.ok || hasErr ? 'error' : 'has');
+      if (r.ok && hasErr) clash++; if (r.ok && !hasErr && r.issues.length) warnOnly++;
+      a.clear(j.id);
+    }
+    expect(clash).toBeGreaterThan(0); // לפחות מחבר אחד שנבנה אך עם שגיאת התנגשות (למשל J2/preset-fin)
+    expect(warnOnly).toBeGreaterThan(0);
+  });
   it('CORE-02 כל מחבר שמתאים נבנה בלי שגיאות, ו-DTO הוא JSON טהור', () => {
     const a = api(); const bad: string[] = [];
     for (const j of a.listJoints()) for (const c of a.listConnectors(j.id).filter((x) => x.fits)) {

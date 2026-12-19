@@ -44,7 +44,7 @@ export function createEngineStudio(storage: Storage = memoryStorage()): StudioAp
   const applied = (jid: string): ConnectorDoc | null => { const s = storage.get('applied:' + jid); return s ? JSON.parse(s) : null; };
   const site = (jid: string) => { const s = sites.get(jid); if (!s) throw new Error('מפגש לא קיים: ' + jid); return s.site; };
   const run = (jid: string, doc: ConnectorDoc): DetailResult => buildDetail(site(jid), doc);
-  const statusOf = (jid: string): JointDTO['status'] => { const a = applied(jid); if (!a) return 'none'; return Object.keys(run(jid, a).errors).length ? 'error' : 'has'; };
+  const statusOf = (jid: string): JointDTO['status'] => { const a = applied(jid); if (!a) return 'none'; const r = run(jid, a); return Object.keys(r.errors).length || r.issues.some((i) => i.severity === 'error') ? 'error' : 'has'; };
 
   const dto = (r: DetailResult): BuildDTO => {
     const q = connQuantities(r, (id) => id);
