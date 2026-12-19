@@ -3,6 +3,9 @@ import { useReducer } from 'react'
 import type { ConnectorDoc, JointDTO } from '../studio-core/contract'
 import { createMock, type CatalogApi } from './mock'
 import './style.css'
+import { Editor } from './Editor'
+import { createEngineStudio } from '../studio-core/engine-adapter'
+import type { StudioApi } from '../studio-core/contract'
 
 type State = {
   joint?: string
@@ -22,7 +25,7 @@ function Profiles({ joint }: { joint: JointDTO }) {
   return <small><bdi>{joint.main.profile}</bdi> · <bdi>{joint.host?.profile ?? 'קצה חופשי'}</bdi></small>
 }
 
-function Studio({ api }: { api: CatalogApi }) {
+function Studio({ api }: { api: CatalogApi & Pick<StudioApi, 'build'> }) {
   const [s, set] = useReducer((state: State, patch: Partial<State>) =>
     ({ ...state, message: '', ...patch }), initial)
   const joints = api.listJoints()
@@ -47,7 +50,7 @@ function Studio({ api }: { api: CatalogApi }) {
   return <>
     <header><strong><span aria-hidden="true">◈</span> סטודיו מחברים</strong>
       <small>סביבת הדגמה</small></header>
-    <main>
+    <main className={d ? "workspace" : undefined}>
       {j && <nav><button onClick={() => navigate({})}>→ כל המפגשים</button>
         {d && <button onClick={() => navigate({ joint: j.id })}>ספריית המחברים</button>}</nav>}
       <p className="step">{!j ? 'שלב 1 · בחירת מפגש' : !d ? 'שלב 2 · ספריית מחברים' :
@@ -64,11 +67,8 @@ function Studio({ api }: { api: CatalogApi }) {
           <small>{Math.abs(row.angleDeg) <= 360 ? <bdi>{row.angleDeg}°</bdi> : 'זווית לא תקינה'}</small>
           <span className={row.status}>{statuses[row.status]}</span><span>←</span>
         </button>)}</section>
-      </> : d ? <article>
-        <h2>{d.name}</h2>
-        <label>תיאור החיבור<textarea value={d.note ?? ''} onChange={e =>
-          set({ draft: { ...d, note: e.target.value }, dirty: true })}/></label>
-        <footer>
+      </> : d ? <>
+        <Editor joint={j.id} doc={d} build={api.build} change={(draft,dirty) => set({ draft,dirty })}>
           {s.mode === 'copy' && <button className="primary" onClick={() => attempt(() => {
             api.saveConnector(d)
             set({ draft: undefined, dirty: false, query: '', message: 'העותק נשמר בספרייה' })
@@ -78,9 +78,9 @@ function Studio({ api }: { api: CatalogApi }) {
             api.apply(j.id, d)
             set({ draft: undefined, dirty: false, message: 'החיבור הוחל על המפגש' })
           })}>החל על המפגש</button>
-          <button onClick={() => navigate({ joint: j.id })}>חזרה לספרייה</button>
-        </footer>
-      </article> : <>
+        </Editor>
+        <button onClick={() => navigate({ joint: j.id })}>חזרה לספרייה</button>
+      </> : <>
         {applied && <aside><strong>מחובר · {applied.name}</strong>
           <button onClick={() => set({ draft: applied, mode: 'edit' })}>עריכת חיבור קיים</button>
           <button onClick={() => attempt(() => {
@@ -120,4 +120,4 @@ function Studio({ api }: { api: CatalogApi }) {
   </>
 }
 
-createRoot(document.getElementById('root')!).render(<Studio api={createMock()}/>)
+createRoot(document.getElementById('root')!).render(<Studio api={{ ...createMock(), build:createEngineStudio().build }}/>)
