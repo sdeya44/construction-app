@@ -56,6 +56,14 @@ export interface BuildDTO {
   quantities: QuantitiesDTO;
 }
 
+export interface ReviewDTO {
+  /** true = apply ייכשל תמיד (שגיאת בנייה או ממצא error) */
+  blocked: boolean;
+  warnings: { code: string; message: string }[];
+  /** נדרש ל-apply כש-warnings לא ריק. משתנה עם כל שינוי במסמך, במפגש או בממצאים — אישור ישן לא תקף */
+  token: string;
+}
+
 export interface Loads { V: number; N: number; steel: 'S235' | 'S275' | 'S355' }
 
 export interface StudioApi {
@@ -74,7 +82,9 @@ export interface StudioApi {
   sheetSvg(jointId: string, doc: ConnectorDoc): string;
   // ── שמירה ──
   /** חיבור חדש / עריכה: מחיל מסמך על המפגש */
-  apply(jointId: string, doc: ConnectorDoc): void;
+  apply(jointId: string, doc: ConnectorDoc, ackToken?: string): void;
+  /** סקירה לפני החלה: חסימה, האזהרות, ואסימון אישור קשור למסמך ולממצאים כפי שהם עכשיו */
+  review(jointId: string, doc: ConnectorDoc): ReviewDTO;
   /** הסרת המחבר מהמפגש */
   clear(jointId: string): void;
   /** שכפול: יוצר מחבר משתמש חדש מהמקור (המקור לא משתנה) ומחזיר את המזהה */

@@ -26,7 +26,7 @@ function Profiles({ joint }: { joint: Pick<JointDTO,'main'|'host'> }) {
   return <small><bdi>{joint.main.profile}</bdi> · <bdi>{joint.host?.profile ?? 'קצה חופשי'}</bdi></small>
 }
 
-function Studio({ api }: { api: CatalogApi & Pick<StudioApi, 'build'> }) {
+function Studio({ api }: { api: CatalogApi & Pick<StudioApi, 'build' | 'review'> }) {
   const [s, set] = useReducer((state: State, patch: Partial<State>) =>
     ({ ...state, message: '', ...patch }), initial)
   const d = s.draft
@@ -100,7 +100,7 @@ function Studio({ api }: { api: CatalogApi & Pick<StudioApi, 'build'> }) {
                 review.warnings.map(w => w.message).join('\n')
             ].filter(Boolean).join('\n')
             if (prompt && !confirm(prompt+'\nלהחיל את החיבור על המפגש?')) return
-            api.apply(j.id, d)
+            api.apply(j.id, d, api.review(j.id, d).token)
             set({ draft: undefined, dirty: false, message: 'החיבור הוחל על המפגש' })
           })}>החל על המפגש</button>
         </Editor>
@@ -147,4 +147,5 @@ function Studio({ api }: { api: CatalogApi & Pick<StudioApi, 'build'> }) {
   </>
 }
 
-createRoot(document.getElementById('root')!).render(<Studio api={{ ...createMock(), build:createEngineStudio().build }}/>)
+const engine = createEngineStudio()
+createRoot(document.getElementById('root')!).render(<Studio api={{ ...createMock(), build:engine.build, review:engine.review }}/>)

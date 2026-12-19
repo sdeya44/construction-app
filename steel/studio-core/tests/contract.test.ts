@@ -22,10 +22,29 @@ describe('STUDIO-CORE חוזה', () => {
       const doc = a.getConnector(c.id)!, r = a.build(j.id, doc), bad = !r.ok || r.issues.some((i) => i.severity === 'error');
       const before = JSON.stringify(a.getApplied(j.id));
       if (bad) { expect(() => a.apply(j.id, doc)).toThrow(/ההחלה נחסמה/); expect(JSON.stringify(a.getApplied(j.id))).toBe(before); blocked++; }
-      else { a.apply(j.id, doc); expect(a.getApplied(j.id)!.id).toBe(c.id); allowed++; if (r.issues.length) warnOnly++; }
+      else { const rv = a.review(j.id, doc); expect(rv.blocked).toBe(false); a.apply(j.id, doc, rv.token); expect(a.getApplied(j.id)!.id).toBe(c.id); allowed++; if (r.issues.length) warnOnly++; }
       if (j.id !== 'J1') a.clear(j.id);
     }
     expect(blocked).toBeGreaterThan(0); expect(allowed).toBeGreaterThan(0); expect(warnOnly).toBeGreaterThan(0);
+  });
+  it('CORE-10 אישור אזהרות: בלי token/עם token ישן — נחסם; token נכון — מוחל; שינוי במסמך או במפגש מבטל; חסום תמיד חסום', () => {
+    const a = api(); let tested = 0;
+    for (const j of a.listJoints()) for (const c of a.listConnectors(j.id).filter((x) => x.fits)) {
+      const doc = a.getConnector(c.id)!, rv = a.review(j.id, doc);
+      if (rv.blocked) { expect(() => a.apply(j.id, doc, rv.token)).toThrow(/נחסמה/); continue; }
+      if (!rv.warnings.length) { a.apply(j.id, doc); a.clear(j.id); continue; } // בלי אזהרות — אין צורך באישור
+      tested++;
+      expect(() => a.apply(j.id, doc)).toThrow(/אישור אזהרות/);
+      expect(() => a.apply(j.id, doc, 'x')).toThrow(/אישור אזהרות/);
+      const changed = { ...doc, note: (doc.note ?? '') + ' ·' };
+      expect(a.review(j.id, changed).token).not.toBe(rv.token);
+      expect(() => a.apply(j.id, changed, rv.token)).toThrow(/אישור אזהרות/);
+      const other = a.listJoints().find((x) => x.id !== j.id)!.id;
+      expect(a.review(other, doc).token).not.toBe(rv.token);
+      expect(a.getApplied(j.id)).toBeNull();
+      a.apply(j.id, doc, rv.token); expect(a.getApplied(j.id)!.id).toBe(c.id); a.clear(j.id);
+    }
+    expect(tested).toBeGreaterThan(0);
   });
   it('CORE-09 סטטוס error לחיבור שמור שנחסם היום (נתון ישן): מחושב מחדש בטעינה, והמסמך נשאר לתיקון', () => {
     const st = memoryStorage(), a = createEngineStudio(st), j = a.listJoints().find((x) => a.listConnectors(x.id).some((c) => c.id === 'preset-fin' && c.fits) && !a.build(x.id, a.getConnector('preset-fin')!).ok === false && a.build(x.id, a.getConnector('preset-fin')!).issues.some((i) => i.severity === 'error'));

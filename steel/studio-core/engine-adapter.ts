@@ -11,7 +11,7 @@ import { checkConn } from '../src/geometry/connCheck';
 import { connSheetSvg } from '../src/geometry/connSheet';
 import { v3 } from '../src/core/vec';
 import type { Member } from '../src/model/types';
-import type { BuildDTO, CheckDTO, ConnectorDoc, ConnectorSummary, JointDTO, Loads, StudioApi } from './contract';
+import type { BuildDTO, CheckDTO, ConnectorDoc, ConnectorSummary, JointDTO, Loads, ReviewDTO, StudioApi } from './contract';
 
 export interface Storage { get(k: string): string | null; set(k: string, v: string): void }
 export const memoryStorage = (): Storage => { const m = new Map<string, string>(); return { get: (k) => m.get(k) ?? null, set: (k, v) => void m.set(k, v) }; };
@@ -36,6 +36,8 @@ function buildScenario() {
   return { sites: new Map(raw.filter((r) => r[2]).map((r) => [r[0], { label: r[1], site: r[2]! }])) };
 }
 
+const hash = (str: string): string => { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); };
+
 export function createEngineStudio(storage: Storage = memoryStorage()): StudioApi {
   const { sites } = buildScenario();
   const lib = detailPresets();
@@ -46,6 +48,11 @@ export function createEngineStudio(storage: Storage = memoryStorage()): StudioAp
   const run = (jid: string, doc: ConnectorDoc): DetailResult => buildDetail(site(jid), doc);
   const statusOf = (jid: string): JointDTO['status'] => { const a = applied(jid); if (!a) return 'none'; const r = run(jid, a); return Object.keys(r.errors).length || r.issues.some((i) => i.severity === 'error') ? 'error' : 'has'; };
 
+  const reviewOf = (jid: string, doc: ConnectorDoc): ReviewDTO => {
+    const r = run(jid, doc), warnings = r.issues.filter((i) => i.severity === 'warning').map((i) => ({ code: i.code, message: i.message }));
+    const blocked = Object.keys(r.errors).length > 0 || r.issues.some((i) => i.severity === 'error');
+    return { blocked, warnings, token: hash(JSON.stringify({ jid, doc, warnings })) };
+  };
   const dto = (r: DetailResult): BuildDTO => {
     const q = connQuantities(r, (id) => id);
     return {
@@ -77,10 +84,14 @@ export function createEngineStudio(storage: Storage = memoryStorage()): StudioAp
     build: (jid, doc) => dto(run(jid, doc)),
     check: (jid, doc, loads: Loads): CheckDTO => { const c = checkConn(doc, run(jid, doc), loads); return { rows: c.rows.map((r) => ({ id: r.id, label: r.label, demand: r.demand, capacity: r.capacity, util: r.util })), maxUtil: c.maxUtil, ok: c.ok, warnings: c.warnings, verified: c.verified }; },
     sheetSvg: (jid, doc) => connSheetSvg(doc, run(jid, doc), { title: doc.name }),
-    apply: (jid, doc) => {
+    review: (jid, doc) => reviewOf(jid, doc),
+    apply: (jid, doc, ackToken) => {
       const r = run(jid, doc), errs = Object.keys(r.errors), clash = r.issues.filter((i) => i.severity === 'error');
       if (errs.length || clash.length) throw new Error(`ההחלה נחסמה: ${errs.length} שגיאות בנייה, ${clash.length} ממצאי שגיאה (למשל התנגשות). תקן ושמור כטיוטה (saveConnector), ואז החל שוב.`);
-      storage.set('applied:' + jid, JSON.stringify(doc)); },
+      const rv = reviewOf(jid, doc);
+      if (rv.warnings.length && ackToken !== rv.token) throw new Error(`נדרש אישור אזהרות (${rv.warnings.length}) לפני ההחלה. קרא review() והעבר את ה-token אחרי שהמשתמש אישר; שינוי במסמך או בממצאים מבטל אישור קודם.`);
+      site(jid); storage.set('applied:' + jid, JSON.stringify(doc));
+    },
     clear: (jid) => { site(jid); storage.set('applied:' + jid, ''); },
     duplicate: (id, newName) => {
       const src = lib.find((d) => d.id === id) ?? getUser(id); if (!src) throw new Error('מחבר לא קיים: ' + id);
