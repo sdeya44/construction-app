@@ -1,0 +1,66 @@
+.workspace { width:min(1480px,96%); margin:18px auto }
+body:has(.workspace) header { padding:9px 2% }
+.workspace .step { color:#00645c }
+.workspace nav { margin:0 0 10px }
+.workspace h1 { display:inline; font-size:26px; margin-left:14px }
+.workspace > small,.workspace .step { display:inline; margin-left:14px }
+.editor { margin:16px 0; box-shadow:0 6px 22px #1637460b }
+.tools,.tools fieldset,.tabs,.totals { display:flex; align-items:center; flex-wrap:wrap; gap:8px }
+.tools,.totals { padding:12px 18px }
+.tools h2 { margin:0 0 0 auto; font-size:19px }
+.tools fieldset { border:none; padding:0; margin:0 }
+.editor button { padding:7px 12px; font-size:15px }
+.bench { display:grid; grid-template-columns:205px minmax(0,1fr) 285px; height:clamp(375px,calc(100dvh - 310px),850px); border-block:1px solid #d9e3e6 }
+.tree,.properties { overflow:auto; padding:14px; scrollbar-width:thin }
+.editor h3 { font-size:16px; margin:4px 0 12px }
+.tree button { width:100%; display:block; text-align:right; border:1px solid transparent; margin-bottom:4px }
+.editor [aria-pressed=true] { background:#d9f4f0; color:#005e59; border-color:#6dbdb4 }
+.viewport,.empty { position:relative; min-width:0; background:radial-gradient(#bdd0db80 .8px,transparent .9px) 0 0/18px 18px,#eaf0f4 }
+.viewport canvas { width:100%; height:100%; display:block; cursor:grab; position:absolute; inset:0 }
+.viewport canvas:active { cursor:grabbing }
+.viewport button { position:absolute; top:12px; left:12px }
+.viewport small { position:absolute; bottom:10px; width:100%; text-align:center; pointer-events:none }
+.tabs { margin:0 0 12px }
+.tabs button { flex:1 }
+.field { display:block; margin-bottom:12px }
+.properties label,.properties summary { font-size:15px; font-weight:bold }
+.properties summary { cursor:pointer; padding:7px 0 }
+.properties details { border-bottom:1px solid #d9e3e6 }
+.properties input:not([type=checkbox]),.properties select,.properties textarea {
+  width:100%; display:block; margin:4px 0; font:16px Arial; padding:8px; border:1px solid #b8cbd3; border-radius:6px; background:white; color:#14374a
+}
+.properties input[type=number] { direction:ltr; text-align:right }
+.properties input[type=checkbox] { margin-right:10px }
+.editor [role=alert],.empty { padding:14px; background:#fff3eb; color:#943911 }
+.totals { gap:24px; font-size:14px; color:#486172 }
+.totals strong { color:#142f40; margin-right:6px; font-size:17px }
+.editor > small { padding:4px 16px }
+.workspace .angleNote,.warning { color:#844500 }
+aside.error { background:#fff0ec }
+aside.warning { background:#fff4d8 }
+.diagnostics { border-top:1px solid #d9e3e6; font-weight:normal }
+.editor .verdict,.editor .verdict[role=alert] { display:flex; align-items:center; flex-wrap:wrap; gap:4px 18px; padding:9px 16px; background:#ecf8f5 }
+.editor .error .verdict[role=alert] { background:#ffede7; color:#862e19 }
+.editor .warning .verdict { background:#fff4d8 }
+.verdict small { margin-right:auto; color:#374f5b }
+.fieldError,.findings { padding:6px 16px; border-top:1px solid #e1e8eb; font-size:15px }
+.findings summary { cursor:pointer; font-weight:bold }
+.findings ol { max-height:126px; overflow:auto; padding-right:24px; margin:6px 0; color:#253f50 }
+.findings li { padding:4px; border-bottom:1px solid #e8eef0 }
+.findings.info { color:#425b69 }
+.editor button.primary:disabled { background:#647583; opacity:1; cursor:not-allowed }
+@media(max-width:920px) {
+  .bench { grid-template-columns:minmax(0,1fr) 245px; height:auto }
+  .tree { grid-column:1/-1; display:flex; overflow-x:auto; gap:5px; padding:8px }
+  .tree h3 { display:none }
+  .tree button { flex:0 0 auto; width:auto; white-space:nowrap }
+  .properties,.viewport { height:440px }
+}
+@media(max-width:650px) {
+  .bench { display:block }
+  .viewport { height:330px }
+  .properties { height:auto; max-height:45vh; border-top:1px solid #b8cbd3 }
+  .tools h2 { width:100% }
+  .totals { gap:8px 14px }
+  .viewport small { font-size:12px }
+}
