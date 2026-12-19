@@ -10,6 +10,11 @@ describe('STUDIO-CORE חוזה', () => {
     expect(j.every((x) => x.status === 'none')).toBe(true);
     expect(j[3]!.host).toBeNull();
   });
+  it('CORE-07 זוויות המפגשים בדוגמה במעלות: אלכסון 45°, שאר המפגשים 90°', () => {
+    const a = Object.fromEntries(api().listJoints().map((j) => [j.id, j.angleDeg]));
+    expect(a.J1).toBeCloseTo(45, 0);
+    expect([a.J2, a.J3, a.J4]).toEqual([90, 90, 90]);
+  });
   it('CORE-02 כל מחבר שמתאים נבנה בלי שגיאות, ו-DTO הוא JSON טהור', () => {
     const a = api(); const bad: string[] = [];
     for (const j of a.listJoints()) for (const c of a.listConnectors(j.id).filter((x) => x.fits)) {

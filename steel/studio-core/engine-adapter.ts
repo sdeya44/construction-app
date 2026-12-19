@@ -62,7 +62,7 @@ export function createEngineStudio(storage: Storage = memoryStorage()): StudioAp
 
   return {
     listJoints: () => [...sites].map(([id, { label, site: s }]) => ({
-      id, label, end: s.end, angleDeg: round((s.ang * 180) / Math.PI),
+      id, label, end: s.end, angleDeg: round(s.ang),
       main: { id: s.main.id, profile: s.main.profile, label: s.main.label },
       host: s.host ? { id: s.host.id, profile: s.host.profile, label: s.host.label } : null,
       status: statusOf(id), connectorId: applied(id)?.id,
