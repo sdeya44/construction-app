@@ -15,18 +15,25 @@ describe('STUDIO-CORE חוזה', () => {
     expect(a.J1).toBeCloseTo(45, 0);
     expect([a.J2, a.J3, a.J4]).toEqual([90, 90, 90]);
   });
-  it('CORE-08 סטטוס מפגש = error גם כשהבנייה הצליחה אבל יש ממצא חומרה error (התנגשות); אזהרות בלבד אינן שגיאה', () => {
-    const a = api(); let clash = 0, warnOnly = 0;
+  it('CORE-08 apply נחסם כשיש שגיאת בנייה או ממצא error, ולא דורס חיבור קודם; אזהרות בלבד אינן חוסמות', () => {
+    const a = api(); let blocked = 0, allowed = 0, warnOnly = 0;
+    a.apply('J1', a.getConnector('preset-flange')!);
     for (const j of a.listJoints()) for (const c of a.listConnectors(j.id).filter((x) => x.fits)) {
-      const doc = a.getConnector(c.id)!, r = a.build(j.id, doc), hasErr = r.issues.some((i) => i.severity === 'error');
-      a.apply(j.id, doc);
-      const st = a.listJoints().find((x) => x.id === j.id)!.status;
-      expect(st).toBe(!r.ok || hasErr ? 'error' : 'has');
-      if (r.ok && hasErr) clash++; if (r.ok && !hasErr && r.issues.length) warnOnly++;
-      a.clear(j.id);
+      const doc = a.getConnector(c.id)!, r = a.build(j.id, doc), bad = !r.ok || r.issues.some((i) => i.severity === 'error');
+      const before = JSON.stringify(a.getApplied(j.id));
+      if (bad) { expect(() => a.apply(j.id, doc)).toThrow(/ההחלה נחסמה/); expect(JSON.stringify(a.getApplied(j.id))).toBe(before); blocked++; }
+      else { a.apply(j.id, doc); expect(a.getApplied(j.id)!.id).toBe(c.id); allowed++; if (r.issues.length) warnOnly++; }
+      if (j.id !== 'J1') a.clear(j.id);
     }
-    expect(clash).toBeGreaterThan(0); // לפחות מחבר אחד שנבנה אך עם שגיאת התנגשות (למשל J2/preset-fin)
-    expect(warnOnly).toBeGreaterThan(0);
+    expect(blocked).toBeGreaterThan(0); expect(allowed).toBeGreaterThan(0); expect(warnOnly).toBeGreaterThan(0);
+  });
+  it('CORE-09 סטטוס error לחיבור שמור שנחסם היום (נתון ישן): מחושב מחדש בטעינה, והמסמך נשאר לתיקון', () => {
+    const st = memoryStorage(), a = createEngineStudio(st), j = a.listJoints().find((x) => a.listConnectors(x.id).some((c) => c.id === 'preset-fin' && c.fits) && !a.build(x.id, a.getConnector('preset-fin')!).ok === false && a.build(x.id, a.getConnector('preset-fin')!).issues.some((i) => i.severity === 'error'));
+    expect(j).toBeTruthy();
+    st.set('applied:' + j!.id, JSON.stringify(a.getConnector('preset-fin')));
+    const b = createEngineStudio(st);
+    expect(b.listJoints().find((x) => x.id === j!.id)!.status).toBe('error');
+    expect(b.getApplied(j!.id)!.id).toBe('preset-fin');
   });
   it('CORE-02 כל מחבר שמתאים נבנה בלי שגיאות, ו-DTO הוא JSON טהור', () => {
     const a = api(); const bad: string[] = [];

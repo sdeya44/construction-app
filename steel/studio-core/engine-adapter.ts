@@ -77,7 +77,10 @@ export function createEngineStudio(storage: Storage = memoryStorage()): StudioAp
     build: (jid, doc) => dto(run(jid, doc)),
     check: (jid, doc, loads: Loads): CheckDTO => { const c = checkConn(doc, run(jid, doc), loads); return { rows: c.rows.map((r) => ({ id: r.id, label: r.label, demand: r.demand, capacity: r.capacity, util: r.util })), maxUtil: c.maxUtil, ok: c.ok, warnings: c.warnings, verified: c.verified }; },
     sheetSvg: (jid, doc) => connSheetSvg(doc, run(jid, doc), { title: doc.name }),
-    apply: (jid, doc) => { site(jid); storage.set('applied:' + jid, JSON.stringify(doc)); },
+    apply: (jid, doc) => {
+      const r = run(jid, doc), errs = Object.keys(r.errors), clash = r.issues.filter((i) => i.severity === 'error');
+      if (errs.length || clash.length) throw new Error(`ההחלה נחסמה: ${errs.length} שגיאות בנייה, ${clash.length} ממצאי שגיאה (למשל התנגשות). תקן ושמור כטיוטה (saveConnector), ואז החל שוב.`);
+      storage.set('applied:' + jid, JSON.stringify(doc)); },
     clear: (jid) => { site(jid); storage.set('applied:' + jid, ''); },
     duplicate: (id, newName) => {
       const src = lib.find((d) => d.id === id) ?? getUser(id); if (!src) throw new Error('מחבר לא קיים: ' + id);
