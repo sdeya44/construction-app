@@ -147,4 +147,9 @@ export interface StudioApi {
   duplicate(connectorId: string, newName: string): string;
   /** שמירת מחבר משתמש לספרייה (id קיים = דריסה, רק למקור 'user') */
   saveConnector(doc: ConnectorDoc): void;
+  /** מחיקת מחבר משתמש; מחבר ספרייה מוסתר (ניתן לשחזור). נחסם כל עוד הוחל על מפגש. */
+  deleteConnector(id: string): 'deleted' | 'hidden';
+  /** כמה מחברי ספרייה מוסתרים כעת */
+  hiddenCount(): number;
+  restoreHidden(): void;
 }

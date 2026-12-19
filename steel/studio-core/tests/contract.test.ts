@@ -119,3 +119,24 @@ describe('STUDIO-CORE CD_EDGE', () => {
     }
   });
 });
+
+describe('STUDIO-CORE מחיקה ועדכון', () => {
+  it('CORE-14 מחיקת מחבר משתמש, הסתרת מחבר ספרייה ושחזור; חסום כשהוחל; עדכון שומר באותו מזהה', () => {
+    const a = createEngineStudio(memoryStorage());
+    const n0 = a.listConnectors('J1').length;
+    const lib0 = a.listConnectors('J1').find((c) => c.source === 'library' && c.fits)!;
+    const id = a.duplicate(lib0.id, 'העתק בדיקה');
+    expect(a.listConnectors('J1').length).toBe(n0 + 1);
+    const doc = a.getConnector(id)!; a.saveConnector({ ...doc, name: 'העתק בדיקה מעודכן' });
+    expect(a.getConnector(id)!.name).toBe('העתק בדיקה מעודכן'); expect(a.listConnectors('J1').length).toBe(n0 + 1);
+    a.apply('J1', a.getConnector(id)!, a.review('J1', a.getConnector(id)!).token);
+    expect(() => a.deleteConnector(id)).toThrow(/מוחל/);
+    a.clear('J1');
+    expect(a.deleteConnector(id)).toBe('deleted');
+    expect(a.getConnector(id)).toBeNull(); expect(a.listConnectors('J1').length).toBe(n0);
+    expect(a.deleteConnector(lib0.id)).toBe('hidden');
+    expect(a.listConnectors('J1').some((c) => c.id === lib0.id)).toBe(false); expect(a.hiddenCount()).toBe(1);
+    a.restoreHidden(); expect(a.listConnectors('J1').some((c) => c.id === lib0.id)).toBe(true);
+    expect(() => a.deleteConnector('nope')).toThrow();
+  });
+});

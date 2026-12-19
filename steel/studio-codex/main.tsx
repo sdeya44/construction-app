@@ -11,7 +11,7 @@ import type { StudioApi } from '../studio-core/contract'
 type State = {
   joint?: string
   draft?: ConnectorDoc
-  mode?: 'new' | 'edit' | 'copy'
+  mode?: 'new' | 'edit' | 'copy' | 'userEdit'
   query: string
   all: boolean
   copyId?: string
@@ -26,7 +26,7 @@ function Profiles({ joint }: { joint: Pick<JointDTO,'main'|'host'> }) {
   return <small><bdi>{joint.main.profile}</bdi> · <bdi>{joint.host?.profile ?? 'קצה חופשי'}</bdi></small>
 }
 
-function Studio({ api }: { api: CatalogApi & Pick<StudioApi, 'build' | 'review' | 'bodies'> }) {
+function Studio({ api }: { api: CatalogApi & Pick<StudioApi, 'build' | 'review' | 'bodies' | 'deleteConnector' | 'hiddenCount' | 'restoreHidden'> }) {
   const [s, set] = useReducer((state: State, patch: Partial<State>) =>
     ({ ...state, message: '', ...patch }), initial)
   const d = s.draft
@@ -56,7 +56,7 @@ function Studio({ api }: { api: CatalogApi & Pick<StudioApi, 'build' | 'review' 
   function attempt(action: () => void) {
     try { action() } catch { set({ message: 'הפעולה נכשלה. יש לבדוק את האחסון בדפדפן.' }) }
   }
-  function open(id: string, mode: 'new' | 'copy') {
+  function open(id: string, mode: 'new' | 'copy' | 'userEdit') {
     const draft = api.getConnector(id)
     if (draft) set({ draft, mode, copyId: undefined, dirty: false })
   }
@@ -67,7 +67,7 @@ function Studio({ api }: { api: CatalogApi & Pick<StudioApi, 'build' | 'review' 
       {j && <nav><button onClick={() => navigate({})}>→ כל המפגשים</button>
         {d && <button onClick={() => navigate({ joint: j.id })}>ספריית המחברים</button>}</nav>}
       <p className="step">{!j ? 'שלב 1 · בחירת מפגש' : !d ? 'שלב 2 · ספריית מחברים' :
-        s.mode === 'copy' ? 'שכפול ועריכה' : s.mode === 'edit' ? 'עריכת חיבור קיים' : 'חיבור חדש'}</p>
+        s.mode === 'copy' ? 'שכפול ועריכה' : s.mode === 'userEdit' ? 'עריכת מחבר שלי' : s.mode === 'edit' ? 'עריכת חיבור קיים' : 'חיבור חדש'}</p>
       <h1>{j?.label ?? 'מפגשים'}</h1>
       {j && <Profiles joint={j}/>}
       {j && !(Math.abs(j.angleDeg) <= 360) && <small className="angleNote">זווית המפגש לא תקינה בנתוני המקור</small>}
@@ -83,11 +83,11 @@ function Studio({ api }: { api: CatalogApi & Pick<StudioApi, 'build' | 'review' 
         </button>)}</section>
       </> : d && review ? <>
         <Editor doc={d} review={review} context={context} change={(draft,dirty) => set({ draft,dirty })}>
-          {s.mode === 'copy' && <button className="primary" onClick={() => attempt(() => {
+          {(s.mode === 'copy' || s.mode === 'userEdit') && <button className="primary" onClick={() => attempt(() => {
             api.saveConnector(d)
             set({ draft: undefined, dirty: false, query: '', message: review.blocked ?
-              'העותק נשמר כטיוטה לתיקון בלבד ולא הוחל' : 'העותק נשמר בספרייה' })
-          })}>{review.blocked ? 'שמור כטיוטה לתיקון' : 'שמור בספרייה'}</button>}
+              'השינויים נשמרו כטיוטה לתיקון בלבד ולא הוחלו' : s.mode === 'userEdit' ? 'השינויים נשמרו במחבר' : 'העותק נשמר בספרייה' })
+          })}>{review.blocked ? 'שמור כטיוטה לתיקון' : s.mode === 'userEdit' ? 'שמור שינויים' : 'שמור בספרייה'}</button>}
           <button className="primary" disabled={review.blocked} onClick={() => attempt(() => {
             if (review.blocked) return
             const prompt = [
@@ -121,9 +121,19 @@ function Studio({ api }: { api: CatalogApi & Pick<StudioApi, 'build' | 'review' 
           <h2>{c.name}</h2><p>{c.note}</p>
           {catalogStatus.get(c.id) === 'error' && <strong className="error">נדרש תיקון לפני החלה</strong>}
           {catalogStatus.get(c.id) === 'warning' && <strong className="warning">יש אזהרות לבחינה</strong>}
-          {c.fits && <footer><button className="primary" onClick={() => open(c.id,'new')}>חיבור חדש</button>
-            <button onClick={() => set({ copyId: c.id, name: '' })}>שכפול ועריכה</button></footer>}
+          <footer>
+            {c.fits && <button className="primary" onClick={() => open(c.id,'new')}>חיבור חדש</button>}
+            {c.fits && <button onClick={() => set({ copyId: c.id, name: '' })}>שכפול ועריכה</button>}
+            {c.fits && c.source === 'user' && <button onClick={() => open(c.id,'userEdit')}>עדכון המחבר</button>}
+            <button className="danger" onClick={() => {
+              const lib = c.source !== 'user'
+              if (!confirm(lib ? `להסתיר את "${c.name}" מהספרייה? אפשר לשחזר מחברים מוסתרים.` : `למחוק את "${c.name}" לצמיתות?`)) return
+              try { const r = api.deleteConnector(c.id); set({ message: r === 'hidden' ? 'המחבר הוסתר מהספרייה' : 'המחבר נמחק' }) }
+              catch (e) { set({ message: e instanceof Error ? e.message : 'המחיקה נכשלה' }) }
+            }}>{c.source === 'user' ? 'מחיקה' : 'הסתרה מהספרייה'}</button>
+          </footer>
         </article>)}</section>
+        {api.hiddenCount() > 0 && <button onClick={() => { api.restoreHidden(); set({ message: 'מחברי הספרייה המוסתרים שוחזרו' }) }}>שחזור מחברים מוסתרים ({api.hiddenCount()})</button>}
         {!visible.length && <p>לא נמצאו מחברים לחיפוש הזה</p>}
       </>}
       {s.copyId && <dialog aria-label="שכפול ועריכה" ref={el => { if (el && !el.open) el.showModal() }}

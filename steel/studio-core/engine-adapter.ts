@@ -269,6 +269,7 @@ function detailing(r:DetailResult,doc:ConnectorDoc,full=false) {
 export function createEngineStudio(storage: Storage = memoryStorage()): StudioApi {
   const { sites, members: scenarioMembers } = buildScenario();
   const lib = detailPresets();
+  const hiddenIds = (): string[] => JSON.parse(storage.get('hidden-ids') || '[]');
   const userIds = (): string[] => JSON.parse(storage.get('user-ids') ?? '[]');
   const getUser = (id: string): ConnectorDoc | null => { const s = storage.get('user:' + id); return s ? JSON.parse(s) : null; };
   const applied = (jid: string): ConnectorDoc | null => { const s = storage.get('applied:' + jid); return s ? JSON.parse(s) : null; };
@@ -332,7 +333,7 @@ export function createEngineStudio(storage: Storage = memoryStorage()): StudioAp
     listConnectors: (jid) => {
       const s = site(jid);
       const one = (d: ConnectorDoc, source: 'library' | 'user'): ConnectorSummary => ({ id: d.id, name: d.name, note: d.note, category: catOf(d), source, fits: presetFits(d, s) });
-      return [...lib.map((d) => one(d, 'library')), ...userIds().map(getUser).filter((d): d is ConnectorDoc => !!d).map((d) => one(d, 'user'))];
+      return [...lib.filter((d) => !hiddenIds().includes(d.id)).map((d) => one(d, 'library')), ...userIds().map(getUser).filter((d): d is ConnectorDoc => !!d).map((d) => one(d, 'user'))];
     },
     getConnector: (id) => { const l = lib.find((d) => d.id === id); return l ? structuredClone(l) : getUser(id); },
     getApplied: (jid) => applied(jid),
@@ -362,6 +363,15 @@ export function createEngineStudio(storage: Storage = memoryStorage()): StudioAp
       const copy = { ...structuredClone(src), id: nid, name: newName.trim() };
       storage.set('user:' + nid, JSON.stringify(copy)); storage.set('user-ids', JSON.stringify([...userIds(), nid])); return nid;
     },
+    deleteConnector: (id) => {
+      const isLib = lib.some((d) => d.id === id);
+      if (!isLib && !userIds().includes(id)) throw new Error('מחבר לא קיים: ' + id);
+      for (const j of sites.keys()) if (applied(j)?.id === id) throw new Error('המחבר מוחל על מפגש — הסר אותו מהמפגש לפני המחיקה');
+      if (isLib) { storage.set('hidden-ids', JSON.stringify([...new Set([...hiddenIds(), id])])); return 'hidden'; }
+      storage.set('user:' + id, ''); storage.set('user-ids', JSON.stringify(userIds().filter((x) => x !== id))); return 'deleted';
+    },
+    hiddenCount: () => hiddenIds().length,
+    restoreHidden: () => storage.set('hidden-ids', '[]'),
     saveConnector: (doc) => {
       if (lib.some((d) => d.id === doc.id)) throw new Error('אי אפשר לדרוס מחבר ספרייה — שכפל קודם');
       storage.set('user:' + doc.id, JSON.stringify(doc)); if (!userIds().includes(doc.id)) storage.set('user-ids', JSON.stringify([...userIds(), doc.id]));
