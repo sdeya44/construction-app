@@ -82,3 +82,15 @@ describe('WELDSEAM-02 מנוע: ריתוך כתפר', () => {
     expect(mk([]).errors.W1).toBeTruthy();
   });
 });
+
+describe('WELDSEAM-03 לשונית בחריץ: תפר אמיתי לאורך קצוות החריץ', () => {
+  it('preset-fin: W1 הוא 4 קווים (2 צדי לשונית × 2 דפנות) באורך הכניסה, ו-W2 תפר סנפיר-מארח', () => {
+    const b = defaultBuilding(); b.kneeBraces = { ...defaultKneeBraces(), enabled: true, profile: 'RHS80x80x4', angle: 45 };
+    const d = generate(newProject('ws', b)), m = d.members.find((x) => x.id.startsWith('KB.'))!, s = findSite(d.members, m, 'start')!;
+    const r = buildDetail(s, structuredClone(detailPresets().find((x) => x.id === 'preset-fin')!) as CustomDetail);
+    const w1 = r.conn.welds.find((x) => x.id.endsWith('.W1'))!, w2 = r.conn.welds.find((x) => x.id.endsWith('.W2'))!;
+    expect(w1.seam).toHaveLength(4);
+    expect(w1.seam!.every((l) => Math.abs(len(sub(l.b, l.a)) - 80) < 0.6)).toBe(true);
+    expect(w2.seam!.length).toBeGreaterThan(0);
+  });
+});

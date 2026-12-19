@@ -662,6 +662,21 @@ export function buildDetail(site: Site, det: CustomDetail, opts: { connId?: stri
           const lines = defaultSeam(seamLines(aOn, bOn).filter((c) => c.gap === 0)); // בהמרה אוטומטית רק מגע ממשי; מרווח — בבחירה ידנית
           if (lines.length) mt = { lines, missing: 0 };
         }
+        if (!mt && autoSeam) {
+          // לשונית בחריץ של האלמנט (פלטה עומדת שנכנסת מקצהו): התפר = 4 קווים לאורך קצוות החריץ — שני צדי הלשונית × דופן עליונה/תחתונה
+          const po = det.ops.find((x) => x.id === op.part), g0 = plates.get(op.part);
+          if (po?.k === 'plate' && g0 && po.mode === 'stand' && po.ref.on === 'main' && po.ref.face === 'end' && (op.to === undefined || op.to === 'main' || op.to === s.main.id)) {
+            const off = ev(po.off, '_'), ins = -off;
+            if (ins > 1) {
+              const lines: SeamLine[] = [];
+              for (const sy of [-1, 1]) for (const sz of [-1, 1]) {
+                const a0 = add(add(add(g0.center, scale(g0.X, -g0.w / 2)), scale(g0.Y, sy * s.mh / 2)), scale(g0.Z, sz * g0.t / 2)), b0 = add(a0, scale(g0.X, ins));
+                lines.push({ a: a0, b: b0, length: ins, gap: 0, side: 'A' });
+              }
+              mt = { lines, missing: 0 };
+            }
+          }
+        }
         if (mt) {
           const Lraw = mt.lines.reduce((x, l) => x + l.length, 0), st = stitchOf(op, op.exact ? Lraw : Math.round(Lraw));
           const maxGap = Math.max(...mt.lines.map((l) => l.gap));
