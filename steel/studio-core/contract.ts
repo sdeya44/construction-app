@@ -56,7 +56,10 @@ export interface IssueDTO {
   code: string; severity: 'error'|'warning'|'info'; message: string
   memberIds: string[]; operationIds: string[]; focus?: Vec3
   depth?: number; stage?: 'beforeSlots'
+  /** CD_CONSTRAINT: מזהה האילוץ במסמך (`constraints[].id`) */
+  constraintId?: string
 }
+export interface ConstraintDTO { id: string; label: string; expr: string; ok: boolean; severity: 'error'|'warning'; message?: string; error?: string }
 export interface ApplicationDTO {
   state: 'blocked'|'confirm'|'ready'; fieldErrors: Record<string,string>
   /** מפתח השוואה לטיוטה ולממצאים, אינו אישור הנדסי או אסימון אבטחה */
@@ -90,6 +93,8 @@ export interface BuildDTO {
   /** שגיאה לפי מזהה פעולה/משתנה במסמך */
   errors: Record<string, string>;
   issues: IssueDTO[];
+  /** כל האילוצים המוצהרים של המחבר, גם אלה שמתקיימים */
+  constraints: ConstraintDTO[];
   application: ApplicationDTO;
   holes: HoleDTO[];
   plateMassBasis: 'contourBeforeDrilling';
@@ -134,6 +139,8 @@ export interface StudioApi {
   apply(jointId: string, doc: ConnectorDoc, warningKey?:string): void;
   /** סקירה לפני החלה. האסימון זהה למפתח האזהרות של אותה תוצאה כאשר נדרש אישור. */
   review(jointId: string, doc: ConnectorDoc): ReviewDTO;
+  /** אלמנטים במפגש שאפשר לקשר לתפקיד קלט (`doc.inputs[].role`): מבניים, קרובים למפגש, לא הראשי/המארח, ובמשפחת החתך המותרת */
+  listCandidates(jointId: string, role: string, doc: ConnectorDoc): MemberDTO[];
   /** הסרת המחבר מהמפגש */
   clear(jointId: string): void;
   /** שכפול: יוצר מחבר משתמש חדש מהמקור (המקור לא משתנה) ומחזיר את המזהה */

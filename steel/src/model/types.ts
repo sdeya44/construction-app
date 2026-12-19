@@ -932,6 +932,10 @@ export interface DetailParam {
  */
 export interface DetailPlane { id: string; name?: string; on: string; face: string; off: Expr }
 
+/** אילוץ מוצהר במחבר: תנאי (ביטוי; שונה מ-0 = מתקיים) עם חומרה. לא פותר — בודק ומתריע. */
+export interface DetailConstraint { id: string; label: string; expr: Expr; severity: 'error' | 'warning'; message?: string }
+/** קלט נוסף של מחבר: תפקיד (`role`) שמקושר לאלמנט במפגש. פעולות מפנות אליו כ-`member:@<role>`. */
+export interface DetailInput { role: string; label: string; required: boolean; family?: string[] }
 export interface CustomDetail {
   horizontalBrace?: boolean;
   id: string; name: string; note?: string;
@@ -945,6 +949,12 @@ export interface CustomDetail {
   family?: string;
   /** תנאי התאמה לאשף החיבורים (1.47): משפחות חתך של האלמנט ושל המארח, טווח זווית (מעלות) */
   match?: { member?: string[]; host?: string[]; angMin?: number; angMax?: number; /** רק בקצה חופשי (בלי אלמנט מארח) — למשל בסיס עמוד */ noHost?: boolean };
+  /** אילוצים מוצהרים (אופציונלי) — נבדקים אחרי חישוב המשתנים; לא מתקיים ⇒ ממצא `CD_CONSTRAINT` */
+  constraints?: DetailConstraint[];
+  /** קלטים נוספים מעבר לאלמנט הראשי והמארח (אופציונלי) — ראו `DetailInput` */
+  inputs?: DetailInput[];
+  /** מופע: תפקיד ⇒ מזהה אלמנט במפגש (נשמר עם המחבר המוחל; תבנית בספרייה בלי קישורים) */
+  bindings?: Record<string, string>;
   /** קטגוריה בספרייה (beam / cleat / …) */
   category?: string;
   /** מקור הפרט (ספרייה מיובאת): קישור, נתיב ונימוק — מידע בלבד */
@@ -985,6 +995,8 @@ export interface ValidationIssue {
   /** אלמנטים נוספים הקשורים לממצא (בהתנגשות: הצד השני) — להדגשה בתצוגה */
   relatedIds?: string[];
   field?: string;
+  /** מזהה האילוץ שלא התקיים (`CD_CONSTRAINT`) */
+  constraintId?: string;
   /** נקודת מיקוד בעולם (מ"מ), כשהמנוע יודע אותה במדויק (למשל מרכז החור בממצא מרחק שפה) */
   at?: Vec3;
   /** הצעת תיקון בלחיצה: עדכון פרמטרי פטות לסט מסוים */

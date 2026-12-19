@@ -314,6 +314,8 @@ export interface DetailResult {
   seamLines: (a: string, b: string) => import('./weldSeam').SeamLine[];
   /** אורך האלמנט מהמפגש עד הקצה (לאורך u) */
   sEnd: number;
+  /** תוצאת כל אילוץ מוצהר (גם אלה שמתקיימים) */
+  constraints: { id: string; label: string; expr: string; ok: boolean; severity: 'error' | 'warning'; message?: string; error?: string }[];
 }
 
 const r1 = (x: number) => Math.round(x * 10) / 10;
@@ -853,7 +855,13 @@ export function buildDetail(site: Site, det: CustomDetail, opts: { connId?: stri
     members: [...(s.host ? [s.host.id] : []), s.main.id, ...participants.map(m=>m.id), ...(s.mid?.partner ? [s.mid.partner] : [])], parts: [...members.filter((m) => !(m.kind === 'bolt')).map((m) => m.id), ...bolts.map((b) => b.id)],
     bolts, welds, status: 'not-verified', fixity: 'pinned', overridden: true, vents: vents.length ? vents : undefined, ...(slotCuts.length ? { slots: slotCuts } : {}), ...(connHoles ? { holes: connHoles } : {}), custom: { detailId: det.id, site: s.key },
   };
-  return { site: s, main, members, conn, issues, values: vals, errors, plates, frame, seamBody, seamMember, seamLines, sEnd };
+  const constraints: DetailResult['constraints'] = [];
+  for (const c of det.constraints ?? []) {
+    const r = tryExpr(c.expr, vals, 0), ok = !r.err && Number.isFinite(r.v) && r.v !== 0;
+    constraints.push({ id: c.id, label: c.label, expr: String(c.expr), ok, severity: c.severity, ...(c.message ? { message: c.message } : {}), ...(r.err ? { error: r.err } : {}) });
+    if (!ok) issues.push({ code: 'CD_CONSTRAINT', severity: r.err ? 'error' : c.severity, elementId: cid, constraintId: c.id, message: r.err ? `פרט ${det.name}: אילוץ "${c.label}" — ביטוי לא תקין (${r.err})` : `פרט ${det.name}: אילוץ "${c.label}" לא מתקיים${c.message ? ' — ' + c.message : ''}` });
+  }
+  return { site: s, main, members, conn, issues, values: vals, errors, plates, frame, seamBody, seamMember, seamLines, sEnd, constraints };
 }
 
 /**

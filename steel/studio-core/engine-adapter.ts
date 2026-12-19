@@ -19,6 +19,9 @@ import { decide } from './application';
 import { crossings } from './layers';
 import type { IssueDTO, Vec3, SeamPairDTO, BodyDTO, BoltDTO, HoleDTO } from './contract';
 import type { Member } from '../src/model/types';
+import { bindInputs } from './inputs';
+import { nearby, structural } from '../src/geometry/studioFaces';
+import { tryProfile } from '../src/profiles/library';
 import type { BuildDTO, CheckDTO, ConnectorDoc, ConnectorSummary, JointDTO, Loads, ReviewDTO, StudioApi } from './contract';
 
 export interface Storage { get(k: string): string | null; set(k: string, v: string): void }
@@ -47,7 +50,7 @@ function buildScenario() {
     ['J3', 'פטה ↔ קורת גג', findSite(members, pur, `x:${fr}`)],
     ['J4', 'בסיס עמוד', findSite(members, col, 'start')],
   ];
-  return { sites: new Map(raw.filter((r) => r[2]).map((r) => [r[0], { label: r[1], site: r[2]! }])) };
+  return { members, sites: new Map(raw.filter((r) => r[2]).map((r) => [r[0], { label: r[1], site: r[2]! }])) };
 }
 
 type Op = ConnectorDoc['ops'][number]
@@ -120,12 +123,16 @@ function optionsFor(r:DetailResult, doc:ConnectorDoc, part:string, to:string): S
   return {part,to,memberIds,available,candidates,matches}
 }
 
-function resolveDetail(site:Site, doc:ConnectorDoc) {
+function resolveDetail(site:Site, doc0:ConnectorDoc, others:Member[]=[]) {
+  const { doc, errors: inputErrors } = bindInputs(doc0)
+  // `others` משמש את המנוע גם לבדיקת התנגשויות — מעבירים רק אלמנטים שקושרו במפורש לקלט
+  const bound = new Set(Object.values(doc0.bindings ?? {}))
   const isSlot = (o:WeldOp) => slotPart(doc,o.part) && (!o.to || o.to === 'main')
   const manual = doc.ops.filter((o):o is WeldOp=>o.k==='weld' && !!o.seam)
   const slotOps = new Set(manual.filter(isSlot))
   const r = buildDetail(site,slotOps.size ? {...doc,ops:doc.ops.map(o=>
-    o.k==='weld' && slotOps.has(o) ? {...o,seam:undefined} : o)} : doc)
+    o.k==='weld' && slotOps.has(o) ? {...o,seam:undefined} : o)} : doc,{others:others.filter(m=>bound.has(m.id))})
+  Object.assign(r.errors,inputErrors)
   for (const op of manual) {
     const pair = optionsFor(r,doc,op.part,weldTarget(r,op))
     const matches = pair.matches.filter(m=>m.operationId===op.id)
@@ -190,7 +197,7 @@ function detailing(r:DetailResult,doc:ConnectorDoc,full=false) {
     const memberIds = [...new Set([...(i.relatedIds ?? []),...(i.elementId && byId.has(i.elementId)?[i.elementId]:[])])]
     const operationIds = [...new Set(memberIds.map(opsFor).filter((v):v is string=>!!v))]
     if (i.studioFix?.op && !operationIds.includes(i.studioFix.op)) operationIds.push(i.studioFix.op)
-    const issue:IssueDTO = {code:i.code,message:i.message,severity:i.severity,memberIds,operationIds}
+    const issue:IssueDTO = {code:i.code,message:i.message,severity:i.severity,memberIds,operationIds,...(i.constraintId?{constraintId:i.constraintId}:{})}
     const x = byId.get(memberIds[0]), y = byId.get(memberIds[1])
     if (i.at && i.code!=='CLASH') issue.focus = v3(i.at.x,i.at.y,i.at.z)
     if (i.code==='CLASH' && x && y) {
@@ -260,13 +267,13 @@ function detailing(r:DetailResult,doc:ConnectorDoc,full=false) {
 }
 
 export function createEngineStudio(storage: Storage = memoryStorage()): StudioApi {
-  const { sites } = buildScenario();
+  const { sites, members: scenarioMembers } = buildScenario();
   const lib = detailPresets();
   const userIds = (): string[] => JSON.parse(storage.get('user-ids') ?? '[]');
   const getUser = (id: string): ConnectorDoc | null => { const s = storage.get('user:' + id); return s ? JSON.parse(s) : null; };
   const applied = (jid: string): ConnectorDoc | null => { const s = storage.get('applied:' + jid); return s ? JSON.parse(s) : null; };
   const site = (jid: string) => { const s = sites.get(jid); if (!s) throw new Error('מפגש לא קיים: ' + jid); return s.site; };
-  const run = (jid: string, doc: ConnectorDoc): DetailResult => resolveDetail(site(jid),doc);
+  const run = (jid: string, doc: ConnectorDoc): DetailResult => resolveDetail(site(jid),doc,scenarioMembers);
   const statusOf = (jid: string): JointDTO['status'] => {
     try {
       const a = applied(jid)
@@ -284,7 +291,7 @@ export function createEngineStudio(storage: Storage = memoryStorage()): StudioAp
     const q = connQuantities(r, (id) => id);
     return {
       ok: Object.keys(r.errors).length === 0, errors: { ...r.errors },
-      issues, values, application, holes, bolts, plateMassBasis:'contourBeforeDrilling',
+      issues, constraints:r.constraints, values, application, holes, bolts, plateMassBasis:'contourBeforeDrilling',
       members: r.members.map((m) => ({ id: m.id, label: m.label, profile: m.profile, start: m.start, end: m.end })),
       plates: [...r.plates.values()].map((g) => ({ id: g.id, memberId:g.memberId, name: g.id, center: g.center, X: g.X, Y: g.Y, Z: g.Z, t: round(g.t), w: round(g.w), h: round(g.h), poly: g.poly })),
       welds: r.conn.welds.map((w) => ({ id: w.id, a: w.a, length: w.length, location: w.location, between: w.between, lines: (w.seam ?? []).map((l) => ({ a: l.a, b: l.b, gap: l.gap })) })),
@@ -298,7 +305,7 @@ export function createEngineStudio(storage: Storage = memoryStorage()): StudioAp
     catch (error) {
       const errors={build:error instanceof Error ? error.message : 'בניית הגאומטריה נכשלה'}
       return {ok:false,errors,application:decide(jid,doc,{},errors,[],true),
-        members:[],holes:[],bolts:[],welds:[],plates:[],issues:[],values:{},
+        members:[],holes:[],bolts:[],welds:[],plates:[],issues:[],constraints:[],values:{},
         plateMassBasis:'contourBeforeDrilling',
         quantities:{boltCount:0,plateKg:0,weldLen:0,plates:[],bolts:[],welds:[]}}
     }
@@ -329,6 +336,13 @@ export function createEngineStudio(storage: Storage = memoryStorage()): StudioAp
     },
     getConnector: (id) => { const l = lib.find((d) => d.id === id); return l ? structuredClone(l) : getUser(id); },
     getApplied: (jid) => applied(jid),
+    listCandidates: (jid, role, doc) => {
+      const s = site(jid), inp = (doc.inputs ?? []).find(i => i.role === role)
+      if (!inp) throw Error('תפקיד קלט לא מוצהר: ' + role)
+      return scenarioMembers.filter(m => m.id !== s.main.id && m.id !== s.host?.id && structural(m) && nearby(m, s.P)
+        && (!inp.family?.length || inp.family.includes(tryProfile(m.profile)?.family ?? '')))
+        .map(m => ({ id: m.id, label: m.label, profile: m.profile, start: m.start, end: m.end }))
+    },
     build, assertApplicable, review:reviewOf,
     bodies: (jid,doc) => structuredClone(detailing(run(jid,doc),doc,true).bodies),
     seamOptions: (jid,doc,part) => {
