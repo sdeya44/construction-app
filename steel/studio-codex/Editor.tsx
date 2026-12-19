@@ -1,12 +1,13 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import type { BuildDTO, ConnectorDoc, StudioApi } from '../studio-core/contract'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import type { BuildDTO, ConnectorDoc } from '../studio-core/contract'
+import type { Assessment } from './assessment'
+import { Diagnostics } from './Diagnostics'
 import { Viewport } from './Viewport'
 import './editor.css'
 
 type Props = {
   doc: ConnectorDoc
-  joint: string
-  build: StudioApi['build']
+  review: Assessment
   change: (doc: ConnectorDoc, dirty: boolean) => void
   children: ReactNode
 }
@@ -34,7 +35,7 @@ function parts(result: BuildDTO, doc: ConnectorDoc) {
   ]
 }
 
-export function Editor({ doc, joint, build, change, children }: Props) {
+export function Editor({ doc, review, change, children }: Props) {
   const [advanced,setAdvanced] = useState(false)
   const [selection,pick] = useState('')
   const tree = useRef<HTMLDivElement>(null)
@@ -65,24 +66,13 @@ export function Editor({ doc, joint, build, change, children }: Props) {
     window.addEventListener('beforeunload',warn)
     return () => window.removeEventListener('beforeunload',warn)
   },[doc])
-  const result = useMemo(() => {
-    try { return build(joint,doc) } catch { return null }
-  },[doc,build,joint])
+  const { result, errors, invalid } = review
   const list = result ? parts(result,doc) : []
   const active = list.find(p => p.id === selection) ?? list[0]
   const params = doc.params ?? []
-  const errors = new Map(Object.entries(result?.errors ?? {}))
-  for (const p of params) {
-    const v = result?.values[p.name]
-    if (p.kind === 'number' && v !== undefined &&
-        (v < (p.min ?? -Infinity) || v > (p.max ?? Infinity)))
-      errors.set(p.name,p.label+' מחוץ לטווח המותר')
-  }
-  for (const v of doc.vars) if (!v.expr.trim()) errors.set(v.name,'נדרש ערך או ביטוי')
   function variable(name: string, expr: string, group = true) {
     edit({ ...doc, vars:doc.vars.map(v => v.name === name ? { ...v,expr } : v) },group ? name : '')
   }
-  const invalid = !result?.ok || !!errors.size
   const q = result?.quantities
   return <section className="editor" onBlur={() => { editing.current = '' }}
     onKeyDown={e => {
@@ -96,9 +86,7 @@ export function Editor({ doc, joint, build, change, children }: Props) {
       <button disabled={!future.current.length} onClick={() => travel(false)}>ביצוע חוזר</button>
       {children && <fieldset disabled={invalid}>{children}</fieldset>}
     </div>
-    {invalid && <div role="alert">לא ניתן להחיל את הטיוטה. יש לתקן את הערכים.
-      {[...errors].map(([id,msg]) => <div key={id}><bdi>{id}</bdi> · {msg}</div>)}
-    </div>}
+    <Diagnostics review={review}/>
     <div className="bench">
       <div className="tree" ref={tree}>
         <h3>חלקי המחבר</h3>
@@ -169,6 +157,5 @@ export function Editor({ doc, joint, build, change, children }: Props) {
       <span>ברגים <strong>{q.boltCount}</strong></span>
       <span>אורך ריתוכים <strong>{number(q.weldLen)} מ״מ</strong></span>
     </div>}
-    {result?.issues.map((issue,i) => <small key={i}>{issue.message}</small>)}
   </section>
 }

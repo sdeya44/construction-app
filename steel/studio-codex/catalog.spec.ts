@@ -99,6 +99,7 @@ test('all matching joint and catalog combinations open with a real build', async
   const rows = page.locator('.row')
   await expect(rows).toHaveCount(4)
   let count = 0
+  let blocked = 0
   for (let i = 0; i < 4; i++) {
     await rows.nth(i).click()
     const cards = page.getByRole('button',{ name:'חיבור חדש' })
@@ -107,18 +108,61 @@ test('all matching joint and catalog combinations open with a real build', async
     for (let k = 0; k < size; k++) {
       await cards.nth(k).click()
       await expect(page.locator('.editor')).toBeVisible()
-      if (await page.getByRole('alert').count())
-        failures.push(await page.locator('.tools h2').innerText() + ' ' + await page.getByRole('alert').first().innerText())
-      else {
-        await expect(page.locator('canvas')).toBeVisible()
-        await expect(page.locator('.tree button').first()).toBeVisible()
-        await expect(page.getByText('החל על המפגש')).toBeEnabled()
+      await expect(page.locator('canvas')).toBeVisible()
+      await expect(page.locator('.tree button').first()).toBeVisible()
+      const errors = await page.locator('.findings.error li').count()
+      const apply = page.getByText('החל על המפגש')
+      if (errors) {
+        await expect(apply).toBeDisabled()
+        blocked++
+      } else {
+        await expect(apply).toBeEnabled()
       }
       count++
       await page.getByText('חזרה לספרייה').click()
     }
     await page.getByText('כל המפגשים',{exact:false}).click()
   }
-  console.log('Opened', count, 'compatible connectors')
+  console.log('Opened', count, 'compatible connectors, blocked', blocked)
+  expect(count).toBe(23)
+  expect(blocked).toBeGreaterThan(0)
   expect(failures).toEqual([])
+})
+
+test('prevent clashes, preserve repair drafts, require warning consent', async ({ page }) => {
+  test.setTimeout(60000)
+  await page.goto('/')
+  const apply = page.getByText('החל על המפגש')
+  const card = (name: string) => page.getByRole('article').filter({hasText:name})
+  await page.getByText('קורה ↔ אגף עמוד').click()
+  const fin = card('סנפיר על המארח + לשונית בחריץ')
+  await expect(fin).toContainText('נדרש תיקון לפני החלה')
+  await fin.getByText('שכפול ועריכה').click()
+  await page.getByLabel('שם חדש').fill('סנפיר לתיקון')
+  await page.getByText('צור עותק').click()
+  await expect(page.locator('.findings.error li')).toHaveCount(7)
+  await expect(page.locator('.findings.warning li')).toHaveCount(2)
+  await expect(page.getByRole('alert')).toContainText('התנגשויות · 7')
+  await expect(page.getByRole('alert')).toContainText('לא מאומת')
+  await expect(apply).toBeDisabled()
+  await expect(page.locator('canvas')).toBeVisible()
+  await page.screenshot({path:'test-results/blocked.png',fullPage:true})
+  await page.getByLabel('תיאור החיבור').fill('נדרש בירור')
+  await page.getByText('שמור כטיוטה לתיקון').click()
+  await expect(card('סנפיר לתיקון')).toContainText('נדרש בירור')
+  await page.reload()
+  await expect(page.getByRole('button',{name:/קורה ↔ אגף עמוד/})).toContainText('ללא מחבר')
+  await page.getByText('בסיס עמוד',{exact:true}).click()
+  await card('פלטה מוברגת לפני המארח').getByText('חיבור חדש').click()
+  await expect(page.locator('.findings.warning li')).toHaveCount(4)
+  await expect(page.locator('.findings.info li')).toHaveCount(1)
+  await expect(apply).toBeEnabled()
+  page.once('dialog', dialog => dialog.dismiss())
+  await apply.click()
+  await expect(apply).toBeVisible()
+  page.once('dialog', dialog => dialog.accept())
+  await apply.click()
+  await expect(page.locator('aside')).toContainText('מחובר עם אזהרות')
+  await page.reload()
+  await expect(page.getByRole('button',{name:/בסיס עמוד/})).toContainText('מחובר עם אזהרות')
 })

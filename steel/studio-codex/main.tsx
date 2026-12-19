@@ -1,5 +1,6 @@
 import { createRoot } from 'react-dom/client'
-import { useReducer } from 'react'
+import { useMemo, useReducer } from 'react'
+import { assess } from './assessment'
 import type { ConnectorDoc, JointDTO } from '../studio-core/contract'
 import { createMock, type CatalogApi } from './mock'
 import './style.css'
@@ -19,21 +20,37 @@ type State = {
   dirty: boolean
 }
 const initial: State = { query: '', all: false, name: '', message: '', dirty: false }
-const statuses = { none: 'ללא מחבר', has: 'מחובר', error: 'שגיאה' }
+const statuses = { none: 'ללא מחבר', has: 'מחובר', warning: 'מחובר עם אזהרות', error: 'נדרש תיקון' }
 
-function Profiles({ joint }: { joint: JointDTO }) {
+function Profiles({ joint }: { joint: Pick<JointDTO,'main'|'host'> }) {
   return <small><bdi>{joint.main.profile}</bdi> · <bdi>{joint.host?.profile ?? 'קצה חופשי'}</bdi></small>
 }
 
 function Studio({ api }: { api: CatalogApi & Pick<StudioApi, 'build'> }) {
   const [s, set] = useReducer((state: State, patch: Partial<State>) =>
     ({ ...state, message: '', ...patch }), initial)
-  const joints = api.listJoints()
+  const d = s.draft
+  const review = useMemo(() => d && s.joint ? assess(api.build,s.joint,d) : null,[api,d,s.joint])
+  const joints = api.listJoints().map(row => {
+    if (d || row.status === 'none' || (s.joint && s.joint !== row.id)) return row
+    const saved = api.getApplied(row.id)
+    const status = !saved || row.status === 'error' ? 'error' : assess(api.build,row.id,saved).status
+    return { ...row, status } as const
+  })
   const j = joints.find(row => row.id === s.joint)
   const items = j ? api.listConnectors(j.id) : []
+  const catalogStatus = useMemo(() => {
+    const states = new Map<string,'error'|'warning'|'has'>()
+    if (!s.joint || d) return states
+    for (const item of api.listConnectors(s.joint)) {
+      if (!item.fits) continue
+      const doc = api.getConnector(item.id)
+      if (doc) states.set(item.id,assess(api.build,s.joint,doc).status)
+    }
+    return states
+  },[api,s.joint,d])
   const applied = j && api.getApplied(j.id)
   const visible = items.filter(c => (s.all || c.fits) && c.name.includes(s.query.trim()))
-  const d = s.draft
   const invalid = !s.name.trim() ? 'נדרש שם חדש' :
     items.some(c => c.name.trim() === s.name.trim()) ? 'השם כבר קיים בספרייה' : ''
   function navigate(patch: Partial<State>) {
@@ -57,9 +74,10 @@ function Studio({ api }: { api: CatalogApi & Pick<StudioApi, 'build'> }) {
         s.mode === 'copy' ? 'שכפול ועריכה' : s.mode === 'edit' ? 'עריכת חיבור קיים' : 'חיבור חדש'}</p>
       <h1>{j?.label ?? 'מפגשים'}</h1>
       {j && <Profiles joint={j}/>}
+      {j && !(Math.abs(j.angleDeg) <= 360) && <small className="angleNote">זווית המפגש לא תקינה בנתוני המקור</small>}
       {s.message && <p role="status">{s.message}</p>}
       {!j ? <>
-        <p>{joints.length} מפגשים · {joints.filter(row => row.status === 'has').length} מחוברים</p>
+        <p>{joints.length} מפגשים · {joints.filter(row => row.status !== 'none').length} עם חיבור · {joints.filter(row => row.status === 'error').length} לתיקון</p>
         <section>{joints.map((row, i) => <button className="row" key={row.id}
           onClick={() => navigate({ joint: row.id })}>
           <span className="number">{String(i+1).padStart(2,'0')}</span>
@@ -67,21 +85,28 @@ function Studio({ api }: { api: CatalogApi & Pick<StudioApi, 'build'> }) {
           <small>{Math.abs(row.angleDeg) <= 360 ? <bdi>{row.angleDeg}°</bdi> : 'זווית לא תקינה'}</small>
           <span className={row.status}>{statuses[row.status]}</span><span>←</span>
         </button>)}</section>
-      </> : d ? <>
-        <Editor joint={j.id} doc={d} build={api.build} change={(draft,dirty) => set({ draft,dirty })}>
+      </> : d && review ? <>
+        <Editor doc={d} review={review} change={(draft,dirty) => set({ draft,dirty })}>
           {s.mode === 'copy' && <button className="primary" onClick={() => attempt(() => {
             api.saveConnector(d)
-            set({ draft: undefined, dirty: false, query: '', message: 'העותק נשמר בספרייה' })
-          })}>שמור בספרייה</button>}
-          <button className="primary" onClick={() => attempt(() => {
-            if (applied && !confirm('להחליף את החיבור המוחל במפגש?')) return
+            set({ draft: undefined, dirty: false, query: '', message: review.blocked ?
+              'העותק נשמר כטיוטה לתיקון בלבד ולא הוחל' : 'העותק נשמר בספרייה' })
+          })}>{review.blocked ? 'שמור כטיוטה לתיקון' : 'שמור בספרייה'}</button>}
+          <button className="primary" disabled={review.blocked} onClick={() => attempt(() => {
+            if (review.blocked) return
+            const prompt = [
+              applied && 'פעולה זו תחליף את החיבור הקיים במפגש.',
+              review.warnings.length > 0 && 'אזהרות שטרם נפתרו ('+review.warnings.length+')\n'+
+                review.warnings.map(w => w.message).join('\n')
+            ].filter(Boolean).join('\n')
+            if (prompt && !confirm(prompt+'\nלהחיל את החיבור על המפגש?')) return
             api.apply(j.id, d)
             set({ draft: undefined, dirty: false, message: 'החיבור הוחל על המפגש' })
           })}>החל על המפגש</button>
         </Editor>
         <button onClick={() => navigate({ joint: j.id })}>חזרה לספרייה</button>
       </> : <>
-        {applied && <aside><strong>מחובר · {applied.name}</strong>
+        {applied && <aside className={j.status}><strong>{statuses[j.status]} · {applied.name}</strong>
           <button onClick={() => set({ draft: applied, mode: 'edit' })}>עריכת חיבור קיים</button>
           <button onClick={() => attempt(() => {
             if (confirm('להסיר את החיבור מהמפגש?')) {
@@ -96,8 +121,10 @@ function Studio({ api }: { api: CatalogApi & Pick<StudioApi, 'build'> }) {
             כולל מחברים שאינם מתאימים</label>
         </div>
         <section className="cards">{visible.map(c => <article key={c.id}>
-          <small>{c.source === 'user' ? 'משתמש' : 'ספרייה'} · {c.fits ? 'מתאים למפגש' : 'לא מתאים למפגש'}</small>
+          <small>{c.source === 'user' ? 'משתמש' : 'ספרייה'} · {c.fits ? 'מתאים לפי כללי הספרייה' : 'לא מתאים למפגש'}</small>
           <h2>{c.name}</h2><p>{c.note}</p>
+          {catalogStatus.get(c.id) === 'error' && <strong className="error">נדרש תיקון לפני החלה</strong>}
+          {catalogStatus.get(c.id) === 'warning' && <strong className="warning">יש אזהרות לבחינה</strong>}
           {c.fits && <footer><button className="primary" onClick={() => open(c.id,'new')}>חיבור חדש</button>
             <button onClick={() => set({ copyId: c.id, name: '' })}>שכפול ועריכה</button></footer>}
         </article>)}</section>

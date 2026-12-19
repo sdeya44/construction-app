@@ -35,6 +35,20 @@ body:has(.workspace) header { padding:9px 2% }
 .totals { gap:24px; font-size:14px; color:#486172 }
 .totals strong { color:#142f40; margin-right:6px; font-size:17px }
 .editor > small { padding:4px 16px }
+.workspace .angleNote,.warning { color:#844500 }
+aside.error { background:#fff0ec }
+aside.warning { background:#fff4d8 }
+.diagnostics { border-top:1px solid #d9e3e6; font-weight:normal }
+.editor .verdict,.editor .verdict[role=alert] { display:flex; align-items:center; flex-wrap:wrap; gap:4px 18px; padding:9px 16px; background:#ecf8f5 }
+.editor .error .verdict[role=alert] { background:#ffede7; color:#862e19 }
+.editor .warning .verdict { background:#fff4d8 }
+.verdict small { margin-right:auto; color:#374f5b }
+.fieldError,.findings { padding:6px 16px; border-top:1px solid #e1e8eb; font-size:15px }
+.findings summary { cursor:pointer; font-weight:bold }
+.findings ol { max-height:126px; overflow:auto; padding-right:24px; margin:6px 0; color:#253f50 }
+.findings li { padding:4px; border-bottom:1px solid #e8eef0 }
+.findings.info { color:#425b69 }
+.editor button.primary:disabled { background:#647583; opacity:1; cursor:not-allowed }
 @media(max-width:920px) {
   .bench { grid-template-columns:minmax(0,1fr) 245px; height:auto }
   .tree { grid-column:1/-1; display:flex; overflow-x:auto; gap:5px; padding:8px }
