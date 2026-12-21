@@ -170,7 +170,7 @@ describe('FLG כיפוף אגף עמוד §6.2.6.4', () => {
   });
 });
 
-import { anchorTensionRd, anchorShearRd, anchorInteraction } from '../basePlate';
+import { anchorTensionRd, anchorShearRd, anchorInteraction, anchorBlowOutRd, baseShearRd } from '../basePlate';
 describe('ANC עוגנים EN 1992-4', () => {
   it('ANC-01 עוגן בודד ללא קצה, cracked: NRd,c = 8.9·√25·200^1.5/1.5; פלדה 8.8: As·fuk/1.5 (γMs=1.2·800/640=1.5)', () => {
     const r = anchorTensionRd({ d: 20, grade: '8.8', pos: [{ a: 0, p: 0 }], hef: 200, cEdge: 1e6, cracked: true, fck: 25 });
@@ -222,6 +222,24 @@ describe('ANC עוגנים EN 1992-4', () => {
       const base = { steel: 'S355' as const, V: 30, N: 0, category: 'A' as const, fck: 25, hef: 250, cEdge: 150, cracked: true };
       const t = a.handoff(j.id, d, { ...base, Nb: 100, Mj: 60 }), n = a.handoff(j.id, d, { ...base, Nb: -300, Mj: 0 });
       expect(t.markdown).toContain('אינטראקציה מתיחה+גזירה — פלדה'); expect(t.markdown).toContain('אינטראקציה מתיחה+גזירה — בטון'); expect(n.markdown).not.toContain('אינטראקציה מתיחה+גזירה'); seen = true; break; }
+    expect(seen).toBe(true);
+  });
+  it('ANC-09 blow-out: c1=80≤0.5·hef=100, dh=40, עוגן בודד: N0=8.7·c1·√Ah·√fck/1.5; c1>0.5hef → null; קבוצה n=2,s=160: ψg=√2+(1-√2)·160/320', () => {
+    const Ah = Math.PI / 4 * (1600 - 400), N0 = 8.7 * 80 * Math.sqrt(Ah) * 5;
+    expect(anchorBlowOutRd({ d: 20, dh: 40, pos: [0], hef: 200, c1: 80, fck: 25, cracked: true })).toBeCloseTo(N0 / 1.5, 3);
+    expect(anchorBlowOutRd({ d: 20, dh: 40, pos: [0], hef: 200, c1: 120, fck: 25, cracked: true })).toBeNull(); expect(anchorBlowOutRd({ d: 20, pos: [0], hef: 200, c1: 80, fck: 25, cracked: true })).toBeNull();
+    const g = anchorBlowOutRd({ d: 20, dh: 40, pos: [0, 160], hef: 200, c1: 80, fck: 25, cracked: true })!, psG = Math.SQRT2 + (1 - Math.SQRT2) * 0.5; expect(g).toBeCloseTo(N0 * (480 * 320) / (320 * 320) * psG / 1.5, 3);
+  });
+  it('ANC-10 גזירת בסיס: Ff=0.2·Nc (0 במתיחה); עוגנים נספרים רק אם חורים לא מוגדלים: min(F1,F2), αb=0.44-0.0003·640', () => {
+    const a = baseShearRd({ Nc: 100000, d: 20, grade: '8.8', nTot: 4, fits: false }); expect(a.Ff).toBe(20000); expect(a.total).toBe(20000);
+    const F2 = (0.44 - 0.0003 * 640) * 800 * 245 / 1.25, F1 = 0.6 * 800 * 245 / 1.25; expect(a.Fvb).toBeCloseTo(Math.min(F1, F2), 6);
+    expect(baseShearRd({ Nc: 100000, d: 20, grade: '8.8', nTot: 4, fits: true }).total).toBeCloseTo(20000 + 4 * Math.min(F1, F2), 6); expect(baseShearRd({ Nc: -5, d: 20, grade: '8.8', nTot: 4, fits: false }).Ff).toBe(0);
+  });
+  it('ANC-11 דוח: שורת גזירת בסיס עם V; blow-out עם dh ו-cEdge≤0.5hef; גזירה עם זרוע עם la ו-M0Rk,s', () => {
+    const a = createEngineStudio(memoryStorage()); let seen = false;
+    for (const j of a.listJoints()) { const c = a.listConnectors(j.id).find((x) => x.fits && x.id === 'lib-base-plate'); if (!c) continue; const d = a.getConnector(c.id)!;
+      const w = a.handoff(j.id, d, { steel: 'S355', V: 30, N: 0, category: 'A', fck: 25, Nb: -100, Mj: 20, hef: 250, cEdge: 100, cracked: true, dh: 50, la: 30, M0Rks: 400000, holesFit: true });
+      expect(w.markdown).toContain('גזירה בבסיס: חיכוך + עוגנים'); expect(w.markdown).toContain('blow-out'); expect(w.markdown).toContain('גזירה עם זרוע'); seen = true; break; }
     expect(seen).toBe(true);
   });
 });

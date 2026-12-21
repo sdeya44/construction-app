@@ -33,6 +33,10 @@ export function Handoff({ api, jointId, doc }: { api: StudioApi; jointId: string
       <label>מרחק לקצה בכיוון הגזירה c1 (מ"מ) <input type="number" min={0} step="any" value={inp.cV ?? 0} aria-label="מרחק לקצה בטון בכיוון הגזירה במילימטר" onChange={e => { setInp({ ...inp, cV: Math.max(0, +e.target.value || 0) }); setRes(null) }}/></label>
       <label>עובי אלמנט בטון h (מ"מ) <input type="number" min={0} step="any" value={inp.hC ?? 0} aria-label="עובי אלמנט הבטון במילימטר" onChange={e => { setInp({ ...inp, hC: Math.max(0, +e.target.value || 0) }); setRes(null) }}/></label>
       <label>k8 pry-out (מ-ETA, 0=הנחה) <input type="number" min={0} step="any" value={inp.k8 ?? 0} aria-label="מקדם k8 לפרי-אאוט" onChange={e => { setInp({ ...inp, k8: Math.max(0, +e.target.value || 0) }); setRes(null) }}/></label>
+      <label>זרוע גזירה la (מ"מ) <input type="number" min={0} step="any" value={inp.la ?? 0} aria-label="זרוע גזירה לעוגנים במילימטר" onChange={e => { setInp({ ...inp, la: Math.max(0, +e.target.value || 0) }); setRes(null) }}/></label>
+      <label>M0Rk,s עוגן (N·mm, מ-ETA) <input type="number" min={0} step="any" value={inp.M0Rks ?? 0} aria-label="מומנט כשל פלדה אופייני לעוגן מתקן ETA" onChange={e => { setInp({ ...inp, M0Rks: Math.max(0, +e.target.value || 0) }); setRes(null) }}/></label>
+      <label><input type="checkbox" checked={inp.holesFit ?? false} onChange={e => { setInp({ ...inp, holesFit: e.target.checked }); setRes(null) }}/> חורי עוגנים לא מוגדלים (נספרים בגזירת בסיס)</label>
+      <label>dh קוטר ראש עוגן (מ"מ, 0=ללא) <input type="number" min={0} step="any" value={inp.dh ?? 0} aria-label="קוטר ראש העוגן במילימטר" onChange={e => { setInp({ ...inp, dh: Math.max(0, +e.target.value || 0) }); setRes(null) }}/></label>
       <label><input type="checkbox" checked={inp.cracked ?? true} onChange={e => { setInp({ ...inp, cracked: e.target.checked }); setRes(null) }}/> בטון סדוק</label>
       <button onClick={run}>בדוק והפק דוח</button>
     </div>

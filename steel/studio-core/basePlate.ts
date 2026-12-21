@@ -3,7 +3,7 @@
  * טרום-תכן: בטון — fjd מקלט משתמש (EN 1992-1-1 לא בקבצים); עוגנים — פלדה בלבד; ללא כשל בטון וללא גזירה.
  */
 import rules from '../knowledge/rules.json';
-import { tStubRd, boltFt, type SteelName } from './capacity';
+import { tStubRd, boltFt, boltFv, type SteelName } from './capacity';
 import type { IDims } from './column';
 import type { BuildDTO } from './contract';
 import { holeGeometry } from './audit';
@@ -16,8 +16,8 @@ export interface BaseInput {
   fck: number; kj?: number; /** MPa */
   anchors: { d: number; grade: string; nPerSide: number; zT: number; m: number; e: number }; /** זרוע עוגנים עד מרכז העמוד, m ו-e ל-T-stub */
   weldA: number; N: number; M: number; /** פוזיציות עוגני צד המתיחה (a לאורך העמוד, p לרוחב) */ tPos?: { a: number; p: number }[];
-  concrete?: { hef: number; cEdge: number; cracked: boolean; dh?: number; /** גזירה: מרחק לקצה בכיוון הגזירה, עובי אלמנט הבטון, מרחק לקצים הצדדיים, k8 מ-ETA */ cV?: number; hC?: number; c2?: number; k8?: number }; /** kN (מתיחה +), kN·m */
-  V?: number; /** גזירה בבסיס, kN */
+  concrete?: { hef: number; cEdge: number; cracked: boolean; dh?: number; /** גזירה: מרחק לקצה בכיוון הגזירה, עובי אלמנט הבטון, מרחק לקצים הצדדיים, k8 מ-ETA */ cV?: number; hC?: number; c2?: number; k8?: number; /** גזירה עם זרוע: la מ"מ, M0Rk,s (N·mm, מ-ETA), αM */ la?: number; M0Rks?: number; alphaM?: number }; /** kN (מתיחה +), kN·m */
+  V?: number; /** גזירה בבסיס, kN */ holesNotOversized?: boolean; /** חורי עוגנים לא מוגדלים: עוגנים נספרים בגזירת הבסיס (§6.2.2(5)) */
 }
 export interface BaseRow { id: string; label: string; ref: string; demand: number; capacity: number; util: number; note?: string }
 export const fcdOf = (fck: number) => 1.0 * fck / 1.5;
@@ -67,6 +67,21 @@ export function anchorShearRd(a: { d: number; grade: string; nTot: number; hef: 
   }
   return { Vsteel: Vs, Vcp, Vedge: Ve, k6, k7, k8, gMs, V0c, Ac, Ac0 };
 }
+/** Blow-out (EN 1992-4 §7.2.1.8): עוגני ראש בקצה c1≤0.5hef. pos=מיקומי השורה לאורך הקצה (n עוגנים). מחזיר N או null אם לא נדרש/חסר dh */
+export function anchorBlowOutRd(a: { d: number; dh?: number; th?: number; pos: number[]; hef: number; c1: number; c2?: number; fck: number; cracked: boolean; eN?: number }): number | null {
+  if (!a.dh || a.c1 > 0.5 * a.hef) return null;
+  const dh = Math.min(a.dh, 6 * (a.th ?? Infinity) + a.d), Ah = Math.PI / 4 * (dh * dh - a.d * a.d), c1 = a.c1, c2 = a.c2 ?? 1e6, n = a.pos.length;
+  const N0 = (a.cracked ? 8.7 : 12.2) * c1 * Math.sqrt(Ah) * Math.sqrt(a.fck), c2c = Math.min(c2, 2 * c1), ps = [...a.pos].sort((m, k) => m - k), lo = ps[0] - c2c, hi = ps[n - 1] + c2c;
+  let w = 0, cur = -Infinity; for (const x of ps) { const l = Math.max(x - 2 * c1, lo), h = Math.min(x + 2 * c1, hi); w += Math.max(0, h - Math.max(l, cur)); cur = Math.max(cur, h); }
+  const s2 = n > 1 ? (ps[n - 1] - ps[0]) / (n - 1) : 0, psS = Math.min(1, 0.7 + 0.3 * c2 / (2 * c1)), psG = Math.max(1, Math.sqrt(n) + (1 - Math.sqrt(n)) * s2 / (4 * c1)), psE = 1 / (1 + 2 * (a.eN ?? 0) / (4 * c1));
+  return N0 * (w * 4 * c1) / (16 * c1 * c1) * psS * psG * psE / 1.5;
+}
+/** חוזק גזירה בבסיס EN 1993-1-8 §6.2.2(5)–(8): Ff,Rd=Cf·Nc (Cf=0.2) + n·min(F1,F2) אם חורים לא מוגדלים. N ב-N */
+export function baseShearRd(a: { Nc: number; d: number; grade: string; nTot: number; fits: boolean }): { Ff: number; Fvb: number; total: number } {
+  const [fyb, fub] = R.bolts.grades[a.grade], As = R.boltAs.values[a.d], gM2 = R.gamma.gM2, Ff = 0.2 * Math.max(0, a.Nc);
+  const F1 = boltFv(a.d, a.grade), F2 = (0.44 - 0.0003 * Math.min(Math.max(fyb, 235), 640)) * fub * As / gM2, Fvb = Math.min(F1, F2);
+  return { Ff, Fvb, total: Ff + (a.fits ? a.nTot * Fvb : 0) };
+}
 /** אינטראקציה מתיחה+גזירה EN 1992-4 §7.2.3.1 טבלה 7.3: פלדה (7.54) ריבועי; בטון — (7.55) בחזקת 1.5 או (7.56) סכום ≤1.2. מחזיר ניצולות (≤1 עובר) */
 export function anchorInteraction(nS: number, vS: number, nC: number, vC: number): { steel: number; conc: number; sum155: number; sum156: number } {
   const steel = nS * nS + vS * vS, sum155 = nC ** 1.5 + vC ** 1.5, sum156 = nC + vC;
@@ -94,12 +109,19 @@ export function basePlateChecks(i: BaseInput): { rows: BaseRow[]; notes: string[
     rows.push({ id: 'anchor-cone', label: 'עוגנים: חרוט בטון', ref: 'EN 1992-4 §7.2.1.4 (7.1)–(7.7)', demand: kN(Ft), capacity: kN(ar.Ncone), util: Ft / ar.Ncone, note: `hef=${i.concrete.hef}, Ac/Ac0=${(ar.Ac / ar.Ac0).toFixed(2)}, ψs=${ar.psi.s.toFixed(2)}, ψre=${ar.psi.re.toFixed(2)}, ${i.concrete.cracked ? 'סדוק' : 'לא סדוק'}, γMc=${ar.gMc}` });
     if (ar.Npull !== null) rows.push({ id: 'anchor-pull', label: 'עוגנים: שליפה (לחץ מתחת לראש)', ref: 'EN 1992-4 §7.2.1.5 (7.11)', demand: kN(Ft), capacity: kN(ar.Npull), util: Ft / ar.Npull, note: `dh=${i.concrete.dh}` });
     else notes.push('שליפה (pull-out) לא נבדקה: לא הוזן קוטר ראש dh');
+    const bo = anchorBlowOutRd({ d: A.d, dh: i.concrete.dh, pos: i.tPos.map((q) => q.p), hef: i.concrete.hef, c1: i.concrete.cEdge, c2: i.concrete.c2, fck: i.fck, cracked: i.concrete.cracked });
+    if (bo !== null) rows.push({ id: 'anchor-blowout', label: 'עוגנים: blow-out (פיצוץ קצה)', ref: 'EN 1992-4 §7.2.1.8 (7.25)–(7.29)', demand: kN(Ft), capacity: kN(bo), util: Ft / bo, note: `c1=${i.concrete.cEdge} ≤ 0.5·hef; עוגני ראש יצוקים; מבנה √ ב-(7.26) משוחזר (הטקסט מנוון)` });
+    else if (i.concrete.cEdge <= 0.5 * i.concrete.hef) notes.push('blow-out נדרש (c ≤ 0.5·hef) אך לא נבדק: לא הוזן dh');
     if (i.V !== undefined && i.V > 0) {
       const V = i.V * 1000, nTot = A.nPerSide * 2, sr = anchorShearRd({ d: A.d, grade: A.grade, nTot, hef: i.concrete.hef, fck: i.fck, cracked: i.concrete.cracked, NcSide: ar.Ncone, k8: i.concrete.k8, cV: i.concrete.cV, hC: i.concrete.hC, c2: i.concrete.c2, rowPos: i.tPos.map((q) => q.p) });
       rows.push({ id: 'anchor-vsteel', label: 'עוגנים: גזירה — כשל פלדה', ref: 'EN 1992-4 §7.2.2.3.1 (7.30), טבלה 4.1', demand: kN(V), capacity: kN(sr.Vsteel), util: V / sr.Vsteel, note: `k6=${sr.k6}, k7=${sr.k7} (קבוצה), γMs=${sr.gMs.toFixed(2)}, ${nTot} עוגנים; ללא זרוע (מישוק/גראוט)` });
       rows.push({ id: 'anchor-pryout', label: 'עוגנים: pry-out', ref: 'EN 1992-4 §7.2.2.4 (7.39a)', demand: kN(V), capacity: kN(sr.Vcp), util: V / sr.Vcp, note: `VRk,cp=k8·NRk,c; k8=${sr.k8}${i.concrete.k8 ? ' (קלט)' : ' (הנחה: 1 ל-hef<60, 2 ל-hef≥60; ETA קובע)'}; NRk,c = 2 צדדים` });
       if (sr.Vedge !== null) rows.push({ id: 'anchor-vedge', label: 'עוגנים: כשל קצה בטון בגזירה', ref: 'EN 1992-4 §7.2.2.5 (7.40)–(7.41), (7.48)', demand: kN(V), capacity: kN(sr.Vedge), util: V / sr.Vedge, note: `c1=${i.concrete.cV}, h=${i.concrete.hC}, Ac,V/A0c,V=${(sr.Ac! / sr.Ac0!).toFixed(2)}, ψre=1 (שמרני), ψα=1 (גזירה ניצבת לקצה), כל הגזירה על שורת הקצה` });
       else notes.push('קצה בטון בגזירה לא נבדק: לא הוזנו c1 ועובי אלמנט');
+      if (i.concrete.la && i.concrete.M0Rks) {
+        const NRds = ar.Nsteel, M = i.concrete.M0Rks * Math.max(0, 1 - Ft / NRds), VM = (i.concrete.alphaM ?? 2) * M / i.concrete.la / sr.gMs * nTot; // M0Rk,s מ-ETA לעוגן; γMs גזירה
+        rows.push({ id: 'anchor-vlever', label: 'עוגנים: גזירה עם זרוע (פלדה)', ref: 'EN 1992-4 §7.2.2.3.2 (7.37)', demand: kN(V), capacity: kN(VM), util: V / VM, note: `la=${i.concrete.la}, αM=${i.concrete.alphaM ?? 2}, M0Rk,s=${i.concrete.M0Rks} N·mm (ETA), NEd/NRd,s=${(Ft / NRds).toFixed(2)}; γMs=${sr.gMs.toFixed(2)}` });
+      }
       if (Ft > 0) {
         const nC = Math.max(Ft / ar.Ncone, ar.Npull ? Ft / ar.Npull : 0), vC = Math.max(V / sr.Vcp, sr.Vedge ? V / sr.Vedge : 0), it = anchorInteraction(Ft / ar.Nsteel, V / sr.Vsteel, nC, vC);
         rows.push({ id: 'anchor-inter-steel', label: 'עוגנים: אינטראקציה מתיחה+גזירה — פלדה', ref: 'EN 1992-4 §7.2.3.1 (7.54)', demand: Math.round(it.steel * 100) / 100, capacity: 1, util: it.steel, note: `(N/NRd,s)²+(V/VRd,s)²; N/NRd,s=${(Ft / ar.Nsteel).toFixed(2)}, V/VRd,s=${(V / sr.Vsteel).toFixed(2)}` });
@@ -107,7 +129,11 @@ export function basePlateChecks(i: BaseInput): { rows: BaseRow[]; notes: string[
       }
     } else notes.push('גזירת עוגנים (פלדה, pry-out, קצה) לא נבדקה: לא הוזנה גזירה בבסיס');
   } else notes.push('כשל בטון של עוגנים במתיחה לא נבדק: לא הוזנו hef/cEdge (EN 1992-4)');
-  notes.push('פיצול, blow-out, אינטראקציה עם זיון משלים (7.2.3.2), גזירה עם זרוע (M0Rk,s מ-ETA) בעוגנים לא נבדקו', 'גזירה בבסיס (חיכוך + עוגנים, §6.2.8.1(5)) לא נבדקה', 'fjd: αcc=1.0, γc=1.5 מומלצים (EN 1992-1-1 לא בקבצים), kj=' + (i.kj ?? 1));
+  if (i.V !== undefined && i.V > 0) {
+    const bs = baseShearRd({ Nc: Math.max(0, -i.N) * 1000, d: A.d, grade: A.grade, nTot: A.nPerSide * 2, fits: !!i.holesNotOversized }), V = i.V * 1000;
+    rows.push({ id: 'base-shear', label: 'גזירה בבסיס: חיכוך' + (i.holesNotOversized ? ' + עוגנים' : ''), ref: 'EN 1993-1-8 §6.2.2(5)–(8), (6.1)–(6.3)', demand: kN(V), capacity: kN(bs.total), util: bs.total > 0 ? V / bs.total : Infinity, note: `Ff,Rd=0.2·Nc=${kN(bs.Ff)} kN (מלט-חול; 0 במתיחה)` + (i.holesNotOversized ? `; עוגנים ${A.nPerSide * 2}×${kN(bs.Fvb)} kN` : '; עוגנים לא נספרים (חורים מוגדלים — הנחה); ללא מחברי גזירה/שפה') });
+  }
+  notes.push('פיצול בטון (7.2.1.7) לא נבדק: דורש ccr,sp ו-N0Rk,sp מ-ETA או זיון; אינטראקציה עם זיון משלים (7.2.3.2); גזירה עם זרוע רק אם הוזנו la ו-M0Rk,s מ-ETA', 'מחברי גזירה/שפה בבסיס ומעיכתם בבטון (EN 1992-1-1) לא נבדקו', 'fjd: αcc=1.0, γc=1.5 מומלצים (EN 1992-1-1 לא בקבצים), kj=' + (i.kj ?? 1));
   return { rows, notes };
 }
 

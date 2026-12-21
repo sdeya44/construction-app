@@ -11,7 +11,7 @@ import { beamFlangeCompression, columnChecks, columnFlangeBending, type ColRow, 
 import { boltFt } from './capacity';
 import { holeGeometry } from './audit';
 
-export interface HandoffInput extends CapacityInput { hef?: number; cEdge?: number; cracked?: boolean; dh?: number; cV?: number; hC?: number; c2?: number; k8?: number; fck?: number; Nb?: number; exc?: 1 | 2 | 3 | 4; Mj?: number; colConn?: 'welded' | 'endplate' }
+export interface HandoffInput extends CapacityInput { hef?: number; cEdge?: number; cracked?: boolean; dh?: number; la?: number; M0Rks?: number; alphaM?: number; holesFit?: boolean; cV?: number; hC?: number; c2?: number; k8?: number; fck?: number; Nb?: number; exc?: 1 | 2 | 3 | 4; Mj?: number; colConn?: 'welded' | 'endplate' }
 export interface HandoffProfiles { host?: (IDims & { Wel: number }) | null; main?: { h: number; tf: number; Wel?: number } | null }
 export interface HandoffResult { markdown: string; blockers: string[]; findings: AuditFinding[]; capacity: CapacityResult; ready: boolean; column: ColRow[]; base: BaseRow[] }
 const R = rules as any;
@@ -66,8 +66,8 @@ export function buildHandoff(joint: JointDTO, doc: ConnectorDoc, b: BuildDTO, in
   let baseRows: BaseRow[] = [], baseNotes: string[] = [];
   if ((inp.fck ?? 0) > 0 && b.bolts.some((x) => x.anchor)) {
     if (!profiles.host) blockers.push('פלטת בסיס: אין מידות פרופיל I/H לעמוד');
-    else { const bi = baseFromBuild(b, profiles.host, inp.steel, inp.fck!, inp.Nb ?? 0, inp.Mj ?? 0, 1, inp.hef && inp.cEdge !== undefined ? { hef: inp.hef, cEdge: inp.cEdge, cracked: inp.cracked ?? true, dh: inp.dh, cV: inp.cV, hC: inp.hC, c2: inp.c2, k8: inp.k8 } : undefined);
-      if (typeof bi !== 'string') bi.V = inp.V;
+    else { const bi = baseFromBuild(b, profiles.host, inp.steel, inp.fck!, inp.Nb ?? 0, inp.Mj ?? 0, 1, inp.hef && inp.cEdge !== undefined ? { hef: inp.hef, cEdge: inp.cEdge, cracked: inp.cracked ?? true, dh: inp.dh, cV: inp.cV, hC: inp.hC, c2: inp.c2, k8: inp.k8, la: inp.la, M0Rks: inp.M0Rks, alphaM: inp.alphaM } : undefined);
+      if (typeof bi !== 'string') { bi.V = inp.V; bi.holesNotOversized = inp.holesFit; }
       if (typeof bi === 'string') blockers.push('פלטת בסיס לא נבדקה: ' + bi);
       else { const r = basePlateChecks(bi); baseRows = r.rows; baseNotes = r.notes; for (const x of baseRows) if (x.util > 1) blockers.push(`${x.label}: ניצולת ${f1(x.util)} > 1`); } }
   } else if (b.bolts.some((x) => x.anchor)) blockers.push('פלטת בסיס: לא הוזן fck — בדיקת בסיס (בטון/עוגנים/מומנט) לא בוצעה');

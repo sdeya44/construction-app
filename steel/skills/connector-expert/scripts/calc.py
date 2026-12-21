@@ -96,6 +96,20 @@ def anchor_shear(d, g, n_tot, hef, fck, cracked, Nc_side, k8=None, c1=None, h=No
 def anchor_interaction(n_s, v_s, n_c, v_c):
     """EN 1992-4 7.2.3.1: n_s,v_s יחסי פלדה; n_c,v_c מקסימום יחסי בטון. מחזיר ניצולות"""
     return {'steel': n_s ** 2 + v_s ** 2, 'conc': min(n_c ** 1.5 + v_c ** 1.5, (n_c + v_c) / 1.2)}
+def anchor_blowout(d, dh, pos, hef, c1, fck, cracked, c2=1e6):
+    """EN 1992-4 7.2.1.8 (N0 √-מבנה משוחזר). None אם לא נדרש"""
+    if not dh or c1 > .5 * hef: return None
+    Ah = math.pi / 4 * (dh * dh - d * d); n = len(pos); ps = sorted(pos); c2c = min(c2, 2 * c1); lo, hi = ps[0] - c2c, ps[-1] + c2c; w = 0; cur = -1e18
+    for x in ps:
+        l, h = max(x - 2 * c1, lo), min(x + 2 * c1, hi); w += max(0, h - max(l, cur)); cur = max(cur, h)
+    s2 = (ps[-1] - ps[0]) / (n - 1) if n > 1 else 0
+    N0 = (8.7 if cracked else 12.2) * c1 * math.sqrt(Ah) * math.sqrt(fck)
+    return N0 * w * 4 * c1 / (16 * c1 * c1) * min(1, .7 + .3 * c2 / (2 * c1)) * max(1, math.sqrt(n) + (1 - math.sqrt(n)) * s2 / (4 * c1)) / 1.5
+def base_shear(Nc, d, g, n_tot, fits):
+    """EN 1993-1-8 6.2.2: Ff=0.2Nc + (fits? n*min(F1,F2)). N"""
+    fyb, fub = R['bolts']['grades'][g]; A = As(d); F1 = Fv_Rd(d, g)
+    F2 = (.44 - .0003 * min(max(fyb, 235), 640)) * fub * A / 1.25; Fvb = min(F1, F2); Ff = .2 * max(0, Nc)
+    return {'Ff': Ff, 'Fvb': Fvb, 'total': Ff + (n_tot * Fvb if fits else 0)}
 if __name__ == '__main__':
     if len(sys.argv) < 2 or sys.argv[1] not in globals(): print('פונקציות:', [k for k, v in globals().items() if callable(v) and not k.startswith('_') and k[0].isupper() or k in ('spacing', 'beta_Lf', 'block_tearing', 't_stub', 'weld_Rd', 'hole_clearance')]); sys.exit(1)
     import inspect
