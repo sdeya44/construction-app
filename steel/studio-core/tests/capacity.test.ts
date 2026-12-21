@@ -1,6 +1,6 @@
 /** CAP: קיבולת לפי EN 1993-1-8 — ערכים ידניים מול הנוסחאות */
 import { describe, expect, it } from 'vitest';
-import { boltFv, boltFt, boltFpC, boltFb, weldFvwd, capacityCheck, tStubRd, blockTearingRd, boltBp, tStubGroups } from '../capacity';
+import { boltFv, boltFt, boltFpC, boltFb, weldFvwd, capacityCheck, tStubRd, blockTearingRd, boltBp, tStubGroups, tStubDistribution } from '../capacity';
 import { checkConn } from '../../src/geometry/connCheck';
 import { boltShearRd, boltTensionRd } from '../../src/geometry/connCheck';
 import { createEngineStudio, memoryStorage } from '../engine-adapter';
@@ -295,5 +295,22 @@ describe('ANC עוגנים EN 1992-4', () => {
     const r = capacityCheck(b, { steel: 'S355', V: 20, N: 0, category: 'A', weldEcc: { e: 100 } }).rows.find((x) => x.id === 'weld-ecc')!;
     const Ip = 2 * 450 * (2500 + 8100 / 12), tau = 20000 / 900 + 20000 * 100 * Math.sqrt(5000) / Ip; expect(r.demand).toBeCloseTo(Math.round(tau * 10) / 10, 6); expect(r.util).toBeCloseTo(tau / weldFvwd('S355'), 3);
     expect(capacityCheck(b, { steel: 'S355', V: 20, N: 0, category: 'A' }).rows.some((x) => x.id === 'weld-ecc')).toBe(false);
+  });
+  it('TST-03 לוח גיבוי (טבלה 6.2 מצב 1): F1=(4·Mpl1+2·Mbp)/m, Mbp=0.25·leff1·tbp²·fy/γM0; מצבים 2 ו-3 ללא שינוי', () => {
+    const l1 = 200, m = 40, e = 50, tf = 15, Ft = 141120, a = tStubRd(l1, 220, m, e, tf, 'S355', 2 * Ft), b = tStubRd(l1, 220, m, e, tf, 'S355', 2 * Ft, 20), Mpl1 = 0.25 * l1 * tf * tf * 355, Mbp = 0.25 * l1 * 400 * 355;
+    expect(a.F1).toBeCloseTo(4 * Mpl1 / m, 6); expect(b.F1).toBeCloseTo((4 * Mpl1 + 2 * Mbp) / m, 6); expect(b.F2).toBeCloseTo(a.F2, 6); expect(b.F3).toBe(a.F3); expect(b.F).toBeGreaterThanOrEqual(a.F);
+  });
+  it('TST-04 חלוקת כוח בין שורות: שורה 1 בודדת (αm), שורה 2 (4m+1.25e), קבוצה 1–2; Ftr2 = min(בודד, קבוצה − Ftr1); הסכום ≤ סכום בודדות וכן ≤ קבוצה', () => {
+    const Ft = boltFt(20, '8.8'), q = (mRaw: number) => [0, 1].map(() => ({ m: 40, e: 50, mRaw, Ft, t: 20 })), info = [...q(50), ...q(150)], d = tStubDistribution(info, 'S355')!, g = tStubGroups(info, 'S355')!;
+    const ind1 = tStubRd(4.45 * 40 / 1, 4.45 * 40, 40, 50, 20, 'S355', 2 * Ft).F, ind2 = tStubRd(Math.min(2 * Math.PI * 40, 222.5), 222.5, 40, 50, 20, 'S355', 2 * Ft).F;
+    expect(d.rows[0].Ft).toBeCloseTo(Math.min(ind1, g.T.F), 3); expect(d.rows[1].Ft).toBeCloseTo(Math.max(0, Math.min(ind2, g.T.F - d.rows[0].Ft)), 3); expect(d.total).toBeLessThanOrEqual(ind1 + ind2 + 1e-6); expect(d.total).toBeLessThanOrEqual(g.T.F + 1e-6);
+    expect(tStubDistribution(info.slice(0, 2), 'S355')!.rows.length).toBe(1);
+    expect(tStubGroups(info, 'S355', 20)!.T.F).toBeGreaterThanOrEqual(g.T.F);
+  });
+  it('TST-05 בדוח: שורת חלוקת כוח ולוח גיבוי מגדילים או משאירים קיבולת', () => {
+    const a = createEngineStudio(memoryStorage()); let seen = 0;
+    for (const j of a.listJoints()) for (const c of a.listConnectors(j.id).filter((x) => x.fits)) { const b = a.build(j.id, a.getConnector(c.id)!), r0 = capacityCheck(b, { steel: 'S355', V: 10, N: 60, category: 'A', plateBending: true }), r1 = capacityCheck(b, { steel: 'S355', V: 10, N: 60, category: 'A', plateBending: true, backingPlateT: 20 });
+      const d0 = r0.rows.find((x) => x.id.startsWith('tstub-dist')), d1 = r1.rows.find((x) => x.id.startsWith('tstub-dist')); if (d0 && d1) { expect(d1.capacity).toBeGreaterThanOrEqual(d0.capacity); expect(d0.capacity).toBeGreaterThan(0); seen++; } }
+    expect(seen).toBeGreaterThan(0);
   });
 });

@@ -47,6 +47,7 @@ export function Handoff({ api, jointId, doc }: { api: StudioApi; jointId: string
       <label>צלע tst (מ"מ) <input type="number" min={0} step="any" value={inp.colStiff?.tst ?? 0} aria-label="עובי צלע העמוד במילימטר" onChange={e => { setInp({ ...inp, colStiff: { ...inp.colStiff, tst: Math.max(0, +e.target.value || 0) } }); setRes(null) }}/></label>
       <label>לוח ווב משלים bs (מ"מ) <input type="number" min={0} step="any" value={inp.colStiff?.supp?.bs ?? 0} aria-label="רוחב לוח ווב משלים במילימטר" onChange={e => { setInp({ ...inp, colStiff: { ...inp.colStiff, supp: { ts: 0, sides: 1, ...inp.colStiff?.supp, bs: Math.max(0, +e.target.value || 0) } } }); setRes(null) }}/></label>
       <label>לוח ווב משלים ts (מ"מ) <input type="number" min={0} step="any" value={inp.colStiff?.supp?.ts ?? 0} aria-label="עובי לוח ווב משלים במילימטר" onChange={e => { setInp({ ...inp, colStiff: { ...inp.colStiff, supp: { bs: 0, sides: 1, ...inp.colStiff?.supp, ts: Math.max(0, +e.target.value || 0) } } }); setRes(null) }}/></label>
+      <label>לוח גיבוי T-stub (מ"מ, 0=ללא) <input type="number" min={0} step="any" value={inp.backingPlateT ?? 0} aria-label="עובי לוח גיבוי בפלטה מתכופפת במילימטר" onChange={e => { setInp({ ...inp, backingPlateT: Math.max(0, +e.target.value || 0) }); setRes(null) }}/></label>
       <label><input type="checkbox" checked={inp.cracked ?? true} onChange={e => { setInp({ ...inp, cracked: e.target.checked }); setRes(null) }}/> בטון סדוק</label>
       <button onClick={run}>בדוק והפק דוח</button>
     </div>

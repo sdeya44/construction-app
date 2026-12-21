@@ -13,6 +13,7 @@ export interface CapacityInput {
   /** מומנט בטווח מישור קבוצת הברגים (kN·m); 0 = ללא */ M?: number
   /** הפלטה מתכופפת תחת מתיחת הברגים (פלטת קצה/אגף): מפעיל T-stub */ plateBending?: boolean
   category: 'A' | 'B' | 'C'; frictionClass?: 'A' | 'B' | 'C' | 'D';
+  /** לוח גיבוי ב-T-stub: עובי (מ"מ), אותה פלדה; טבלה 6.2 מצב 1 */ backingPlateT?: number;
   /** אקסצנטריות ריתוך: מרחק (מ"מ) בין קו פעולת V למרכז כובד קבוצת התפרים, ומומנט נוסף Mw (kN·m) */ weldEcc?: { e: number; Mw?: number };
   /** עייפות EN 1993-1-9: טווחי כוח שקולים ל-2·10^6 מחזורים (kN, שיא-לשיא), γMf (טבלה 3.1), γFf */ fatigue?: { dV: number; dN: number; gammaMf?: number; gammaFf?: number };
 }
@@ -43,28 +44,45 @@ export const blockTearingRd = (Ant: number, Anv: number, steel: SteelName, ecc: 
 };
 export interface TStub { mode: 1 | 2 | 3; F: number; F1: number; F2: number; F3: number; n: number; Lb_ok?: boolean }
 /** T-stub לפי טבלה 6.2 (שיטה 1, ללא לוחות גיבוי, עם פריינג): leff1,leff2 במ"מ, m,e במ"מ, tf, fy; sumFt (N) לכל הברגים ב-T-stub */
-export const tStubRd = (leff1: number, leff2: number, m: number, e: number, tf: number, steel: SteelName, sumFt: number): TStub => {
+export const tStubRd = (leff1: number, leff2: number, m: number, e: number, tf: number, steel: SteelName, sumFt: number, tbp = 0): TStub => {
   const fy = R.steel.grades[steel].fy, g0 = R.gamma.gM0, n = Math.min(e, 1.25 * m);
   const Mpl1 = 0.25 * leff1 * tf * tf * fy / g0, Mpl2 = 0.25 * leff2 * tf * tf * fy / g0;
-  const F1 = 4 * Mpl1 / m, F2 = (2 * Mpl2 + n * sumFt) / (m + n), F3 = sumFt, F = Math.min(F1, F2, F3);
+  const Mbp = tbp > 0 ? 0.25 * leff1 * tbp * tbp * fy / g0 : 0, F1 = (4 * Mpl1 + 2 * Mbp) / m, F2 = (2 * Mpl2 + n * sumFt) / (m + n), F3 = sumFt, F = Math.min(F1, F2, F3);
   return { mode: F === F1 ? 1 : F === F2 ? 2 : 3, F, F1, F2, F3, n };
 };
 /** אפקט קבוצת שורות (טבלה 6.6, "חלק מקבוצה"): שורות לפי מרחק מהריתוך; הראשונה "מתחת לאגף" (α=4.45 חסם תחתון), אמצעיות "פנימיות", אחרונה "קצה אחר". מחזיר את תת-הקבוצה הרציפה (≥2 שורות) בעלת הניצולות הגבוהה ביותר בעומס אחיד לברג */
-export function tStubGroups(info: { m: number; e: number; mRaw: number; Ft: number; t: number }[], steel: SteelName): { from: number; to: number; holes: number; T: TStub; l1: number; l2: number; m: number; e: number } | null {
-  const rowsOf: (typeof info)[] = []; for (const q of [...info].sort((a, b) => a.mRaw - b.mRaw)) { const last = rowsOf[rowsOf.length - 1]; if (last && Math.abs(last[0].mRaw - q.mRaw) < 0.5) last.push(q); else rowsOf.push([q]); }
-  if (rowsOf.length < 2) return null; const alpha = 4.45; let best: { from: number; to: number; holes: number; T: TStub; l1: number; l2: number; m: number; e: number; load: number } | null = null;
-  for (let i = 0; i < rowsOf.length - 1; i++) for (let j = i + 1; j < rowsOf.length; j++) {
-    let cp = 0, nc = 0, holes = 0, mG = 0, eG = Infinity, Ft = 0; const t = rowsOf[i][0].t;
-    for (let r = i; r <= j; r++) {
-      const q = rowsOf[r], k = q.length / 2, m = Math.max(...q.map((x) => x.m)), e = Math.min(...q.map((x) => x.e)), pa = r > i ? rowsOf[r][0].mRaw - rowsOf[r - 1][0].mRaw : Infinity, pb = r < j ? rowsOf[r + 1][0].mRaw - rowsOf[r][0].mRaw : Infinity, p = Math.min(pa, pb);
-      const first = r === i && i === 0, last = r === j; let c: number, n: number;
-      if (first) { c = Math.PI * m + p; n = 0.5 * p + alpha * m - (2 * m + 0.625 * e); } else if (last || r === i) { c = Math.PI * m + p; n = 2 * m + 0.625 * e + 0.5 * p; } else { c = 2 * p; n = p; }
-      cp += c * k; nc += n * k; holes += q.length; mG = Math.max(mG, m); eG = Math.min(eG, e); Ft += q.reduce((a, x) => a + x.Ft, 0);
+type RowInfo = { m: number; e: number; mRaw: number; Ft: number; t: number };
+const ALPHA = 4.45; // איור 6.11 — עקומה תחתונה (שמרני)
+function rowsByDistance(info: RowInfo[]): RowInfo[][] { const rowsOf: RowInfo[][] = []; for (const q of [...info].sort((a, b) => a.mRaw - b.mRaw)) { const last = rowsOf[rowsOf.length - 1]; if (last && Math.abs(last[0].mRaw - q.mRaw) < 0.5) last.push(q); else rowsOf.push([q]); } return rowsOf; }
+/** T-stub של שורות i..j (טבלה 6.6): i=j → שורה בודדת (ראשונה: αm; אחרת 4m+1.25e), אחרת קבוצה. tbp = לוח גיבוי */
+function groupT(rowsOf: RowInfo[][], i: number, j: number, steel: SteelName, tbp: number) {
+  let cp = 0, nc = 0, holes = 0, mG = 0, eG = Infinity, Ft = 0; const t = rowsOf[i][0].t;
+  for (let r = i; r <= j; r++) {
+    const q = rowsOf[r], k = q.length / 2, m = Math.max(...q.map((x) => x.m)), e = Math.min(...q.map((x) => x.e));
+    let c: number, n: number;
+    if (i === j) { c = 2 * Math.PI * m; n = i === 0 ? ALPHA * m : 4 * m + 1.25 * e; } else {
+      const pa = r > i ? rowsOf[r][0].mRaw - rowsOf[r - 1][0].mRaw : Infinity, pb = r < j ? rowsOf[r + 1][0].mRaw - rowsOf[r][0].mRaw : Infinity, p = Math.min(pa, pb), first = r === i && i === 0, last = r === j;
+      if (first) { c = Math.PI * m + p; n = 0.5 * p + ALPHA * m - (2 * m + 0.625 * e); } else if (last || r === i) { c = Math.PI * m + p; n = 2 * m + 0.625 * e + 0.5 * p; } else { c = 2 * p; n = p; }
     }
-    if (!(nc > 0) || !(mG > 0)) continue; const l1 = Math.min(nc, cp), T = tStubRd(l1, nc, mG, eG, t, steel, Ft), load = holes / T.F;
-    if (!best || load > best.load) best = { from: i, to: j, holes, T, l1, l2: nc, m: mG, e: eG, load };
+    cp += c * k; nc += n * k; holes += q.length; mG = Math.max(mG, m); eG = Math.min(eG, e); Ft += q.reduce((a, x) => a + x.Ft, 0);
   }
+  if (!(nc > 0) || !(mG > 0)) return null; const l1 = Math.min(nc, cp); return { T: tStubRd(l1, nc, mG, eG, t, steel, Ft, tbp), holes, l1, l2: nc, m: mG, e: eG };
+}
+/** אפקט קבוצת שורות (טבלה 6.6, "חלק מקבוצה"). מחזיר את תת-הקבוצה הרציפה (≥2 שורות) בעלת הניצולות הגבוהה ביותר בעומס אחיד לברג */
+export function tStubGroups(info: RowInfo[], steel: SteelName, tbp = 0): { from: number; to: number; holes: number; T: TStub; l1: number; l2: number; m: number; e: number } | null {
+  const rowsOf = rowsByDistance(info); if (rowsOf.length < 2) return null; let best: { from: number; to: number; holes: number; T: TStub; l1: number; l2: number; m: number; e: number; load: number } | null = null;
+  for (let i = 0; i < rowsOf.length - 1; i++) for (let j = i + 1; j < rowsOf.length; j++) { const g = groupT(rowsOf, i, j, steel, tbp); if (!g) continue; const load = g.holes / g.T.F; if (!best || load > best.load) best = { from: i, to: j, ...g, load }; }
   return best;
+}
+/** חלוקת כוח בין שורות (EN 1993-1-8 §6.2.7.2(7)): שורות לפי סדר מרחק מהריתוך; Ftr = min(בודדת, קבוצה x..r פחות הכוחות של שורות x..r−1). מחזיר קיבולות לשורה וסכומן */
+export function tStubDistribution(info: RowInfo[], steel: SteelName, tbp = 0): { rows: { holes: number; Ft: number; individual: number }[]; total: number } | null {
+  const rowsOf = rowsByDistance(info); if (!rowsOf.length) return null; const Ftr: number[] = [], out: { holes: number; Ft: number; individual: number }[] = [];
+  for (let r = 0; r < rowsOf.length; r++) {
+    const ind = groupT(rowsOf, r, r, steel, tbp); if (!ind) return null; let cap = ind.T.F;
+    for (let x = 0; x < r; x++) { const g = groupT(rowsOf, x, r, steel, tbp); if (!g) continue; let prev = 0; for (let j = x; j < r; j++) prev += Ftr[j]; cap = Math.min(cap, g.T.F - prev); }
+    cap = Math.max(0, cap); Ftr.push(cap); out.push({ holes: rowsOf[r].length, Ft: cap, individual: ind.T.F });
+  }
+  return { rows: out, total: Ftr.reduce((a, b) => a + b, 0) };
 }
 export const weldFvwd = (steel: SteelName) => R.steel.grades[steel].fu / (Math.sqrt(3) * R.steel.grades[steel].betaW * gM2());
 
@@ -81,7 +99,7 @@ export function capacityCheck(b: BuildDTO, inp: CapacityInput): CapacityResult {
   ];
   const notChecked = [
     'מעיכה בחתכי פרופיל (עמוד/קורה/אלכסון) — מרחקי קצה בפרופיל לא מחושבים',
-    'Block tearing באלמנטי הפרופיל (קורה/עמוד); כיוון הכוח מניח מקביל לציר הארוך של הקבוצה', 'T-stub: לוחות גיבוי וצלעות, ועומס מומנט (רק N); אפקט קבוצה — עומס אחיד לברג ו-α=4.45 (חסם תחתון), לא חלוקת כוח בין שורות לפי §6.2.7.2',
+    'Block tearing באלמנטי הפרופיל (קורה/עמוד); כיוון הכוח מניח מקביל לציר הארוך של הקבוצה', 'T-stub: צלעות ועומס מומנט (רק N); α=4.45 (חסם תחתון); לוח גיבוי — רק אם הוזן עובי (אותה פלדה, אורכו לפי 6.2.4); כלל 1.9·Ft,Rd (§6.2.7.2(9)) לא מופעל',
     'אקסצנטריות בריתוך נבדקת רק אם הוזנו e/Mw; חלוקת עומס לא אחידה ביחס לקשיחות תפרים — לא', 'בדיקות אלמנט: עמוד/קורה (צוואר, ווב, אגף מקומי), ייצוב פלטות',
     'ביטון/עיגון בבסיסי עמודים (EN 1992-4)', 'קטגוריית ביצוע (EXC) ודרישות EN 1090-2', 'הנספח הלאומי ת"י 1225 (לא זמין — נעשה שימוש בערכים המומלצים של EN)',
   ];
@@ -192,15 +210,16 @@ export function capacityCheck(b: BuildDTO, inp: CapacityInput): CapacityResult {
         let e = Infinity; const P = pl.poly;
         for (let i = 0; i < P.length; i++) { const A = P[i], B = P[(i + 1) % P.length], mid: [number, number] = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2];
           if (segs.some((sg) => dSeg(mid, sg.a, sg.b) < 3)) continue; e = Math.min(e, dSeg([h.u, h.v], A, B)); }
-        if (!(m > 0) || !Number.isFinite(e)) { notChecked.push(`T-stub ${h.holeId}: m/e לא ניתנים לחישוב`); continue; }
+        if (!(m > 0) || !Number.isFinite(m) || !Number.isFinite(e)) { notChecked.push(`T-stub ${h.holeId}: m/e לא ניתנים לחישוב`); continue; }
         const w = h.p ?? Infinity, cp = Math.min(2 * Math.PI * m, Math.PI * m + w, Math.PI * m + 2 * e), nc = Math.min(4 * m + 1.25 * e, e + 2 * m + 0.625 * e, 0.5 * bp);
         const leff2 = 0.5 * nc, leff1 = 0.5 * Math.min(nc, cp); info.push({ m, e, mRaw: m + 0.8 * aw * Math.SQRT2, Ft: Bt(x.d, x.grade), t: h.t });
-        const T = tStubRd(leff1, leff2, m, e, h.t, inp.steel, Bt(x.d, x.grade)), ft = N / n;
+        const T = tStubRd(leff1, leff2, m, e, h.t, inp.steel, Bt(x.d, x.grade), inp.backingPlateT ?? 0), ft = N / n;
         const row: CapRow = { id: `tstub-${h.holeId}`, label: `T-stub (כיפוף פלטה) — ${pl.name}: מצב ${T.mode}`, ref: 'EN 1993-1-8 §6.2.4, טבלאות 6.2 ו-6.6', demand: kN(ft), capacity: kN(T.F), util: ft / T.F, unit: 'kN/bolt', note: `m=${m.toFixed(1)}, e=${e.toFixed(1)}, leff1=${leff1.toFixed(0)}, leff2=${leff2.toFixed(0)} מ"מ (חסם תחתון)` };
         if (!worst || row.util > worst.util) worst = row;
       }
       if (worst) { rows.push(worst); any = true; }
-      const gr = tStubGroups(info, inp.steel); if (gr) { const ft = N / n * gr.holes; rows.push({ id: `tstub-group-${pid}`, label: `T-stub אפקט קבוצת שורות — ${pl.name}: שורות ${gr.from + 1}–${gr.to + 1}, מצב ${gr.T.mode}`, ref: 'EN 1993-1-8 §6.2.7.2, טבלה 6.6 (קבוצה)', demand: kN(ft), capacity: kN(gr.T.F), util: ft / gr.T.F, unit: 'kN', note: `${gr.holes} ברגים; Σleff1=${gr.l1.toFixed(0)}, Σleff2=${gr.l2.toFixed(0)}; m=${gr.m.toFixed(1)} (מקס'), e=${gr.e.toFixed(1)} (מינ'); α=4.45 (חסם תחתון מאיור 6.11)` }); }
+      const tbp = inp.backingPlateT ?? 0, gr = tStubGroups(info, inp.steel, tbp); if (gr) { const ft = N / n * gr.holes; rows.push({ id: `tstub-group-${pid}`, label: `T-stub אפקט קבוצת שורות — ${pl.name}: שורות ${gr.from + 1}–${gr.to + 1}, מצב ${gr.T.mode}`, ref: 'EN 1993-1-8 §6.2.7.2, טבלה 6.6 (קבוצה)', demand: kN(ft), capacity: kN(gr.T.F), util: ft / gr.T.F, unit: 'kN', note: `${gr.holes} ברגים; Σleff1=${gr.l1.toFixed(0)}, Σleff2=${gr.l2.toFixed(0)}; m=${gr.m.toFixed(1)} (מקס'), e=${gr.e.toFixed(1)} (מינ'); α=4.45 (חסם תחתון מאיור 6.11)` }); }
+      const ds = tStubDistribution(info, inp.steel, tbp); if (ds && ds.rows.length > 1) { const dm = N / n * info.length; rows.push({ id: `tstub-dist-${pid}`, label: `T-stub חלוקת כוח בין שורות — ${pl.name}`, ref: 'EN 1993-1-8 §6.2.7.2(7), טבלה 6.6', demand: kN(dm), capacity: kN(ds.total), util: dm / ds.total, unit: 'kN', note: `Ftr לפי שורה: ${ds.rows.map((q) => kN(q.Ft)).join(' / ')} kN (בודד: ${ds.rows.map((q) => kN(q.individual)).join(' / ')}); מקטין לכל שורה את חלק הקבוצה שכבר נוצל; כלל 1.9·Ft,Rd (§6.2.7.2(9)) לא מופעל` }); }
     }
     if (!any) warnings.push('T-stub הופעל אך לא חושב באף פלטה');
   }
