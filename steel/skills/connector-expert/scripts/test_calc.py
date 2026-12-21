@@ -22,3 +22,6 @@ mode, F, _ = c.column_flange_bending(200, 6.5, 10, 18, 'S355', 100, c.Ft_Rd(20, 
 r = c.anchor_tension(20, '8.8', [(0, 0)], 200, 1e6, True, 25)
 assert abs(r['cone'] - 8.9 * 5 * 200 ** 1.5 / 1.5) < 1e-3 and abs(r['steel'] - 245 * 800 / 1.5) < 1e-3
 assert abs(c.anchor_tension(20, '8.8', [(0, 0), (0, 200)], 150, 1e6, True, 25)['cone'] - 8.9 * 5 * 150 ** 1.5 * (450 + 200) * 450 / 450 ** 2 / 1.5) < 1e-3
+r = c.anchor_shear(20, '8.8', 4, 200, 25, True, 1e5, c1=200, h=300, row=[0, 200])
+assert abs(r['steel'] - 0.8 * .5 * 245 * 800 / 1.25 * 4) < 1e-6 and r['pryout'] == 4e5
+V0 = 1.7 * 20 ** .1 * 200 ** (.1 * .1 ** .2) * 5 * 200 ** 1.5; assert abs(r['edge'] - V0 * 240000 / 180000 / 1.5) < 1e-3

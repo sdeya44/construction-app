@@ -79,6 +79,20 @@ def anchor_tension(d, g, pos, hef, c_edge, cracked, fck, dh=None):
     Nc = (8.9 if cracked else 12.7) * math.sqrt(fck) * hef ** 1.5 * Ac / scr ** 2 * psi_s * psi_re / gMc
     Np = None if not dh else (7.5 if cracked else 10.5) * math.pi / 4 * (dh * dh - d * d) * fck / gMc * len(pos)
     return {'steel': As_ * fuk / gMs * len(pos), 'cone': Nc, 'pullout': Np}
+def anchor_shear(d, g, n_tot, hef, fck, cracked, Nc_side, k8=None, c1=None, h=None, c2=1e6, row=(0,), alpha_v=0):
+    """EN 1992-4 7.2.2: פלדה, pry-out, קצה בטון (אם c1,h). N. row=מיקומי עוגני שורת הקצה לאורך הקצה"""
+    fyk, fuk = R['bolts']['grades'][g]; gMs = max(fuk / fyk, 1.25) if fuk <= 800 and fyk / fuk <= .8 else 1.5
+    k6 = .6 if fuk <= 500 else .5; k7 = .8 if n_tot > 1 else 1; k8 = k8 or (2 if hef >= 60 else 1)
+    out = {'steel': k7 * k6 * As(d) * fuk / gMs * n_tot, 'pryout': 2 * k8 * Nc_side, 'edge': None}
+    if c1 and h:
+        lf = min(hef, 12 * d if d <= 24 else max(8 * d, 300)); k9 = 1.7 if cracked else 2.4
+        V0 = k9 * d ** (.1 * math.sqrt(lf / c1)) * lf ** (.1 * (d / c1) ** .2) * math.sqrt(fck) * c1 ** 1.5
+        c2c = min(c2, 1.5 * c1); ps = sorted(row); lo, hi = ps[0] - c2c, ps[-1] + c2c; w = 0; cur = -1e18
+        for x in ps:
+            l, hh = max(x - 1.5 * c1, lo), min(x + 1.5 * c1, hi); w += max(0, hh - max(l, cur)); cur = max(cur, hh)
+        a = math.radians(alpha_v); psA = max(1, 1 / math.sqrt(math.cos(a) ** 2 + (.5 * math.sin(a)) ** 2))
+        out['edge'] = V0 * w * min(1.5 * c1, h) / (4.5 * c1 * c1) * min(1, .7 + .3 * c2 / (1.5 * c1)) * max(1, math.sqrt(1.5 * c1 / h)) * psA / 1.5
+    return out
 if __name__ == '__main__':
     if len(sys.argv) < 2 or sys.argv[1] not in globals(): print('פונקציות:', [k for k, v in globals().items() if callable(v) and not k.startswith('_') and k[0].isupper() or k in ('spacing', 'beta_Lf', 'block_tearing', 't_stub', 'weld_Rd', 'hole_clearance')]); sys.exit(1)
     import inspect

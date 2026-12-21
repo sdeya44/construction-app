@@ -30,6 +30,9 @@ export function Handoff({ api, jointId, doc }: { api: StudioApi; jointId: string
       <label>N בסיס (kN, מתיחה +) <input type="number" step="any" value={inp.Nb ?? 0} aria-label="כוח צירי בסיס בקילוניוטון" onChange={e => { setInp({ ...inp, Nb: +e.target.value || 0 }); setRes(null) }}/></label>
       <label>hef עוגנים (מ"מ) <input type="number" min={0} step="any" value={inp.hef ?? 0} aria-label="עומק קבורת עוגנים במילימטר" onChange={e => { setInp({ ...inp, hef: Math.max(0, +e.target.value || 0) }); setRes(null) }}/></label>
       <label>מרחק לקצה בטון (מ"מ) <input type="number" min={0} step="any" value={inp.cEdge ?? 0} aria-label="מרחק לקצה בטון במילימטר" onChange={e => { setInp({ ...inp, cEdge: Math.max(0, +e.target.value || 0) }); setRes(null) }}/></label>
+      <label>מרחק לקצה בכיוון הגזירה c1 (מ"מ) <input type="number" min={0} step="any" value={inp.cV ?? 0} aria-label="מרחק לקצה בטון בכיוון הגזירה במילימטר" onChange={e => { setInp({ ...inp, cV: Math.max(0, +e.target.value || 0) }); setRes(null) }}/></label>
+      <label>עובי אלמנט בטון h (מ"מ) <input type="number" min={0} step="any" value={inp.hC ?? 0} aria-label="עובי אלמנט הבטון במילימטר" onChange={e => { setInp({ ...inp, hC: Math.max(0, +e.target.value || 0) }); setRes(null) }}/></label>
+      <label>k8 pry-out (מ-ETA, 0=הנחה) <input type="number" min={0} step="any" value={inp.k8 ?? 0} aria-label="מקדם k8 לפרי-אאוט" onChange={e => { setInp({ ...inp, k8: Math.max(0, +e.target.value || 0) }); setRes(null) }}/></label>
       <label><input type="checkbox" checked={inp.cracked ?? true} onChange={e => { setInp({ ...inp, cracked: e.target.checked }); setRes(null) }}/> בטון סדוק</label>
       <button onClick={run}>בדוק והפק דוח</button>
     </div>

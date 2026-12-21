@@ -170,7 +170,7 @@ describe('FLG כיפוף אגף עמוד §6.2.6.4', () => {
   });
 });
 
-import { anchorTensionRd } from '../basePlate';
+import { anchorTensionRd, anchorShearRd } from '../basePlate';
 describe('ANC עוגנים EN 1992-4', () => {
   it('ANC-01 עוגן בודד ללא קצה, cracked: NRd,c = 8.9·√25·200^1.5/1.5; פלדה 8.8: As·fuk/1.5 (γMs=1.2·800/640=1.5)', () => {
     const r = anchorTensionRd({ d: 20, grade: '8.8', pos: [{ a: 0, p: 0 }], hef: 200, cEdge: 1e6, cracked: true, fck: 25 });
@@ -188,6 +188,28 @@ describe('ANC עוגנים EN 1992-4', () => {
     for (const j of a.listJoints()) { const c = a.listConnectors(j.id).find((x) => x.fits && x.id === 'lib-base-plate'); if (!c) continue; const d = a.getConnector(c.id)!;
       const w = a.handoff(j.id, d, { steel: 'S355', V: 5, N: 0, category: 'A', fck: 25, Nb: -50, Mj: 20, hef: 250, cEdge: 150, cracked: true }), n = a.handoff(j.id, d, { steel: 'S355', V: 5, N: 0, category: 'A', fck: 25, Nb: -50, Mj: 20 });
       expect(w.markdown).toContain('חרוט בטון'); expect(w.markdown).toContain('כשל פלדה'); expect(n.markdown).not.toContain('חרוט בטון'); expect(n.markdown).toContain('לא הוזנו hef'); seen = true; break; }
+    expect(seen).toBe(true);
+  });
+  it('ANC-04 גזירת פלדה: 4×M20 8.8: k7·k6·As·fuk/γMs = 0.8·0.5·245·800/1.25·4; pry-out = 2·k8·NcSide (k8=2 מ-hef≥60, קלט גובר)', () => {
+    const r = anchorShearRd({ d: 20, grade: '8.8', nTot: 4, hef: 200, fck: 25, cracked: true, NcSide: 1e5 });
+    expect(r.Vsteel).toBeCloseTo(0.8 * 0.5 * 245 * 800 / 1.25 * 4, 3); expect(r.gMs).toBeCloseTo(1.25, 9); expect(r.Vcp).toBe(4e5); expect(r.Vedge).toBeNull();
+    expect(anchorShearRd({ d: 20, grade: '8.8', nTot: 4, hef: 50, fck: 25, cracked: true, NcSide: 1e5 }).Vcp).toBe(2e5);
+    expect(anchorShearRd({ d: 20, grade: '8.8', nTot: 4, hef: 200, fck: 25, cracked: true, NcSide: 1e5, k8: 1.5 }).Vcp).toBeCloseTo(3e5, 6);
+    expect(anchorShearRd({ d: 20, grade: '4.6', nTot: 1, hef: 200, fck: 25, cracked: true, NcSide: 1e5 }).k7).toBe(1); expect(anchorShearRd({ d: 20, grade: '4.6', nTot: 1, hef: 200, fck: 25, cracked: true, NcSide: 1e5 }).k6).toBe(0.6);
+  });
+  it('ANC-05 קצה בטון: c1=200,h=300, 2 עוגנים s=200: Ac,V=800·300, A0=4.5c1², V0=1.7·d^α·lf^β·√fck·c1^1.5/γc', () => {
+    const r = anchorShearRd({ d: 20, grade: '8.8', nTot: 4, hef: 200, fck: 25, cracked: true, NcSide: 1e5, cV: 200, hC: 300, rowPos: [0, 200] });
+    const al = 0.1, be = 0.1 * 0.1 ** 0.2, V0 = 1.7 * 20 ** al * 200 ** be * 5 * 200 ** 1.5;
+    expect(r.Ac).toBeCloseTo(800 * 300, 6); expect(r.Ac0).toBeCloseTo(180000, 6); expect(r.V0c).toBeCloseTo(V0, 3); expect(r.Vedge).toBeCloseTo(V0 * (240000 / 180000) / 1.5, 3);
+    const thin = anchorShearRd({ d: 20, grade: '8.8', nTot: 4, hef: 200, fck: 25, cracked: true, NcSide: 1e5, cV: 200, hC: 150, rowPos: [0] }); expect(thin.Ac).toBeCloseTo(600 * 150, 6); // ψh=√(300/150)
+    expect(thin.Vedge).toBeCloseTo(thin.V0c! * (90000 / 180000) * Math.SQRT2 / 1.5, 3);
+  });
+  it('ANC-06 בדוח בסיס עם V,c1,h: שורות גזירת פלדה/pry-out/קצה; בלי c1 — הערה', () => {
+    const a = createEngineStudio(memoryStorage()); let seen = false;
+    for (const j of a.listJoints()) { const c = a.listConnectors(j.id).find((x) => x.fits && x.id === 'lib-base-plate'); if (!c) continue; const d = a.getConnector(c.id)!;
+      const base = { steel: 'S355' as const, V: 30, N: 0, category: 'A' as const, fck: 25, Nb: -50, Mj: 20, hef: 250, cEdge: 150, cracked: true };
+      const w = a.handoff(j.id, d, { ...base, cV: 200, hC: 400 }), n = a.handoff(j.id, d, base);
+      expect(w.markdown).toContain('גזירה — כשל פלדה'); expect(w.markdown).toContain('pry-out'); expect(w.markdown).toContain('כשל קצה בטון בגזירה'); expect(n.markdown).toContain('pry-out'); expect(n.markdown).not.toContain('כשל קצה בטון בגזירה'); expect(n.markdown).toContain('קצה בטון בגזירה לא נבדק'); seen = true; break; }
     expect(seen).toBe(true);
   });
 });
