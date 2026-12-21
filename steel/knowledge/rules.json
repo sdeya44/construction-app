@@ -1,0 +1,249 @@
+{
+  "_about": "כללים מזוקקים (ערכים בלבד, ללא נוסח התקן) שאומתו מול קבצי ה-PDF שהמשתמש העלה. הנוסח המלא הוא זכויות יוצרים ולכן אינו בריפו. status: verified = נקרא מהתקן; assumed = הנחה הנדסית/נוהג; open = טרם אומת.",
+  "version": 1,
+  "spacing": {
+    "source": {
+      "standard": "EN 1993-1-8:2005",
+      "table": "3.3",
+      "page": "עמ' 25 בקובץ ה-PDF"
+    },
+    "status": "verified",
+    "min": {
+      "e1": 1.2,
+      "e2": 1.2,
+      "e3_slotted": 1.5,
+      "e4_slotted": 1.5,
+      "p1": 2.2,
+      "p2": 2.4,
+      "unit": "d0"
+    },
+    "max": {
+      "edge_exposed": {
+        "k": 4,
+        "add_mm": 40,
+        "on": "t",
+        "note": "4t+40 רק לפלדה חשופה לפגעי מזג אוויר; ללא הגבלה אם לא חשופה (למעט אלמנט לחוץ)"
+      },
+      "edge_en10025_5_unprotected": {
+        "k": 8,
+        "abs_mm": 125,
+        "rule": "max(8t,125)"
+      },
+      "pitch_p1_p2_compression_or_exposed": {
+        "k": 14,
+        "abs_mm": 200,
+        "rule": "min(14t,200)"
+      },
+      "pitch_p1_0_outer_row": {
+        "k": 14,
+        "abs_mm": 200,
+        "rule": "min(14t,200)"
+      },
+      "pitch_p1_i_inner_row": {
+        "k": 28,
+        "abs_mm": 400,
+        "rule": "min(28t,400)"
+      }
+    },
+    "notes": [
+      "t = עובי החלק החיצוני הדק יותר (הערה 3).",
+      "המקסימומים אינם מוגבלים אלא באלמנט לחוץ או אלמנט מתוח חשוף (הערה 1).",
+      "בשורות מדורגות p2 מותר 1.2·d0 אם המרחק L בין כל שני ברגים ≥ 2.4·d0 (הערה 5)."
+    ]
+  },
+  "holeClearance": {
+    "source": {
+      "standard": "EN 1090-2:2018",
+      "table": "11"
+    },
+    "status": "verified",
+    "normalRound": [
+      {
+        "dMax": 14,
+        "clr": 1
+      },
+      {
+        "dMax": 24,
+        "clr": 2
+      },
+      {
+        "dMax": 36,
+        "clr": 3
+      }
+    ],
+    "oversize": [
+      {
+        "dMax": 14,
+        "clr": 3
+      },
+      {
+        "dMax": 22,
+        "clr": 4
+      },
+      {
+        "dMax": 24,
+        "clr": 6
+      },
+      {
+        "dMax": 36,
+        "clr": 8
+      }
+    ],
+    "shortSlot": [
+      {
+        "dMax": 14,
+        "clr": 4
+      },
+      {
+        "dMax": 22,
+        "clr": 6
+      },
+      {
+        "dMax": 24,
+        "clr": 8
+      },
+      {
+        "dMax": 36,
+        "clr": 10
+      }
+    ],
+    "longSlotLengthFactor": 1.5,
+    "noteE": "M12 ו-M14 מותרים גם בחור עם מרווח 2 מ\"מ אם צוין במפרט הביצוע. לכן d+2 ב-M12 חוקי."
+  },
+  "bolts": {
+    "source": {
+      "standard": "EN 1993-1-8:2005",
+      "table": "3.1, 3.4"
+    },
+    "status": "verified",
+    "grades": {
+      "4.6": [
+        240,
+        400
+      ],
+      "4.8": [
+        320,
+        400
+      ],
+      "5.6": [
+        300,
+        500
+      ],
+      "5.8": [
+        400,
+        500
+      ],
+      "6.8": [
+        480,
+        600
+      ],
+      "8.8": [
+        640,
+        800
+      ],
+      "10.9": [
+        900,
+        1000
+      ]
+    },
+    "gradesUnit": "[fyb, fub] N/mm²",
+    "alphaV": {
+      "0.6": [
+        "4.6",
+        "5.6",
+        "8.8"
+      ],
+      "0.5": [
+        "4.8",
+        "5.8",
+        "6.8",
+        "10.9"
+      ]
+    },
+    "k2": 0.9,
+    "k2_countersunk": 0.63,
+    "bearingReduction": {
+      "oversize": 0.8,
+      "slotPerpendicular": 0.6
+    },
+    "formulas": {
+      "Fv_Rd": "alphaV*fub*A/gM2",
+      "Fb_Rd": "k1*alphaB*fu*d*t/gM2; alphaB=min(alphaD,fub/fu,1); alphaD=e1/(3d0) קצה | p1/(3d0)-1/4 פנימי; k1 קצה=min(2.8e2/d0-1.7,1.4p2/d0-1.7,2.5) פנימי=min(1.4p2/d0-1.7,2.5)",
+      "Ft_Rd": "k2*fub*As/gM2",
+      "Bp_Rd": "0.6*pi*dm*tp*fu/gM2",
+      "combined": "Fv_Ed/Fv_Rd + Ft_Ed/(1.4*Ft_Rd) <= 1"
+    }
+  },
+  "gamma": {
+    "source": {
+      "standard": "EN 1993-1-8:2005",
+      "table": "2.1"
+    },
+    "status": "verified",
+    "note": "ערכים מומלצים; הנספח הלאומי (ת\"י 1225) עשוי לשנות",
+    "gM2": 1.25,
+    "gM3": 1.25,
+    "gM3ser": 1.1,
+    "gM4": 1.0,
+    "gM5": 1.0,
+    "gM6ser": 1.0,
+    "gM7": 1.1
+  },
+  "steel": {
+    "source": {
+      "standard": "EN 1993-1-1:2005",
+      "table": "3.1"
+    },
+    "status": "verified",
+    "grades": {
+      "S235": {
+        "fy": 235,
+        "fu": 360,
+        "betaW": 0.8
+      },
+      "S275": {
+        "fy": 275,
+        "fu": 430,
+        "betaW": 0.85
+      },
+      "S355": {
+        "fy": 355,
+        "fu": 490,
+        "betaW": 0.9
+      }
+    },
+    "note": "fy,fu ל-t≤40 מ\"מ. S420/S460: רק betaW אומת (טבלה 4.1); fy/fu לא נקראו — אין לנחש.",
+    "betaWSource": "EN 1993-1-8:2005 טבלה 4.1 (verified)",
+    "betaWExtra": {
+      "S420": 1.0,
+      "S460": 1.0
+    }
+  },
+  "fillet": {
+    "source": {
+      "standard": "EN 1993-1-8:2005",
+      "clauses": [
+        "4.5.1(1)",
+        "4.5.1(2)",
+        "4.5.2(2)",
+        "4.5.3.2 eq.4.1"
+      ]
+    },
+    "status": "verified",
+    "minThroat_mm": 3,
+    "minEffectiveLength": "max(30, 6a)",
+    "effectiveLength": "אורך כולל פחות 2a, אלא אם הריתוך בעובי מלא עד הקצוות",
+    "directional": "sqrt(s_perp^2 + 3(t_perp^2 + t_par^2)) <= fu/(betaW*gM2) ; s_perp <= 0.9 fu/gM2",
+    "practical": {
+      "status": "assumed",
+      "minLeg_mm": 6,
+      "note": "נוהג/כלל אצבע של ה-skill, לא סעיף תקן"
+    }
+  },
+  "open": [
+    "קוטר הברגים/שטחי חתך (A, As) לפי ISO 898-1/EN 14399 — לקרוא טבלאות לפני שימוש",
+    "סיווג קטגוריות חיבור (A/B/C/D/E) §3.4 — לא נקרא בסשן הזה",
+    "ריתוך: איכות ISO 5817 ודרישות EN 1090-2 — לא מוזקק",
+    "הנספח הלאומי הישראלי (ת\"י 1225-1.8) — לא זמין; הערכים הם EN"
+  ]
+}
