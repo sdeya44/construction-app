@@ -7,11 +7,11 @@ import type { BuildDTO, ConnectorDoc, JointDTO } from './contract';
 import { auditBuild, type AuditFinding } from './audit';
 import { capacityCheck, type CapacityInput, type CapacityResult } from './capacity';
 import { baseFromBuild, basePlateChecks, type BaseRow } from './basePlate';
-import { beamFlangeCompression, columnChecks, columnFlangeBending, type ColRow, type IDims } from './column';
+import { beamFlangeCompression, columnChecks, columnFlangeBending, type ColInput, type ColRow, type IDims } from './column';
 import { boltFt } from './capacity';
 import { holeGeometry } from './audit';
 
-export interface HandoffInput extends CapacityInput { hef?: number; cEdge?: number; cracked?: boolean; dh?: number; la?: number; M0Rks?: number; alphaM?: number; holesFit?: boolean; cV?: number; hC?: number; c2?: number; k8?: number; fck?: number; Nb?: number; exc?: 1 | 2 | 3 | 4; Mj?: number; colConn?: 'welded' | 'endplate' }
+export interface HandoffInput extends CapacityInput { hef?: number; cEdge?: number; cracked?: boolean; dh?: number; la?: number; M0Rks?: number; alphaM?: number; holesFit?: boolean; cV?: number; hC?: number; c2?: number; k8?: number; fck?: number; Nb?: number; exc?: 1 | 2 | 3 | 4; Mj?: number; colConn?: 'welded' | 'endplate'; colStiff?: ColInput['stiff'] }
 export interface HandoffProfiles { host?: (IDims & { Wel: number }) | null; main?: { h: number; tf: number; Wel?: number } | null }
 export interface HandoffResult { markdown: string; blockers: string[]; findings: AuditFinding[]; capacity: CapacityResult; ready: boolean; column: ColRow[]; base: BaseRow[] }
 const R = rules as any;
@@ -45,7 +45,7 @@ export function buildHandoff(joint: JointDTO, doc: ConnectorDoc, b: BuildDTO, in
   if ((inp.Mj ?? 0) > 0) {
     if (profiles.host && profiles.main) {
       const t = b.plates.length ? Math.max(...b.plates.map((p) => p.t)) : 0, aMin = b.welds.length ? Math.min(...b.welds.map((w) => w.a)) : 0;
-      const cc = columnChecks({ col: profiles.host, steel: inp.steel, Mj: inp.Mj!, z: profiles.main.h - profiles.main.tf, beta: 1, conn: inp.colConn ?? 'endplate', tfb: profiles.main.tf, a: aMin || 5, tp: t });
+      const cc = columnChecks({ col: profiles.host, steel: inp.steel, Mj: inp.Mj!, z: profiles.main.h - profiles.main.tf, beta: 1, conn: inp.colConn ?? 'endplate', tfb: profiles.main.tf, a: aMin || 5, tp: t, stiff: inp.colStiff });
       colRows = cc.rows; colNote = cc.notes.join(' ');
       const Fd = inp.Mj! * 1e6 / (profiles.main.h - profiles.main.tf);
       if (profiles.main.Wel) colRows.push(beamFlangeCompression(profiles.main.h, profiles.main.tf, profiles.main.Wel, inp.steel, Fd));
@@ -56,7 +56,7 @@ export function buildHandoff(joint: JointDTO, doc: ConnectorDoc, b: BuildDTO, in
         const hs = [...byPlate.values()].sort((a, c) => c.length - a.length)[0] ?? [], dis = (k: 'u' | 'v') => [...new Set(hs.map((g) => Math.round(g[k])))].sort((a, c) => a - c);
         const du = dis('u'), dv = dis('v'), gaugeAxis = du.length <= dv.length ? du : dv, rowAxis = gaugeAxis === du ? dv : du;
         if (gaugeAxis.length >= 2) {
-          const w = gaugeAxis[gaugeAxis.length - 1] - gaugeAxis[0], rows = rowAxis.length, tens = Math.max(1, Math.ceil(rows / 2)), fb = columnFlangeBending(profiles.host, inp.steel, w, boltFt(bt.d, bt.grade), Fd / tens);
+          const w = gaugeAxis[gaugeAxis.length - 1] - gaugeAxis[0], rows = rowAxis.length, tens = Math.max(1, Math.ceil(rows / 2)), fb = columnFlangeBending(profiles.host, inp.steel, w, boltFt(bt.d, bt.grade), Fd / tens, !!inp.colStiff?.transverse);
           if (typeof fb === 'string') blockers.push('כיפוף אגף עמוד לא נבדק: ' + fb); else { fb.note += `; ${tens} שורות במתיחה מתוך ${rows} (הנחה)`; colRows.push(fb); }
         } else blockers.push('כיפוף אגף עמוד לא נבדק: לא זוהה מכוון ברגים (לפחות 2 עמודות)');
       }

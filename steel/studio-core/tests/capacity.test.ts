@@ -275,4 +275,25 @@ describe('ANC עוגנים EN 1992-4', () => {
     for (const j of a.listJoints()) for (const c of a.listConnectors(j.id).filter((x) => x.fits)) { const r = capacityCheck(a.build(j.id, a.getConnector(c.id)!), { steel: 'S355', V: 10, N: 60, category: 'A', plateBending: true }); const g = r.rows.find((x) => x.id.startsWith('tstub-group')); if (g) { expect(g.capacity).toBeGreaterThan(0); expect(Number.isFinite(g.util)).toBe(true); seen++; } }
     expect(seen).toBeGreaterThan(0);
   });
+  const HEA200 = { h: 190, b: 200, tw: 6.5, tf: 10, r: 18, A: 5380 };
+  it('STF-01 עמוד מוקשח HEA200 S355: צלעות 2·(90×10) → קיבולת 2·900·355/1 ללא שורות ווב; גזירה + Vwp,add=2·Mfc/z; לוח משלים: Avc+=bs·tw, tw,eff=1.5tw', () => {
+    const base = { col: HEA200, steel: 'S355' as const, Mj: 20, z: 191.5, beta: 1, conn: 'welded' as const, tfb: 8.5, a: 5 };
+    const r = columnChecks({ ...base, stiff: { transverse: true, bst: 90, tst: 10 } }), V = r.rows.find((x) => x.id === 'col-shear')!, St = r.rows.find((x) => x.id === 'col-stiffener')!;
+    const Mfc = 0.25 * 200 * 100 * 355, vr = (0.9 * 355 * 1805 / Math.sqrt(3) + 2 * Mfc / 191.5) / 1000; expect(V.capacity).toBeCloseTo(vr, 1); expect(St.capacity).toBeCloseTo(2 * 90 * 10 * 355 / 1000, 1);
+    expect(r.rows.some((x) => x.id === 'col-web-comp' || x.id === 'col-web-tens')).toBe(false); expect(r.rows.find((x) => x.id === 'col-stiffener-class')!.util).toBeCloseTo(9 / (14 * Math.sqrt(235 / 355)), 6);
+    const sp = columnChecks({ ...base, stiff: { supp: { bs: 150, ts: 8, sides: 1 } } }), Vs = sp.rows.find((x) => x.id === 'col-shear')!, Cw = sp.rows.find((x) => x.id === 'col-web-comp')!, C0 = columnChecks(base).rows.find((x) => x.id === 'col-web-comp')!;
+    expect(Vs.capacity).toBeCloseTo(0.9 * 355 * (1805 + 150 * 6.5) / Math.sqrt(3) / 1000, 1); const bC = 8.5 + 2 * Math.SQRT2 * 5 + 5 * 28; expect(Cw.capacity / C0.capacity).toBeCloseTo(1.5 * omega(1, bC * 6.5, 1805 + 150 * 6.5) / omega(1, bC * 6.5, 1805), 2); // ω מחושב עם Avc מוגדל (6.2.6.2(6)) expect(sp.rows.find((x) => x.id === 'col-supp-plate')!.util).toBeLessThanOrEqual(1);
+    expect(columnChecks({ ...base, stiff: { supp: { bs: 150, ts: 5, sides: 1 } } }).rows.find((x) => x.id === 'col-supp-plate')!.util).toBeGreaterThan(1); // ts<tw
+  });
+  it('STF-02 אגף עמוד מוקשח: שורה סמוכה לצלע leff,nc=4.45m, leff,cp=2πm (טבלה 6.5)', async () => {
+    const { columnFlangeBending } = await import('../column'); const w = 100, m = (w - 6.5) / 2 - 0.8 * 18, u = columnFlangeBending(HEA200, 'S355', w, 141120, 1e5, false), t = columnFlangeBending(HEA200, 'S355', w, 141120, 1e5, true);
+    expect(typeof u).toBe('object'); expect((t as any).note).toContain(`leff2=${(4.45 * m).toFixed(0)}`); expect((t as any).note).toContain('צלע');
+  });
+  it('WLD-01 אקסצנטריות ריתוך: 2 תפרים מקבילים a=5, L=100 (ef.90), ±50: τ=F/ΣaL+M·rmax/Ip, ΣaL=900, Ip=2·450·(50²+90²/12), rmax=√5000', () => {
+    const v = (x: number, y: number, z: number) => ({ x, y, z }), weld = (y: number) => ({ id: 'w' + y, a: 5, length: 100, location: 'shop', between: ['a', 'b'], lines: [{ a: v(0, y, -50), b: v(0, y, 50), gap: 0 }] });
+    const b = { bolts: [], welds: [weld(-50), weld(50)], plates: [], quantities: {} } as any;
+    const r = capacityCheck(b, { steel: 'S355', V: 20, N: 0, category: 'A', weldEcc: { e: 100 } }).rows.find((x) => x.id === 'weld-ecc')!;
+    const Ip = 2 * 450 * (2500 + 8100 / 12), tau = 20000 / 900 + 20000 * 100 * Math.sqrt(5000) / Ip; expect(r.demand).toBeCloseTo(Math.round(tau * 10) / 10, 6); expect(r.util).toBeCloseTo(tau / weldFvwd('S355'), 3);
+    expect(capacityCheck(b, { steel: 'S355', V: 20, N: 0, category: 'A' }).rows.some((x) => x.id === 'weld-ecc')).toBe(false);
+  });
 });

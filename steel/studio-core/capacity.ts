@@ -13,6 +13,7 @@ export interface CapacityInput {
   /** מומנט בטווח מישור קבוצת הברגים (kN·m); 0 = ללא */ M?: number
   /** הפלטה מתכופפת תחת מתיחת הברגים (פלטת קצה/אגף): מפעיל T-stub */ plateBending?: boolean
   category: 'A' | 'B' | 'C'; frictionClass?: 'A' | 'B' | 'C' | 'D';
+  /** אקסצנטריות ריתוך: מרחק (מ"מ) בין קו פעולת V למרכז כובד קבוצת התפרים, ומומנט נוסף Mw (kN·m) */ weldEcc?: { e: number; Mw?: number };
   /** עייפות EN 1993-1-9: טווחי כוח שקולים ל-2·10^6 מחזורים (kN, שיא-לשיא), γMf (טבלה 3.1), γFf */ fatigue?: { dV: number; dN: number; gammaMf?: number; gammaFf?: number };
 }
 export interface CapRow { id: string; label: string; ref: string; demand: number; capacity: number; util: number; unit: 'kN' | 'kN/bolt' | 'MPa'; note?: string }
@@ -81,7 +82,7 @@ export function capacityCheck(b: BuildDTO, inp: CapacityInput): CapacityResult {
   const notChecked = [
     'מעיכה בחתכי פרופיל (עמוד/קורה/אלכסון) — מרחקי קצה בפרופיל לא מחושבים',
     'Block tearing באלמנטי הפרופיל (קורה/עמוד); כיוון הכוח מניח מקביל לציר הארוך של הקבוצה', 'T-stub: לוחות גיבוי וצלעות, ועומס מומנט (רק N); אפקט קבוצה — עומס אחיד לברג ו-α=4.45 (חסם תחתון), לא חלוקת כוח בין שורות לפי §6.2.7.2',
-    'אקסצנטריות וחלוקת עומס בריתוכים (מומנט בריתוך)', 'בדיקות אלמנט: עמוד/קורה (צוואר, ווב, אגף מקומי), ייצוב פלטות',
+    'אקסצנטריות בריתוך נבדקת רק אם הוזנו e/Mw; חלוקת עומס לא אחידה ביחס לקשיחות תפרים — לא', 'בדיקות אלמנט: עמוד/קורה (צוואר, ווב, אגף מקומי), ייצוב פלטות',
     'ביטון/עיגון בבסיסי עמודים (EN 1992-4)', 'קטגוריית ביצוע (EXC) ודרישות EN 1090-2', 'הנספח הלאומי ת"י 1225 (לא זמין — נעשה שימוש בערכים המומלצים של EN)',
   ];
   if (!n && !b.welds.length) warnings.push('אין ברגים וריתוכים לבדיקה');
@@ -210,6 +211,18 @@ export function capacityCheck(b: BuildDTO, inp: CapacityInput): CapacityResult {
     for (const w of b.welds) { const le = w.length - 2 * w.a; if (le >= Math.max(30, 6 * w.a)) cap += weldFvwd(inp.steel) * w.a * le; else short++; }
     const F = Math.hypot(V, N);
     rows.push({ id: 'weld-total', label: `ריתוכי פינה (${b.welds.length}) — ${inp.steel}`, ref: 'EN 1993-1-8 §4.5.3.3, §4.5.1', demand: kN(F), capacity: kN(cap), util: cap > 0 ? F / cap : Infinity, unit: 'kN', note: short ? `${short} תפרים קצרים מ-max(30,6a) לא נספרו` : undefined });
+  }
+  // אקסצנטריות ריתוך: שיטה אלסטית פולרית (EN 1993-1-8 §4.5.3.3 פשוטה): τ = F/Σ(aL) + M·rmax/Ip, סכום סקלרי (חסם עליון)
+  if (b.welds.length && inp.weldEcc && (inp.weldEcc.e > 0 || (inp.weldEcc.Mw ?? 0) > 0)) {
+    const seg: { a: number; L: number; m: [number, number, number]; p: [number, number, number][] }[] = [];
+    for (const w of b.welds) { const le = Math.max(0, w.length - 2 * w.a) / Math.max(w.length, 1e-9); for (const l of w.lines) { const L = Math.hypot(l.a.x - l.b.x, l.a.y - l.b.y, l.a.z - l.b.z) * le; if (L > 0) seg.push({ a: w.a, L, m: [(l.a.x + l.b.x) / 2, (l.a.y + l.b.y) / 2, (l.a.z + l.b.z) / 2], p: [[l.a.x, l.a.y, l.a.z], [l.b.x, l.b.y, l.b.z]] }); } }
+    const A = seg.reduce((q, x) => q + x.a * x.L, 0);
+    if (A > 0) {
+      const c = [0, 1, 2].map((k) => seg.reduce((q, x) => q + x.a * x.L * x.m[k], 0) / A), d2 = (p: number[]) => (p[0] - c[0]) ** 2 + (p[1] - c[1]) ** 2 + (p[2] - c[2]) ** 2;
+      const Ip = seg.reduce((q, x) => q + x.a * x.L * (d2(x.m) + x.L * x.L / 12), 0), rmax = Math.sqrt(Math.max(...seg.flatMap((x) => x.p.map(d2)))), Mt = V * inp.weldEcc.e + (inp.weldEcc.Mw ?? 0) * 1e6;
+      const tau = Math.hypot(V, N) / A + Mt * rmax / Ip, fv = weldFvwd(inp.steel);
+      rows.push({ id: 'weld-ecc', label: 'ריתוכים באקסצנטריות (אלסטי-פולרי)', ref: 'EN 1993-1-8 §4.5.3.3, שיטה אלסטית', demand: Math.round(tau * 10) / 10, capacity: Math.round(fv * 10) / 10, util: tau / fv, unit: 'MPa', note: `ΣaL=${A.toFixed(0)}, Ip=${Ip.toExponential(2)}, rmax=${rmax.toFixed(1)}, M=${(Mt / 1e6).toFixed(2)} kN·m (e=${inp.weldEcc.e}); חיבור סקלרי של ישיר+פיתול (שמרני), ללא הפחתת עקבה ש.ר.` });
+    }
   }
   // עייפות EN 1993-1-9 (8.2): γFf·Δ/(Δc/γMf) ≤ 1; טווחים שקולים ל-2·10^6 (המשתמש מספק; ספקטרום/ספירת מחזורים לא מחושבים)
   if (inp.fatigue && (inp.fatigue.dV > 0 || inp.fatigue.dN > 0)) {
