@@ -1,0 +1,27 @@
+case	trigger	detect	allowed_response	must_not_do
+CF01	unknown actual profile	member geometry or material not supplied	request geometry/catalog reference	derive profile from nominal name alone
+CF02	missing semantic face	expected web/flange/wall no longer exists	reselect eligible branch with explicit approval	snap to arbitrary nearest plane
+CF03	ambiguous face	two or more reference faces equally eligible	request chosen face/side	select non-repeatably
+CF04	parallel or zero axes	frame cross-product/equation denominator fails	select declared alternate datum or block	divide by zero or use world axis secretly
+CF05	underdetermined constraints	rank deficient / DOF unresolved	request additional driving relation	invent missing coordinate
+CF06	inconsistent equality	rank augmented exceeds rank	identify conflicting fixed values and ask change	drop one independently
+CF07	plate contour invalid	negative size, self-intersection, hole intersects boundary	block or propose approved outline change	shrink holes/edge offsets silently
+CF08	locked bolt pattern too wide	two independent constraints conflict with plate width	block; propose alternative with approval	change count/pitch on own
+CF09	unintended material in stack	ray/interval intersects extra web or wall	stop or request topology revision	add invisible extra hole
+CF10	incomplete stack	one or more intended ply missed	block and locate geometry gap	draw floating bolt
+CF11	slot too narrow	tongue and required clearance exceed slot	derive only if linked adjustable; otherwise block	cut extra material without authorization
+CF12	brace angle exceeds root face bounds	weld/part root extends beyond actual selected face	block or request different interface	attach to infinite plane outside member
+CF13	locked seating plane fails contact	rotated member top/bottom not coplanar	block; propose explicit reorientation option	rotate plate silently
+CF14	actual solid error	invalid Boolean / touching ambiguity	review numerical procedure and geometry	relabel as valid by hiding error
+CF15	unknown fastener stock	length and material catalog not resolved	return grip span, mark stock unknown	choose length just from plate thickness
+CF16	unknown weld	size or path/preparation/access not approved	return candidate interface/path; require data	declare a valid weld from a drawn line
+CF17	inaccessible hardware	tool approach or assembly order not validated	require approved tool envelope or different detail	assume clash-free equals installable
+CF18	unsupported catalog lookup	no exact manufacturer/reference matches	mark missing; ask approved alternative	interpolate unverified size table
+CF19	duplicate feature	same owner/target/geometry generated twice	remove only verified owned duplicate	delete user-created holes or parts
+CF20	unknown design data	plate/bolt/weld sizing or loads missing	separate geometric concept from structural design	reuse example values as recommendations
+CF21	approved angular or neck limit fails	final contour violates declared applicable shape threshold	block final geometry or approved trim/topology change and retest	invent threshold or call contour valid from area alone
+CF22	unresolved evaluation datum	alignment/location intent and signed datum missing or alternatives disagree	request chosen datum and tolerance; return conditional traces	choose one reference plane silently
+CF23	stale or inconsistent output claim	claim revision differs from inputs or number/label contradicts final calculation	recompute transitive dependents and reconcile text/tables/outputs	retain prior claim or hidden offset
+CF24	formula outside validity domain	unsupported profile, pose, angle, symmetry or denominator	derive from actual geometry/declared alternative or block	apply simplified equation beyond assumptions
+CF25	unproven continuous parameter behavior	finite samples or unknown interval leave transition/singularity unexamined	report tested points and open interval; establish bounded/analytic coverage if needed	claim whole interval verified from samples
+CF26	unapproved quantization or inconsistent resolved value	comparison uses rounded display, unauthorized fabrication increment or different revision	preserve raw; apply only approved discretization and recompute checks	turn near-failure into pass by rounding

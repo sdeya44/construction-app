@@ -335,3 +335,15 @@ describe('ANC עוגנים EN 1992-4', () => {
     expect(seen).toBeGreaterThan(0);
   });
 });
+
+describe('ANC-06 גראוט וחוזק נמוך (EN 1992-4 §7.2.2.3.1)', () => {
+  it('tGrout>d/2 ⇒ needsLever ללא חוזק פלדה; hef/d<5 ו-fck<20 ⇒ מקדם 0.8', () => {
+    const base = { d: 20, grade: '8.8', nTot: 4, hef: 200, fck: 25, cracked: true, NcSide: 1e5 };
+    expect(anchorShearRd({ ...base, tGrout: 11 }).needsLever).toBe(true);
+    expect(anchorShearRd({ ...base, tGrout: 11 }).Vsteel).toBe(0);
+    expect(anchorShearRd({ ...base, tGrout: 10 }).needsLever).toBe(false);
+    const ref = anchorShearRd(base).Vsteel;
+    expect(anchorShearRd({ ...base, hef: 80, fck: 16 }).Vsteel).toBeCloseTo(0.8 * ref, 6);
+    expect(anchorShearRd({ ...base, hef: 80, fck: 25 }).Vsteel).toBeCloseTo(ref, 6);
+  });
+});

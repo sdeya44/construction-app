@@ -29,7 +29,7 @@ export function finConstraints(): DetailConstraint[] {
     { id: 'K1', label: 'מרווח שורות p1 ≥ 2.2·d0 (EN 1993-1-8 טבלה 3.3)', expr: 'py >= 2.2*d0', severity: 'error', message: 'מרווח בין ברגים קטן מהמינימום' },
     { id: 'K2', label: 'מרחק קצה לאורך הכוח e1 ≥ 1.2·d0', expr: '(h-(rows-1)*py)/2 >= 1.2*d0', severity: 'error', message: 'מרחק קצה לאורך הכוח קטן מהמינימום' },
     { id: 'K3', label: 'מרחק קצה ניצב e2 ≥ 1.2·d0', expr: 'w/2 >= 1.2*d0', severity: 'error', message: 'מרחק קצה ניצב קטן מהמינימום' },
-    { id: 'K4', label: 'מרווח קדח d0−d בין 1 ל-2 מ"מ (EN 1090-2 טבלה 11)', expr: '(d0-d >= 1)*(d0-d <= 2)', severity: 'error', message: 'קדח מחוץ לטווח הרגיל' },
+    { id: 'K4', label: 'מרווח קדח d0−d: 1 עד M14, 2 עד M24, 3 מעליו (EN 1090-2 טבלה 11)', expr: '(d0-d == if(d<=14,1,if(d<=24,2,3)))', severity: 'error', message: 'קדח מחוץ לטווח הרגיל' },
     { id: 'K5', label: 'מרחק קצה מקסימלי e1 ≤ 4t+40 (חשיפה/לחיצה)', expr: '(h-(rows-1)*py)/2 <= 4*t+40', severity: 'warning', message: 'מרחק קצה גדול — סכנת ביצלול/קורוזיה (הנחה לחשיפה)' },
     { id: 'K6', label: 'גובה הסנפיר נכנס בין אגפי הקורה h ≤ mh−2·mtf', expr: 'h <= mh-2*mtf', severity: 'warning', message: 'הסנפיר גבוה מהווב הפנוי — דרוש קילוף/הקטנת שורות' },
     { id: 'K7', label: 'ריתוך: 3 ≤ a ≤ 0.7·t', expr: '(a >= 3)*(a <= 0.7*t)', severity: 'warning', message: 'עובי גרון מחוץ לטווח מומלץ (הנחה: 0.7t)' },
@@ -44,7 +44,7 @@ export function synthesizeFinPlate(spec: FinSpec): CustomDetail {
   const base = JSON.parse(JSON.stringify(tplOf('lib-fin-web'))) as CustomDetail, t = spec.t ?? Math.max(8, Math.round(spec.d / 2)), a = spec.a ?? Math.max(4, Math.min(Math.floor(0.7 * t), 8));
   const vars = [
     { name: 'd', expr: String(spec.d), note: 'קוטר בורג — מ״מ' },
-    { name: 'd0', expr: 'd+if(d<=14,1,2)', note: 'קוטר קדח (EN 1090-2 טבלה 11)' },
+    { name: 'd0', expr: 'd+if(d<=14,1,if(d<=24,2,3))', note: 'קוטר קדח (EN 1090-2 טבלה 11)' },
     { name: 't', expr: String(t), note: 'עובי סנפיר' },
     { name: 'rows', expr: String(spec.rows), note: 'מספר שורות ברגים (לאורך הכוח)' },
     { name: 'py', expr: 'r5(2.5*d0)', note: 'מרווח שורות — 2.5·d0 מעוגל ל-5 (≥ 2.2·d0)' },

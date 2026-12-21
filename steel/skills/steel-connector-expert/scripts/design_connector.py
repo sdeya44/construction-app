@@ -46,7 +46,7 @@ def constraints():
         {'id': 'K1', 'label': 'מרווח שורות p1 ≥ 2.2·d0 (EN 1993-1-8 טבלה 3.3)', 'expr': 'py >= 2.2*d0', 'severity': 'error'},
         {'id': 'K2', 'label': 'מרחק קצה לאורך הכוח e1 ≥ 1.2·d0', 'expr': '(h-(rows-1)*py)/2 >= 1.2*d0', 'severity': 'error'},
         {'id': 'K3', 'label': 'מרחק קצה ניצב e2 ≥ 1.2·d0', 'expr': 'w/2 >= 1.2*d0', 'severity': 'error'},
-        {'id': 'K4', 'label': 'מרווח קדח 1 ≤ d0−d ≤ 2 (EN 1090-2 טבלה 11)', 'expr': '(d0-d >= 1)*(d0-d <= 2)', 'severity': 'error'},
+        {'id': 'K4', 'label': 'מרווח קדח לפי EN 1090-2 טבלה 11 (+1 עד M14, +2 עד M24, +3 מעל)', 'expr': 'd0-d == if(d<=14,1,if(d<=24,2,3))', 'severity': 'error'},
         {'id': 'K5', 'label': 'e1 ≤ 4t+40 (חשיפה/לחיצה)', 'expr': '(h-(rows-1)*py)/2 <= 4*t+40', 'severity': 'warning'},
         {'id': 'K6', 'label': 'h ≤ mh−2·mtf', 'expr': 'h <= mh-2*mtf', 'severity': 'warning'},
         {'id': 'K7', 'label': '3 ≤ a ≤ 0.7·t', 'expr': '(a >= 3)*(a <= 0.7*t)', 'severity': 'warning'},
@@ -56,7 +56,7 @@ def synth(d, rows, t=None, a=None):
     t = t if t is not None else max(8, round(d / 2)); a = a if a is not None else max(4, min(math.floor(0.7 * t), 8))
     V = lambda n, e, note='': {'name': n, 'expr': str(e), 'note': note}
     return {'id': f'syn-fin-M{d}-{rows}r', 'name': f'סנפיר M{d} · {rows} שורות (נגזר)', 'family': 'any', 'category': 'beam', 'version': 1,
-            'vars': [V('d', d), V('d0', 'd+if(d<=14,1,2)', 'EN 1090-2 טבלה 11'), V('t', t), V('rows', rows), V('py', 'r5(2.5*d0)'), V('e1', 'r5(1.5*d0)'), V('e2', 'r5(1.5*d0)'),
+            'vars': [V('d', d), V('d0', 'd+if(d<=14,1,if(d<=24,2,3))', 'EN 1090-2 טבלה 11: עד M14 +1, M16-M24 +2, M27+ +3'), V('t', t), V('rows', rows), V('py', 'r5(2.5*d0)'), V('e1', 'r5(1.5*d0)'), V('e2', 'r5(1.5*d0)'),
                      V('hmin', '(rows-1)*py+2*e1'), V('h', 'hmin'), V('w', 'max(150, 2*e2+40)'), V('a', a)],
             'constraints': constraints(), 'note': 'מבנה בלבד; הפעולות (plate/holes/bolts/weld) נלקחות מ-lib-fin-web בסטודיו (studio-core/synth.ts)'}
 

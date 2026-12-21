@@ -1,0 +1,37 @@
+operation	category	required_inputs	output	check_or_block	source_or_class
+P01 identify_members	roles	actual section solid, pose, member IDs and ends	ordered input participants	no unsupported section or ambiguous participant	MOD365–366; neutral synthesis
+P02 choose_role	roles	connection intent, continuing/cuttable participants, owner	role map	roles cannot change silently from volume or ordering	MOD365,401; COMP1545
+P03 resolve_face	datum	member and semantic face selector, side and bounds	actual face or explicitly chosen plane	missing web/flange or multiple eligible faces block	MOD364–368,412
+P04 build_frame	datum	origin plus independent axes or normal and direction	orthonormal local basis	reject zero length/parallel reference; signed handedness	G math; MOD366,374–375
+P05 axis_plane_intersection	datum	line, plane, explicit normal	measured station or no unique intersection	check denominator and bounded actual contact	G math; MOD412 distinction
+P06 project_and_offset	datum	plane/edge reference, scalar, unit, sign, direction	offset datum	separate axial offset and normal gap	G math; MOD374–375,907–908
+P07 bind_dimension	constraint	stable target property, reference, driving/measured and sign	typed relation	same value is not dynamic binding; preserve source	MOD898–919
+P08 choose_branch	constraint	typed condition, supported section, angle, cardinality, presence	active topology	if data not in supported range stop or approved new branch	COMP890,1050,2602,2846
+P09 table_lookup	constraint	version, exact key, field, unit, user override	resolved value or missing	key missing blocks; no silent interpolation	MOD922–929; 054 S4–S9
+P10 derive_dimensions	constraint	independent values, equation, active branch	derived bounded geometry	require compatible constraints; no unapproved design values	COMP790; G math
+P11 profile_part	part	finite section curve/solid, local frame, start/end, stock type	physical profile part	positive section and actual catalog provenance	MOD geometry; COMP2605
+P12 extrude_plate	part	closed local contour, normal, thickness, offset/material	physical plate	positive area/thickness; planar or explicit formed geometry	COMP1542,1551,2183; G math
+P13 add_stiffener	part	approved role and existence condition, target faces, contour	physical reinforcement	recompute contact, no inferred strength need	COMP788,149–150,1550,2194
+P14 add_spacer_cover_cap	part	approved part variant, contact, dimensions, placement	separate physical part	validate stack/gap and condition	COMP1054,1547–1552
+P15 fit_member_end	feature	trim target, plane, retained side, bounds, gross effect	end fit	don't delete continuous host; one fitting per end per source	MOD397–403
+P16 boolean_cut	feature	exact target solid, cutter shape, retained side, depth	material removed on chosen target	no unplanned ownership, numerical overshoot separated	MOD412–420
+P17 chamfer	feature	corner or edge, type, distance(s), radius	corner/edge feature	valid size/type; NC caveats	MOD420–424
+P18 locate_group	feature	origin/axes, array/list/circle settings, active mask	ordered fastener centers	count differs from pitch intervals	MOD366,370–373
+P19 trace_plies	feature	bolt line and final target solids	ordered material intervals	same member may yield multiple walls; exclude unintended plies	MOD371–381; neutral interval synthesis
+P20 drill_openings	feature	axis/center, target interval(s), through/blind/special, diameter/slot offsets	per-part opening targets	hole congruence, depth datum and actual boundary	MOD373–381
+P21 assign_hardware	feature	bolt head direction, ply span, approved assembly/version and allowances	hardware reference and grip	span not stock length; check actual stock and clearance	MOD371–372
+P22 define_weld_path	feature	ordered real interfaces, edge/perimeter, side, path	geometry or path candidate	no arbitrary air weld; state missing preparation/size	MOD381–390
+P23 qualify_weld	approved_data	weld type, a/s/z, preparation, intermittent spacing, WPS, approval	status and parameters	geometry alone doesn't approve weld	MOD386–390; external engineering
+P24 assign_assembly	assembly	shop/site mode, intended main part, join type and nesting	assembly hierarchy	same topology not same assembly grouping	MOD440–450
+P25 validate_contour	validation	geometry, actual constraints, tolerances	positive valid shape or error	self-intersection, degeneracy, unintended split	MOD415–420; G math
+P26 validate_overlap	validation	actual solids and allowed intentional contact rules	clash/clearance status	no blanket collision exclusions; check duplicate	MOD731–737,746–750
+P27 check_access	validation	hardware and tool envelope, approach path, assembly sequence	access qualification or unknown	actual wrench/insertion requirement missing => unresolved	neutral; COMP1548
+P28 recompute_dirty	closure	changed parameter, stable IDs, dependency graph, constraints	regenerated parameter/feature states	no stale or duplicate owned objects; preserve fixed values	MOD898–921; neutral synthesis
+P29 classify_conflict	closure	constraint priority and failed exact condition	diagnostic with options	no silent mutation of locked values	neutral; COMP790
+P30 emit_record	closure	resolved parts, features, IDs, open requirements and status	knowledge specification, schedules	deliberate concept/blocked versus manufacture-ready	MOD399,440–450; neutral synthesis
+P31 trace_signed_datum	datum	line/face geometry, signed frame and chosen evaluation plane	resolved coordinate and trace provenance	parallel/ambiguous/reference domain => unresolved; extrapolation not contact	056 neutral math, Gate B1
+P32 project_feature_station	datum	measured axis, origin, member axis, normal, signed offsets and target feature	station and reprojection residual	undefined datum or zero denominator => blocked exact; sign must be declared	056 neutral math, Gate B2
+P33 resolve_active_bounds	closure	comparable bounds, candidates, exact input revision and tolerance	active IDs, slack, transition and evidence	no rounded tie, unexplained branch, or silent locked-variable change	056 neutral procedure, Gate A4–A5
+P34 verify_final_record	validation	final inputs, dependency IDs, computation record, prose/table/output claims	consistency verification with revision and stale flags	mismatch or omitted required input => repair or unresolved	056 neutral procedure, Gate A1/A10
+P35 check_stack_face_intervals	geometry	physical thickness sides, ordered contact faces, signed axis and approved gap	material intervals, fit plane and contact relation	no hidden overlap or double thickness; actual bounded contact remains separate	056 neutral math, Gate A7
+P36 check_shape_limits	validation	final contour and nominated angular/neck rules, approved thresholds	report actual angles and applicable widths, protected opening features	unknown approvals limit status; failed threshold requires permitted shape change or block	056 neutral procedure, Gate A8

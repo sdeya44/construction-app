@@ -240,6 +240,14 @@
       "status": "assumed",
       "minLeg_mm": 6,
       "note": "נוהג/כלל אצבע של ה-skill, לא סעיף תקן"
+    },
+    "fusionFaceAngle": {
+      "source": {
+        "standard": "EN 1993-1-8:2005",
+        "clause": "4.3.2.1(1)"
+      },
+      "status": "verified",
+      "rule": "fillet welds may connect parts whose fusion faces form an angle of 60 to 120 degrees; smaller angles (4.3.2.1(2)) are treated as partial-penetration"
     }
   },
   "open": [
@@ -417,7 +425,11 @@
         "30": 47.93,
         "36": 57.3
       },
-      "note": "ראש בורג רגיל ISO 4014 (קטן מ-EN 14399-4) — שמרני; ללא דסקית. M14 לא נקרא"
+      "note": "ראש בורג רגיל ISO 4014 (קטן מ-EN 14399-4) — שמרני; ללא דסקית. M14 לא נקרא",
+      "discrepancy": {
+        "status": "open",
+        "note": "ISO 4014 minimum-dimension dm (values above) vs ArcelorMittal table (12:18.5, 16:23.2, 20:29.2, 24:35.0, 30:45.0) differ by up to 7%; the skill tools use the SMALLER. The standard says smaller of head or nut: ISO 4032 nut dimensions were not read."
+      }
     }
   },
   "boltGroup": {
@@ -473,7 +485,18 @@
     "omega": "Table 6.3: β≤0.5:1; 0.5<β<1: ω1+2(1-β)(1-ω1); β=1: ω1; 1<β<2: ω1+(β-1)(ω2-ω1); β=2: ω2; ω1=1/sqrt(1+1.3(beff*twc/Avc)²); ω2=1/sqrt(1+5.2(beff*twc/Avc)²)",
     "Ft_wc_Rd": "omega*beff_t*twc*fy/gM0, beff_t מרותך=beffC_welded",
     "beta": "Table 5.4: חד-צדדי 1; דו-צדדי Mb1=Mb2: 0; Mb1/Mb2>0: ≈1; Mb1/Mb2<0: ≈2; Mb1+Mb2=0: ≈2",
-    "toolSimplifications": "VwpEd=M/z (ללא גזירת עמוד), kwc=1 (σcom,Ed לא ידוע — דורש בדיקה), sp=tp (מינימום), ap=מינימום עובי ריתוך במחבר"
+    "toolSimplifications": "VwpEd=M/z (ללא גזירת עמוד), kwc=1 (σcom,Ed לא ידוע — דורש בדיקה), sp=tp (מינימום), ap=מינימום עובי ריתוך במחבר",
+    "omegaTable63": {
+      "source": {
+        "standard": "EN 1993-1-8:2005",
+        "clauses": [
+          "Table 6.3"
+        ]
+      },
+      "status": "verified",
+      "rule": "beta<=0.5: 1; 0.5<beta<1: w1+2(1-beta)(1-w1); beta=1: w1; 1<beta<2: w1+(beta-1)(w2-w1); beta=2: w2; w1=1/sqrt(1+1.3x^2), w2=1/sqrt(1+5.2x^2), x=beff*twc/Avc",
+      "audit": "v3 ec3_checks used w1 for all beta>0.5 (unsafe in tension for beta>1); fixed in the unified skill"
+    }
   },
   "execution": {
     "source": {
@@ -734,6 +757,21 @@
     "leverArm": {
       "source": "EN 1992-4 §7.2.2.3.2 (7.37)",
       "formula": "VRk,s,M=αM·MRk,s/la; MRk,s=M0Rk,s(1−NEd/NRd,s); M0Rk,s מ-ETA (קלט); αM=2 קבוע/1 חופשי; /γMs"
+    },
+    "groutAndLimits": {
+      "source": {
+        "standard": "EN 1992-4:2018",
+        "clauses": [
+          "7.2.2.3.1(1)-(3) (7.34)-(7.36)",
+          "7.2.2.3.2 (7.37)"
+        ]
+      },
+      "status": "verified",
+      "noLeverArmFormulaValidFor": "t_grout <= d/2 (grout layer included in 7.35)",
+      "otherwise": "steel shear WITH lever arm (7.37): aM*M0Rk,s/la, la and M0Rk,s from the ETA",
+      "lowConcreteFactor": "VRk,s x 0.8 when hef/d < 5 and concrete class < C20/25",
+      "k7": "single fastener 1; group per ETA; NOTE: ductile steel k7=1, A5<=8% -> 0.8 (the tools use 0.8 as a conservative assumption)",
+      "audit": "v-unified: the studio (basePlate.ts) and calc.py did not apply the grout limit or the 0.8 factor before 2026-12-21"
     }
   },
   "baseShear": {
@@ -748,7 +786,8 @@
     "Ff_Rd": "Cf,d·Nc,Ed; Cf,d=0.2 מלט-חול; 0 במתיחה",
     "Fvb_Rd": "min(F1=αv·fub·As/γM2 (3.6.1), F2=αb·fub·As/γM2), αb=0.44−0.0003·fyb (235≤fyb≤640)",
     "note": "אומת מול תמונת עמוד: F2,vb,Rd=αb·fub·As/γM2 (6.2), αb=0.44−0.0003·fyb (235≤fyb≤640), Fv,Rd=Ff,Rd+n·Fvb,Rd (6.3), Cf,d=0.20",
-    "Fv_Rd": "Ff,Rd+n·Fvb,Rd — עוגנים נספרים רק אם החורים אינם מוגדלים"
+    "Fv_Rd": "Ff,Rd+n·Fvb,Rd — עוגנים נספרים רק אם החורים אינם מוגדלים",
+    "alphaBDomain": "alpha_b=0.44-0.0003 fyb valid for 235<=fyb<=640 MPa (6.2.2(7)); bolts of grade 10.9 (fyb 900) are outside: the tools refuse instead of extrapolating (v3/calc.py silently clamped to 640)"
   },
   "fatigue": {
     "source": {
@@ -834,5 +873,16 @@
     "status": "assumed",
     "formula": "τ=F/ΣaL + M·rmax/Ip; Ip=Σ aL(d²+L²/12) סביב מרכז כובד התפרים; M=V·e+Mw",
     "note": "חיבור סקלרי של מאמץ ישיר ופיתול = חסם עליון (שמרני); תפרים מיוצגים בקו מרכז; אורך אפקטיבי length−2a; מניח מישור/תלת-ממד כמרחק אוקלידי"
+  },
+  "hollowSectionPlates": {
+    "source": {
+      "standard": "EN 1993-1-8:2005",
+      "table": "7.13",
+      "page": "121 (read from page image)"
+    },
+    "status": "verified",
+    "longitudinalPlateChordFace": "N1,Rd = kn*fy0*t0^2*(2*h1/b0 + 4*sqrt(1-t1/b0))/gM5 ; kn = 1.3(1-n)<=1 for n>0 (chord compression), 1 for n<=0",
+    "validity": "t1/b0 <= 0.2; b0/t0 <= 30 (and Table 7.8 limits)",
+    "audit": "v3 divided by (1-t1/b0): not in the standard (unsafe up to +25%); fixed"
   }
 }

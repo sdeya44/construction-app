@@ -155,6 +155,45 @@
    "panels": 3,
    "footOk": true,
    "applyEnabled": true
+  },
+  {
+   "id": "adv-rhs-endplate-ribs",
+   "state": "loaded",
+   "size": "1920x1080",
+   "kinds": [
+    "plate",
+    "bolts",
+    "weld"
+   ],
+   "panels": 3,
+   "footOk": true,
+   "applyEnabled": true
+  },
+  {
+   "id": "adv-rhs-endplate-ribs",
+   "state": "edited",
+   "size": "1920x1080",
+   "kinds": [
+    "plate",
+    "bolts",
+    "weld"
+   ],
+   "panels": 3,
+   "footOk": true,
+   "applyEnabled": true
+  },
+  {
+   "id": "adv-rhs-endplate-ribs",
+   "state": "clipped",
+   "size": "1920x1080",
+   "kinds": [
+    "plate",
+    "bolts",
+    "weld"
+   ],
+   "panels": 3,
+   "footOk": true,
+   "applyEnabled": true
   }
  ],
  "errors": []

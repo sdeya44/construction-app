@@ -2,6 +2,8 @@
 """חישובי מחברים לפי EN 1993-1-8:2005 עם ערכים מ-references/rules.json (מאומתים מול ה-PDF). טרום-תכן בלבד.
 שימוש כספרייה: import calc ; או CLI: python3 calc.py <פונקציה> <ארגומנטים ...>  (ראו test_calc.py)."""
 import json, math, os, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from inputs import need
 R = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'references', 'rules.json'), encoding='utf-8'))
 gM0, gM2, gM3 = R['gamma']['gM0'], R['gamma']['gM2'], R['gamma']['gM3']
 fu_b = lambda g: R['bolts']['grades'][g][1]
@@ -11,16 +13,36 @@ steel = lambda s: R['steel']['grades'][s]
 def Fv_Rd(d, g): return (0.6 if g in R['bolts']['alphaV']['0.6'] else 0.5) * fu_b(g) * As(d) / gM2
 def Ft_Rd(d, g): return R['bolts']['k2'] * fu_b(g) * As(d) / gM2
 def Fp_C(d, g): return 0.7 * fu_b(g) * As(d)
+def Fb_Rd_full(d, d0, t, e1, p1, e2, p2, g, s, hole_factor=1.0):
+    """Bearing per bolt, EN 1993-1-8 Table 3.4, with the four distances kept separate.
+    e1,p1 = along the load; e2,p2 = perpendicular (None = no such neighbour/edge, factor not limiting).
+    End bolt: alpha_d=e1/(3d0); inner bolt: p1/(3d0)-1/4 -> the minimum of those given is used (conservative for either).
+    k1 = min(2.8 e2/d0-1.7, 1.4 p2/d0-1.7, 2.5) over the values given. Returns N (0 if outside the formula domain)."""
+    need('d', d, positive=True); need('d0', d0, positive=True); need('t', t, positive=True)
+    for n_, v_ in (('e1', e1), ('p1', p1), ('e2', e2), ('p2', p2)):
+        if v_ is not None: need(n_, v_, positive=True)
+    if e1 is None and p1 is None: raise ValueError('bearing: give e1 and/or p1 (alpha_d needs a distance along the load)')
+    need('hole_factor', hole_factor, lo=0.0, hi=1.0)
+    fu = steel(s)['fu']
+    ad = min(([e1 / (3 * d0)] if e1 is not None else []) + ([p1 / (3 * d0) - .25] if p1 is not None else []))
+    ab = min(ad, fu_b(g) / fu, 1)
+    k1 = min([2.5] + ([2.8 * e2 / d0 - 1.7] if e2 is not None else []) + ([1.4 * p2 / d0 - 1.7] if p2 is not None else []))
+    return 0.0 if ab <= 0 or k1 <= 0 else hole_factor * k1 * ab * fu * d * t / gM2
 def Fb_Rd(d, d0, t, e, p, g, s, hole_factor=1.0):
-    fu = steel(s)['fu']; ad = min(e / (3 * d0), math.inf if p is None else p / (3 * d0) - .25)
-    ab = min(ad, fu_b(g) / fu, 1); k1 = min(2.8 * e / d0 - 1.7, math.inf if p is None else 1.4 * p / d0 - 1.7, 2.5)
-    return 0 if ab <= 0 or k1 <= 0 else hole_factor * k1 * ab * fu * d * t / gM2
+    """LEGACY symmetric form: uses the same e for end AND edge distance and the same p for both pitches
+    (audit A1: wrong when e1 != e2 or p1 != p2). Kept for backward compatibility; use Fb_Rd_full."""
+    return Fb_Rd_full(d, d0, t, e, p, e, p, g, s, hole_factor)
 def Fs_Rd(d, g, mu_class='B', ks=1.0, n=1, Ft_Ed=0.0, cat='C'):
     if g not in R['slip']['onlyGrades']: raise ValueError('אי-החלקה: רק 8.8/10.9')
     return ks * n * R['slip']['mu'][mu_class] * (Fp_C(d, g) - .8 * Ft_Ed) / (R['gamma']['gM3ser'] if cat == 'B' else gM3)
 def beta_Lf(Lj, d): return 1.0 if Lj <= 15 * d else min(1.0, max(.75, 1 - (Lj - 15 * d) / (200 * d)))
+_DM_ORANGE = {12: 18.5, 16: 23.2, 20: 29.2, 24: 35.0, 30: 45.0}   # ArcelorMittal/SCI bolt tables (see ec3_checks._DM_TABLE)
 def Bp_Rd(d, tp, s):
-    dm = R['punching']['dm']['values'].get(str(d)); return math.nan if dm is None else .6 * math.pi * dm * tp * steel(s)['fu'] / gM2
+    """EN 1993-1-8 Table 3.4. dm = smallest of the ISO 4014 minimum-dimension value (rules.json) and the ArcelorMittal table
+    (the two sources differ by up to 7%: audit A7). NaN if d is not in the tables."""
+    dm = R['punching']['dm']['values'].get(str(d))
+    if dm is None: return math.nan
+    dm = min(dm, _DM_ORANGE.get(d, math.inf)); return .6 * math.pi * dm * tp * steel(s)['fu'] / gM2
 def weld_fvwd(s): return steel(s)['fu'] / (math.sqrt(3) * steel(s)['betaW'] * gM2)
 def weld_Rd(a, L, s): Le = L - 2 * a; return 0.0 if Le < max(30, 6 * a) else weld_fvwd(s) * a * Le
 def block_tearing(Ant, Anv, s, ecc=True): g = steel(s); return (.5 if ecc else 1) * g['fu'] * Ant / gM2 + g['fy'] * Anv / (math.sqrt(3) * gM0)
@@ -73,17 +95,31 @@ def _union(xs, ccr, c):
     return L + end - cur
 def anchor_tension(d, g, pos, hef, c_edge, cracked, fck, dh=None):
     """EN 1992-4: פלדה, חרוט בטון, שליפה (אם dh). pos=[(a,p)...]. מחזיר dict ב-N"""
+    need('d', d, positive=True); need('grade', g, choices=R['bolts']['grades']); need('hef', hef, positive=True, lo=40); need('c_edge', c_edge, positive=True)
+    need('fck', fck, lo=12, hi=90); need('pos', len(pos), lo=1)
+    if d not in [int(k) for k in R['boltAs']['values']]: raise ValueError('anchor d=%s not in As table' % d)
     As_ = As(d); fyk, fuk = R['bolts']['grades'][g]; gMs = max(1.2 * fuk / fyk, 1.4); gMc = 1.5
     scr, ccr = 3 * hef, 1.5 * hef; Ac = _union([q[0] for q in pos], ccr, c_edge) * _union([q[1] for q in pos], ccr, c_edge)
     psi_s = min(1, .7 + .3 * min(c_edge, ccr) / ccr); psi_re = min(1, .5 + hef / 200) if hef < 100 else 1
     Nc = (8.9 if cracked else 12.7) * math.sqrt(fck) * hef ** 1.5 * Ac / scr ** 2 * psi_s * psi_re / gMc
     Np = None if not dh else (7.5 if cracked else 10.5) * math.pi / 4 * (dh * dh - d * d) * fck / gMc * len(pos)
     return {'steel': As_ * fuk / gMs * len(pos), 'cone': Nc, 'pullout': Np}
-def anchor_shear(d, g, n_tot, hef, fck, cracked, Nc_side, k8=None, c1=None, h=None, c2=1e6, row=(0,), alpha_v=0):
+def anchor_shear(d, g, n_tot, hef, fck, cracked, Nc_side, k8=None, c1=None, h=None, c2=1e6, row=(0,), alpha_v=0, t_grout=0.0, k7=None):
     """EN 1992-4 7.2.2: פלדה, pry-out, קצה בטון (אם c1,h). N. row=מיקומי עוגני שורת הקצה לאורך הקצה"""
+    need('d', d, positive=True); need('grade', g, choices=R['bolts']['grades']); need('n_tot', n_tot, positive=True, integer=True); need('hef', hef, positive=True)
+    need('fck', fck, lo=12, hi=90); need('Nc_side', Nc_side, nonneg=True)
+    if c1 is not None: need('c1', c1, positive=True)
+    if h is not None: need('h', h, positive=True)
     fyk, fuk = R['bolts']['grades'][g]; gMs = max(fuk / fyk, 1.25) if fuk <= 800 and fyk / fuk <= .8 else 1.5
-    k6 = .6 if fuk <= 500 else .5; k7 = .8 if n_tot > 1 else 1; k8 = k8 or (2 if hef >= 60 else 1)
-    out = {'steel': k7 * k6 * As(d) * fuk / gMs * n_tot, 'pryout': 2 * k8 * Nc_side, 'edge': None}
+    k6 = .6 if fuk <= 500 else .5
+    # k7 (7.35): single 1; group -> ETA. NOTE: ductile steel k7=1, A5<=8% -> 0.8. Default here 0.8 (conservative assumption).
+    k7 = k7 if k7 is not None else (.8 if n_tot > 1 else 1); k8 = k8 or (2 if hef >= 60 else 1)
+    need('t_grout', t_grout, nonneg=True)
+    f08 = .8 if (hef / d < 5 and fck < 20) else 1.0      # EN 1992-4 7.2.2.3.1(1): hef/d<5 and concrete < C20/25
+    lever = t_grout > d / 2 + 1e-9                         # 7.2.2.3.1(2): no-lever-arm formula valid only for t_grout <= d/2
+    out = {'steel': None if lever else f08 * k7 * k6 * As(d) * fuk / gMs * n_tot, 'pryout': 2 * k8 * Nc_side, 'edge': None,
+           'needs_lever_arm': lever, 'k7': k7, 'f08': f08,
+           'note': 'grout %g mm > d/2: steel shear WITHOUT lever arm is not valid, use 7.2.2.3.2 (la, M0Rk,s from ETA)' % t_grout if lever else ''}
     if c1 and h:
         lf = min(hef, 12 * d if d <= 24 else max(8 * d, 300)); k9 = 1.7 if cracked else 2.4
         V0 = k9 * d ** (.1 * math.sqrt(lf / c1)) * lf ** (.1 * (d / c1) ** .2) * math.sqrt(fck) * c1 ** 1.5
@@ -98,6 +134,7 @@ def anchor_interaction(n_s, v_s, n_c, v_c):
     return {'steel': n_s ** 2 + v_s ** 2, 'conc': min(n_c ** 1.5 + v_c ** 1.5, (n_c + v_c) / 1.2)}
 def anchor_blowout(d, dh, pos, hef, c1, fck, cracked, c2=1e6):
     """EN 1992-4 7.2.1.8 (אומת מול התקן). None אם לא נדרש"""
+    need('hef', hef, positive=True); need('c1', c1, positive=True); need('fck', fck, lo=12, hi=90)
     if not dh or c1 > .5 * hef: return None
     Ah = math.pi / 4 * (dh * dh - d * d); n = len(pos); ps = sorted(pos); c2c = min(c2, 2 * c1); lo, hi = ps[0] - c2c, ps[-1] + c2c; w = 0; cur = -1e18
     for x in ps:
@@ -107,11 +144,16 @@ def anchor_blowout(d, dh, pos, hef, c1, fck, cracked, c2=1e6):
     return N0 * w * 4 * c1 / (16 * c1 * c1) * min(1, .7 + .3 * c2 / (2 * c1)) * max(1, math.sqrt(n) + (1 - math.sqrt(n)) * s2 / (4 * c1)) / 1.5
 def base_shear(Nc, d, g, n_tot, fits):
     """EN 1993-1-8 6.2.2: Ff=0.2Nc + (fits? n*min(F1,F2)). N"""
+    need('Nc', Nc); need('d', d, positive=True); need('grade', g, choices=R['bolts']['grades']); need('n_tot', n_tot, positive=True, integer=True)
+    fyb_ = R['bolts']['grades'][g][0]
+    if not 235 <= fyb_ <= 640: raise ValueError('alpha_b=0.44-0.0003 fyb only valid for 235<=fyb<=640 (EN 1993-1-8 6.2.2(7)); grade %s fyb=%s' % (g, fyb_))
     fyb, fub = R['bolts']['grades'][g]; A = As(d); F1 = Fv_Rd(d, g)
-    F2 = (.44 - .0003 * min(max(fyb, 235), 640)) * fub * A / 1.25; Fvb = min(F1, F2); Ff = .2 * max(0, Nc)
+    F2 = (.44 - .0003 * fyb) * fub * A / 1.25; Fvb = min(F1, F2); Ff = .2 * max(0, Nc)
     return {'Ff': Ff, 'Fvb': Fvb, 'total': Ff + (n_tot * Fvb if fits else 0)}
 def fatigue(kind, delta, gMf=1.15, gFf=1.0, d=None):
     """EN 1993-1-9 (8.2): kind bolt_shear|bolt_tension|weld_shear|weld_root; delta = טווח מאמץ שקול 2e6 (MPa). מחזיר ניצולת"""
+    need('kind', kind, choices=('bolt_shear','bolt_tension','weld_shear','weld_root')); need('delta', delta, nonneg=True); need('gMf', gMf, lo=1.0); need('gFf', gFf, lo=1.0)
+    if kind == 'bolt_tension' and d is not None: need('d', d, positive=True)
     F = R['fatigue']; dc = {'bolt_shear': F['boltShear']['dc'], 'bolt_tension': F['boltTension']['dc'] * (min(1, (30 / d) ** .25) if d else 1), 'weld_shear': F['weldShear']['dc'], 'weld_root': F['weldRoot']['dc']}[kind]
     return gFf * delta / (dc / gMf)
 if __name__ == '__main__':

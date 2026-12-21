@@ -1,3 +1,6 @@
+> **מתאם (adapter) אחד מבין רבים.** המסמך מתאר את מימוש המחבר ב-KAYAN STEEL PRO (`CustomDetail`, `studio-core/synth.ts`). הסקיל עצמו נייטרלי: ההגדרה הכללית ב-`../connector-definition.md` (CDL) והמימוש ב-`scripts/cdl.py`. המיפוי בין שני המודלים בסעיף "מיפוי CDL ↔ KAYAN" בסוף.
+> מה שונה בין השניים: ב-KAYAN הפלטות מוצבות על ידי המנוע לפי `ref {on, face, along, across}` ומשתני אתר (`mh, mb…`) מגיעים מהמפגש; ב-CDL אותם משתנים מגיעים מ-`section_scope()` והמיקום העולמי נבנה ב-`sections3d.py`.
+
 # מודל מחבר פרמטרי — גאומטריה, תלויות, אילוצים, יצירת מחבר חדש
 
 מחבר בסטודיו הוא `CustomDetail` (JSON): **vars** (משתנים עם נוסחאות) → **params** (מה שהמשתמש משנה) → **ops** (cut / plate / holes / bolts / weld) → **constraints** (תנאים שנבדקים אחרי כל חישוב).
@@ -37,3 +40,15 @@
 - **ספריית 15 המחברים המקוריים: ללא אילוצים מוצהרים ועם מספרים קבועים** (`lint` מדווח) — הם לא שונו.
 - משפחות נוספות (פלטת קצה, זוויתן, בסיס) עדיין אין להן סינתזה אוטומטית: יוצרים אותן ידנית לפי התהליך למעלה ומריצים `lint`.
 - אין פתרון אילוצים אוטומטי (solver): הכלי מחשב נגזרות ובודק; הוא לא "מחפש" ערכים. `feasibleWindow` סורק פרמטר אחד בכל פעם.
+
+
+## מיפוי CDL ↔ KAYAN
+| CDL | KAYAN `CustomDetail` |
+|---|---|
+| `vars[].name/expr` | `vars[].name/expr` (זהה) |
+| `ops[k=plate]` `w,h,t,ref` | `plate {w,h,t,ref{on,face,along,across}}` |
+| `ops[k=holes]` `u0,v0,px,py,rows,cols` (פינה שמאלית-תחתונה) | `holes {rows,cols,px,py}` ממורכז על הפלטה — יש להמיר היסט |
+| `ops[k=holes]` `points[]` | אין ב-KAYAN; דורש פירוק לכמה `holes` או הרחבת המנוע |
+| `ops[k=weld]` `edges/seams, a, sides` | `weld {part,a,site,to}` (בלי תפרים מפורשים) |
+| `constraints[]` | `constraints[]` (זהה, שפת ביטוי זהה) |
+| משתנה-סקופ `mh,mb,mtw,mtf,mr,md,hh…,ang` | `mh,mb,mt,mtf,hh,hr,ph,hb,htf,htw,hd,ang…` (שמות חלקית שונים: `mtw` ב-CDL הוא `mt` שם) |
