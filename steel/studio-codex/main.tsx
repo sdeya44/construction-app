@@ -5,6 +5,7 @@ import type { ConnectorDoc, JointDTO } from '../studio-core/contract'
 import type { CatalogApi } from './mock'
 import './style.css'
 import { Editor } from './Editor'
+import { Handoff } from './Handoff'
 import { createEngineStudio } from '../studio-core/engine-adapter'
 import type { StudioApi } from '../studio-core/contract'
 
@@ -99,6 +100,7 @@ function Studio({ api }: { api: CatalogApi & Pick<StudioApi, 'build' | 'review' 
             api.apply(j.id, d, review.result?.application.warningKey)
             set({ draft: undefined, dirty: false, message: 'החיבור הוחל על המפגש' })
           })}>החל על המפגש</button>
+          <Handoff api={api} jointId={j.id} doc={d}/>
         </Editor>
         <button onClick={() => navigate({ joint: j.id })}>חזרה לספרייה</button>
       </> : <>

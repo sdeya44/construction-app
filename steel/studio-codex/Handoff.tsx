@@ -1,0 +1,35 @@
+import { useState } from 'react'
+import type { ConnectorDoc, HandoffDTO, HandoffInputDTO, StudioApi } from '../studio-core/contract'
+
+/** חבילת העברה למהנדס: קלטי עומס → דוח Markdown להורדה. טרום-תכן בלבד, לא אישור. */
+export function Handoff({ api, jointId, doc }: { api: StudioApi; jointId: string; doc: ConnectorDoc }) {
+  const [inp, setInp] = useState<HandoffInputDTO>({ steel: 'S355', V: 0, N: 0, category: 'A', frictionClass: 'B' })
+  const [res, setRes] = useState<HandoffDTO | null>(null), [err, setErr] = useState('')
+  const num = (k: 'V' | 'N') => <input type="number" min={0} step="any" value={inp[k]} aria-label={k === 'V' ? 'גזירה V בקילוניוטון' : 'כוח צירי N בקילוניוטון'}
+    onChange={e => { setInp({ ...inp, [k]: Math.max(0, +e.target.value || 0) }); setRes(null) }}/>
+  const run = () => { try { setErr(''); setRes(api.handoff(jointId, doc, inp)) } catch (e) { setErr((e as Error).message) } }
+  const download = () => {
+    if (!res) return
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(new Blob([res.markdown], { type: 'text/markdown;charset=utf-8' }))
+    a.download = 'handoff-' + (doc.id || 'connector') + '.md'; a.click(); URL.revokeObjectURL(a.href)
+  }
+  return <details className="handoff"><summary>חבילה למהנדס (טרום-תכן)</summary>
+    <div className="handoffForm">
+      <label>פלדה <select value={inp.steel} onChange={e => { setInp({ ...inp, steel: e.target.value as HandoffInputDTO['steel'] }); setRes(null) }}>
+        {['S235', 'S275', 'S355'].map(s => <option key={s}>{s}</option>)}</select></label>
+      <label>V (kN) {num('V')}</label><label>N (kN) {num('N')}</label>
+      <label>קטגוריה <select value={inp.category} onChange={e => { setInp({ ...inp, category: e.target.value as HandoffInputDTO['category'] }); setRes(null) }}>
+        <option value="A">A — גזירה/מעיכה</option><option value="B">B — אי-החלקה (SLS)</option><option value="C">C — אי-החלקה (ULS)</option></select></label>
+      {inp.category !== 'A' && <label>משטח חיכוך <select value={inp.frictionClass} onChange={e => { setInp({ ...inp, frictionClass: e.target.value as HandoffInputDTO['frictionClass'] }); setRes(null) }}>
+        {['A', 'B', 'C', 'D'].map(s => <option key={s}>{s}</option>)}</select></label>}
+      <button onClick={run}>בדוק והפק דוח</button>
+    </div>
+    {err && <p role="alert" className="error">{err}</p>}
+    {res && <div role="status">
+      <p><strong>ניצולת מקסימלית {+res.maxUtil.toFixed(2)}</strong> · {res.ready ? 'אין חסמים אוטומטיים (זה אינו אישור)' : res.blockers.length + ' חסמים לפני העברה'}</p>
+      {res.blockers.length > 0 && <ul>{res.blockers.map((b, i) => <li key={i}>{b}</li>)}</ul>}
+      <button className="primary" onClick={download}>הורד דוח (Markdown)</button>
+    </div>}
+  </details>
+}

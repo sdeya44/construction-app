@@ -111,7 +111,10 @@ describe('STUDIO-CORE חוזה', () => {
 describe('STUDIO-CORE CD_EDGE', () => {
   it('CORE-11 ממצא מרחק שפה: חלקים (פלטה+בורג), פעולה ונקודת מיקוד מובנים', () => {
     const a = createEngineStudio(memoryStorage()); const edges = [];
-    for (const j of a.listJoints()) for (const c of a.listConnectors(j.id).filter((x) => x.fits)) edges.push(...a.build(j.id, a.getConnector(c.id)!).issues.filter((i) => i.code === 'CD_EDGE'));
+    // ספריית המחברים תוקנה ואין בה עוד חריגות קצה, לכן מייצרים אחת במכוון: סנפיר M20 עם פסיעת שורות 50 (קצה < 1.2·d0)
+    for (const j of a.listJoints()) { const c = a.listConnectors(j.id).find((x) => x.fits && x.id === 'lib-fin-web-m20'); if (!c) continue;
+      const doc = a.getConnector(c.id)!; for (const o of doc.ops) { if (o.k === 'holes') o.py = '50'; if (o.k === 'plate') o.h = 'max(140, mb-2*mtf-40)'; }
+      edges.push(...a.build(j.id, doc).issues.filter((i) => i.code === 'CD_EDGE')); }
     expect(edges.length).toBeGreaterThan(0);
     for (const i of edges) {
       expect(i.memberIds.length).toBe(2); expect(i.operationIds.length).toBeGreaterThan(0);

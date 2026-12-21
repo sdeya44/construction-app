@@ -18,14 +18,13 @@ describe('AUD ביקורת תקן', () => {
     expect(maxNormalClearance(12)).toBe(2); expect(maxNormalClearance(12, false)).toBe(1);
     expect(maxNormalClearance(16)).toBe(2); expect(maxNormalClearance(20)).toBe(2); expect(maxNormalClearance(27)).toBe(3);
   });
-  it('AUD-03 סריקת כל המחברים × מפגשים: lib-fin-web-m20 נתפס כשגיאת מרחק קצה; M12 d+2 לא נתפס כקדח חריג', () => {
-    const a = createEngineStudio(memoryStorage()); const bad = new Set<string>(); let n = 0;
+  it('AUD-03 סריקת כל המחברים × מפגשים: אין שגיאות מרווחי קצה/בורגים בספרייה; M12 d+2 לא נתפס כקדח חריג', () => {
+    const a = createEngineStudio(memoryStorage()); const bad: string[] = []; let n = 0;
     for (const j of a.listJoints()) for (const c of a.listConnectors(j.id).filter((x) => x.fits)) {
       const f = auditBuild(a.build(j.id, a.getConnector(c.id)!)); n++;
       expect(f.filter((x) => x.rule === 'HOLE_CLEARANCE' && c.id === 'lib-seat')).toEqual([]);
-      for (const x of f) if (x.severity === 'error') bad.add(c.id + ':' + x.rule);
+      for (const x of f) if (x.severity === 'error') bad.push(c.id + ':' + x.rule + ':' + x.message);
     }
-    expect(n).toBeGreaterThan(20);
-    expect([...bad].some((s) => s.startsWith('lib-fin-web-m20:EDGE_MIN'))).toBe(true);
+    expect(n).toBeGreaterThan(20); expect(bad).toEqual([]);
   });
 });

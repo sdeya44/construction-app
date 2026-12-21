@@ -214,3 +214,17 @@ test('edit a library connector in place without duplicating, then reset', async 
   await lib().getByText('שחזור למקור').click()
   await expect(lib()).not.toContainText('ערוך במקום')
 })
+
+test('engineer handoff: inputs produce a report with blockers and a downloadable file', async ({ page }) => {
+  await page.goto('/')
+  await page.getByText('אלכסון ↔ עמוד').click()
+  await page.getByRole('article').filter({ hasText: title }).getByText('חיבור חדש').click()
+  await page.getByText('חבילה למהנדס (טרום-תכן)').click()
+  await page.getByLabel('גזירה V בקילוניוטון').fill('30')
+  await page.getByRole('button', { name: 'בדוק והפק דוח' }).click()
+  await expect(page.getByRole('status').filter({ hasText: 'ניצולת מקסימלית' })).toBeVisible()
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'הורד דוח (Markdown)' }).click()])
+  expect(download.suggestedFilename()).toMatch(/^handoff-.*\.md$/)
+  const fs = await import('fs'); const text = fs.readFileSync(await download.path(), 'utf8')
+  expect(text).toContain('טרום-תכן – לאשר מול מהנדס'); expect(text).toContain('## 5. מה לא נבדק')
+})

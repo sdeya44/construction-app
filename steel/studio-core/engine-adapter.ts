@@ -8,6 +8,7 @@ import { defaultKneeBraces } from '../src/geometry/knee';
 import { buildDetail, detailPresets, findSite, presetFits, type Site, type DetailResult } from '../src/geometry/detail';
 import { connQuantities } from '../src/geometry/connQuantities';
 import { checkConn } from '../src/geometry/connCheck';
+import { buildHandoff } from './handoff';
 import { connSheetSvg } from '../src/geometry/connSheet';
 import { v3, add, scale, len, sub } from '../src/core/vec';
 import { localFrame } from '../src/geometry/frame';
@@ -353,6 +354,11 @@ export function createEngineStudio(storage: Storage = memoryStorage()): StudioAp
       const refs=['main',...(r.site.host?['host']:[]),...r.plates.keys()]
       if (!refs.includes(part)) throw Error('חלק לא קיים במפגש')
       return structuredClone(refs.filter(to=>to!==part).map(to=>optionsFor(r,doc,part,to)))
+    },
+    handoff: (jid, doc, input) => {
+      const e = sites.get(jid); if (!e) throw new Error('מפגש לא נמצא: ' + jid);
+      const s = e.site, joint: JointDTO = { id: jid, label: e.label, end: s.end, angleDeg: jointAngleDegrees(s), main: { id: s.main.id, profile: s.main.profile, label: s.main.label }, host: s.host ? { id: s.host.id, profile: s.host.profile, label: s.host.label } : null, status: statusOf(jid), connectorId: applied(jid)?.id };
+      const r = buildHandoff(joint, doc, build(jid, doc), input); return { markdown: r.markdown, blockers: r.blockers, ready: r.ready, maxUtil: r.capacity.maxUtil };
     },
     check: (jid, doc, loads: Loads): CheckDTO => { const c = checkConn(doc, run(jid, doc), loads); return { rows: c.rows.map((r) => ({ id: r.id, label: r.label, demand: r.demand, capacity: r.capacity, util: r.util })), maxUtil: c.maxUtil, ok: c.ok, warnings: c.warnings, verified: c.verified }; },
     sheetSvg: (jid, doc) => connSheetSvg(doc, run(jid, doc), { title: doc.name }),

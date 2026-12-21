@@ -48,3 +48,7 @@ dialog::backdrop { background:#11293688 }
   footer button { flex:1; padding:10px 6px }
 }
 button.danger { color:#a33; border-color:#d9a5a5 }
+.handoff{margin-block:.75rem;border:1px solid #8884;border-radius:8px;padding:.5rem .75rem}
+.handoff summary{cursor:pointer;font-weight:600}
+.handoffForm{display:flex;flex-wrap:wrap;gap:.5rem .75rem;align-items:end;margin-block:.5rem}
+.handoffForm input[type=number]{width:6rem}

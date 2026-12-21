@@ -23,6 +23,24 @@ export function maxNormalClearance(d: number, noteE = true): number {
   return noteE && d <= 14 ? Math.max(c, 2) : c;
 }
 
+export interface HoleGeom { holeId: string; boltId?: string; plate: string; t: number; d0: number; e: number; p: number | null }
+/** גיאומטריית כל קדח בפלטה: מרחק קצה מינימלי ומרחק מינימלי לקדח שכן (מ"מ) */
+export function holeGeometry(b: BuildDTO): HoleGeom[] {
+  const out: HoleGeom[] = [];
+  for (const p of b.plates) {
+    const holes = b.holes.filter((h) => h.memberId === p.memberId && h.source === 'bolt');
+    const pts = holes.map((h) => { const rel = { x: h.center.x - p.center.x, y: h.center.y - p.center.y, z: h.center.z - p.center.z }; return { h, u: dot(rel, p.X), v: dot(rel, p.Y) }; });
+    for (const q of pts) {
+      let e = Infinity; const poly = p.poly;
+      for (let i = 0; i < poly.length; i++) e = Math.min(e, distSeg(q.u, q.v, poly[i], poly[(i + 1) % poly.length]));
+      let pp: number | null = null;
+      for (const o of pts) if (o !== q) { const dd = Math.hypot(q.u - o.u, q.v - o.v); if (pp === null || dd < pp) pp = dd; }
+      out.push({ holeId: q.h.id, boltId: q.h.boltId, plate: p.name, t: p.t, d0: q.h.diameter, e, p: pp });
+    }
+  }
+  return out;
+}
+
 export function auditBuild(b: BuildDTO): AuditFinding[] {
   const out: AuditFinding[] = [];
   const S = R.spacing, ref33 = 'EN 1993-1-8 טבלה 3.3';

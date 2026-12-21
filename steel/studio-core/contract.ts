@@ -119,6 +119,9 @@ export interface ReviewDTO {
 
 export interface Loads { V: number; N: number; steel: 'S235' | 'S275' | 'S355' }
 
+export interface HandoffInputDTO { steel: 'S235' | 'S275' | 'S355'; V: number; N: number; category: 'A' | 'B' | 'C'; frictionClass?: 'A' | 'B' | 'C' | 'D' }
+export interface HandoffDTO { markdown: string; blockers: string[]; ready: boolean; maxUtil: number }
+
 export interface StudioApi {
   // ── מפגשים ──
   listJoints(): JointDTO[];
@@ -134,6 +137,8 @@ export interface StudioApi {
   bodies(jointId:string, doc:ConnectorDoc): BodyDTO[];
   assertApplicable(jointId:string, doc:ConnectorDoc, warningKey?:string): void;
   check(jointId: string, doc: ConnectorDoc, loads: Loads): CheckDTO;
+  /** חבילת העברה למהנדס (Markdown): ממצאי תקן, קיבולת, הנחות, מה לא נבדק. טרום-תכן בלבד */
+  handoff(jointId: string, doc: ConnectorDoc, input: HandoffInputDTO): HandoffDTO;
   /** דף ייצור SVG */
   sheetSvg(jointId: string, doc: ConnectorDoc): string;
   // ── שמירה ──
