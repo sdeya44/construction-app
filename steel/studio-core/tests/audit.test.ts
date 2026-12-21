@@ -11,6 +11,7 @@ describe('AUD ביקורת תקן', () => {
     for (const k of ['spacing', 'holeClearance', 'bolts', 'gamma', 'steel', 'fillet']) {
       expect((rules as any)[k].source).toBeTruthy(); expect(['verified', 'assumed', 'open']).toContain((rules as any)[k].status);
     }
+    expect((rules as any).nationalAnnex.status).toBe('assumed'); expect((rules as any).nationalAnnex.usedRecommended.gM2).toBe((rules as any).gamma.gM2);
     expect((rules as any).bolts.grades['8.8']).toEqual([640, 800]);
     expect((rules as any).steel.grades.S355.fu).toBe(490);
   });
