@@ -93,6 +93,9 @@ def anchor_shear(d, g, n_tot, hef, fck, cracked, Nc_side, k8=None, c1=None, h=No
         a = math.radians(alpha_v); psA = max(1, 1 / math.sqrt(math.cos(a) ** 2 + (.5 * math.sin(a)) ** 2))
         out['edge'] = V0 * w * min(1.5 * c1, h) / (4.5 * c1 * c1) * min(1, .7 + .3 * c2 / (1.5 * c1)) * max(1, math.sqrt(1.5 * c1 / h)) * psA / 1.5
     return out
+def anchor_interaction(n_s, v_s, n_c, v_c):
+    """EN 1992-4 7.2.3.1: n_s,v_s יחסי פלדה; n_c,v_c מקסימום יחסי בטון. מחזיר ניצולות"""
+    return {'steel': n_s ** 2 + v_s ** 2, 'conc': min(n_c ** 1.5 + v_c ** 1.5, (n_c + v_c) / 1.2)}
 if __name__ == '__main__':
     if len(sys.argv) < 2 or sys.argv[1] not in globals(): print('פונקציות:', [k for k, v in globals().items() if callable(v) and not k.startswith('_') and k[0].isupper() or k in ('spacing', 'beta_Lf', 'block_tearing', 't_stub', 'weld_Rd', 'hole_clearance')]); sys.exit(1)
     import inspect

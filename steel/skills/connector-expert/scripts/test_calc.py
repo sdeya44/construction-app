@@ -25,3 +25,4 @@ assert abs(c.anchor_tension(20, '8.8', [(0, 0), (0, 200)], 150, 1e6, True, 25)['
 r = c.anchor_shear(20, '8.8', 4, 200, 25, True, 1e5, c1=200, h=300, row=[0, 200])
 assert abs(r['steel'] - 0.8 * .5 * 245 * 800 / 1.25 * 4) < 1e-6 and r['pryout'] == 4e5
 V0 = 1.7 * 20 ** .1 * 200 ** (.1 * .1 ** .2) * 5 * 200 ** 1.5; assert abs(r['edge'] - V0 * 240000 / 180000 / 1.5) < 1e-3
+assert abs(c.anchor_interaction(.6, .8, .5, .5)['steel'] - 1) < 1e-9 and abs(c.anchor_interaction(0, 0, .9, .3)['conc'] - min(.9 ** 1.5 + .3 ** 1.5, 1)) < 1e-9

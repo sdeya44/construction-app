@@ -170,7 +170,7 @@ describe('FLG כיפוף אגף עמוד §6.2.6.4', () => {
   });
 });
 
-import { anchorTensionRd, anchorShearRd } from '../basePlate';
+import { anchorTensionRd, anchorShearRd, anchorInteraction } from '../basePlate';
 describe('ANC עוגנים EN 1992-4', () => {
   it('ANC-01 עוגן בודד ללא קצה, cracked: NRd,c = 8.9·√25·200^1.5/1.5; פלדה 8.8: As·fuk/1.5 (γMs=1.2·800/640=1.5)', () => {
     const r = anchorTensionRd({ d: 20, grade: '8.8', pos: [{ a: 0, p: 0 }], hef: 200, cEdge: 1e6, cracked: true, fck: 25 });
@@ -210,6 +210,18 @@ describe('ANC עוגנים EN 1992-4', () => {
       const base = { steel: 'S355' as const, V: 30, N: 0, category: 'A' as const, fck: 25, Nb: -50, Mj: 20, hef: 250, cEdge: 150, cracked: true };
       const w = a.handoff(j.id, d, { ...base, cV: 200, hC: 400 }), n = a.handoff(j.id, d, base);
       expect(w.markdown).toContain('גזירה — כשל פלדה'); expect(w.markdown).toContain('pry-out'); expect(w.markdown).toContain('כשל קצה בטון בגזירה'); expect(n.markdown).toContain('pry-out'); expect(n.markdown).not.toContain('כשל קצה בטון בגזירה'); expect(n.markdown).toContain('קצה בטון בגזירה לא נבדק'); seen = true; break; }
+    expect(seen).toBe(true);
+  });
+  it('ANC-07 אינטראקציה 7.2.3.1: פלדה n²+v²; בטון min(n^1.5+v^1.5, (n+v)/1.2)', () => {
+    const r = anchorInteraction(0.6, 0.8, 0.5, 0.5); expect(r.steel).toBeCloseTo(1.0, 9); expect(r.sum155).toBeCloseTo(2 * 0.5 ** 1.5, 9); expect(r.conc).toBeCloseTo(Math.min(0.7071067811865476, 1 / 1.2), 9);
+    const q = anchorInteraction(0, 0, 0.9, 0.3); expect(q.sum155).toBeCloseTo(0.9 ** 1.5 + 0.3 ** 1.5, 9); expect(q.conc).toBeCloseTo(Math.min(q.sum155, 1.2 / 1.2), 9);
+  });
+  it('ANC-08 בדוח בסיס עם גזירה ומתיחה: שורות אינטראקציה; בלי מתיחה (Ft=0) — אין', () => {
+    const a = createEngineStudio(memoryStorage()); let seen = false;
+    for (const j of a.listJoints()) { const c = a.listConnectors(j.id).find((x) => x.fits && x.id === 'lib-base-plate'); if (!c) continue; const d = a.getConnector(c.id)!;
+      const base = { steel: 'S355' as const, V: 30, N: 0, category: 'A' as const, fck: 25, hef: 250, cEdge: 150, cracked: true };
+      const t = a.handoff(j.id, d, { ...base, Nb: 100, Mj: 60 }), n = a.handoff(j.id, d, { ...base, Nb: -300, Mj: 0 });
+      expect(t.markdown).toContain('אינטראקציה מתיחה+גזירה — פלדה'); expect(t.markdown).toContain('אינטראקציה מתיחה+גזירה — בטון'); expect(n.markdown).not.toContain('אינטראקציה מתיחה+גזירה'); seen = true; break; }
     expect(seen).toBe(true);
   });
 });
