@@ -1,6 +1,6 @@
 /** CAP: קיבולת לפי EN 1993-1-8 — ערכים ידניים מול הנוסחאות */
 import { describe, expect, it } from 'vitest';
-import { boltFv, boltFt, boltFpC, boltFb, weldFvwd, capacityCheck, tStubRd, blockTearingRd, boltBp, tStubGroups, tStubDistribution } from '../capacity';
+import { boltFv, boltFt, boltFpC, boltFb, weldFvwd, capacityCheck, tStubRd, blockTearingRd, boltBp, tStubGroups, tStubDistribution, tStubMoment } from '../capacity';
 import { checkConn } from '../../src/geometry/connCheck';
 import { boltShearRd, boltTensionRd } from '../../src/geometry/connCheck';
 import { createEngineStudio, memoryStorage } from '../engine-adapter';
@@ -311,6 +311,27 @@ describe('ANC עוגנים EN 1992-4', () => {
     const a = createEngineStudio(memoryStorage()); let seen = 0;
     for (const j of a.listJoints()) for (const c of a.listConnectors(j.id).filter((x) => x.fits)) { const b = a.build(j.id, a.getConnector(c.id)!), r0 = capacityCheck(b, { steel: 'S355', V: 10, N: 60, category: 'A', plateBending: true }), r1 = capacityCheck(b, { steel: 'S355', V: 10, N: 60, category: 'A', plateBending: true, backingPlateT: 20 });
       const d0 = r0.rows.find((x) => x.id.startsWith('tstub-dist')), d1 = r1.rows.find((x) => x.id.startsWith('tstub-dist')); if (d0 && d1) { expect(d1.capacity).toBeGreaterThanOrEqual(d0.capacity); expect(d0.capacity).toBeGreaterThan(0); seen++; } }
+    expect(seen).toBeGreaterThan(0);
+  });
+  it('TST-06 T-stub תחת מומנט: 2 שורות ×2 ברגים, מרחק 100, N=0, M=10kN·m → כוח שורה = M/100 = 100kN בשני הכיוונים; מול Ftr של החלוקה', () => {
+    const Ft = boltFt(20, '8.8'), q = (mRaw: number) => [0, 1].map(() => ({ m: 40, e: 50, mRaw, Ft, t: 20 })), info = [...q(50), ...q(150)], r = tStubMoment(info, 'S355', 0, 0, 10e6)!;
+    expect(r.rows.length).toBe(4); for (const x of r.rows.filter((y) => y.F > 1)) expect(x.F).toBeCloseTo(1e5, 3); expect(r.rows.filter((y) => y.F > 1).length).toBe(2); expect(r.boltMax).toBeCloseTo(5e4, 3);
+    const d = tStubDistribution(info, 'S355')!; expect(r.rows.find((y) => y.orient === 'A' && y.F > 1)!.cap).toBeCloseTo(d.rows[0].Ft, 3); expect(r.maxUtil).toBeGreaterThan(1e5 / Math.max(d.rows[0].Ft, d.rows[1].Ft) - 1e-9);
+    expect(tStubMoment(info.slice(0, 2), 'S355', 0, 0, 1e6)).toBeNull(); expect(tStubMoment(info, 'S355', 0, 0, 0)).toBeNull();
+    const withN = tStubMoment(info, 'S355', 0, 4e5, 10e6)!; expect(withN.boltMax).toBeGreaterThan(r.boltMax);
+  });
+  it('FAT-02 עייפות פלטות: חיבור מורכב-מראש (ברוטו, 112) — Δσ=ΔN/(t·extent_min); ברגים רגילים — חתך נטו עם ניכוי קדחים (50); בלי joint אין שורה', async () => {
+    const { holeGeometry } = await import('../audit'); const a = createEngineStudio(memoryStorage()); let seen = 0;
+    for (const j of a.listJoints()) for (const c of a.listConnectors(j.id).filter((x) => x.fits)) { const b = a.build(j.id, a.getConnector(c.id)!), g = holeGeometry(b); if (!g.length) continue;
+      const rg = capacityCheck(b, { steel: 'S355', V: 10, N: 0, category: 'A', fatigue: { dV: 0, dN: 40, joint: 'preloaded2' } }), rn = capacityCheck(b, { steel: 'S355', V: 10, N: 0, category: 'A', fatigue: { dV: 0, dN: 40, joint: 'bearing' } }), r0 = capacityCheck(b, { steel: 'S355', V: 10, N: 0, category: 'A', fatigue: { dV: 0, dN: 40 } });
+      expect(r0.rows.some((x) => x.id.startsWith('fat-plate'))).toBe(false); const pr = rg.rows.find((x) => x.id.startsWith('fat-plate')); if (!pr) continue; const pid = pr.id.slice(10), pl = b.plates.find((x) => x.id === pid)!, t = g.find((x) => x.plateId === pid)!.t;
+      const ext = [0, 1].map((k) => { const v = pl.poly.map((qq) => qq[k]); return Math.max(...v) - Math.min(...v); }), sig = 40000 / (t * Math.min(...ext)); expect(pr.demand).toBeCloseTo(Math.round(sig * 10) / 10, 6); expect(pr.capacity).toBeCloseTo(Math.round(112 / 1.15 * 10) / 10, 6);
+      const pn = rn.rows.find((x) => x.id === pr.id)!; expect(pn.demand).toBeGreaterThanOrEqual(pr.demand); expect(pn.capacity).toBeCloseTo(Math.round(50 / 1.15 * 10) / 10, 6); seen++; }
+    expect(seen).toBeGreaterThan(0);
+  });
+  it('TST-07 בדוח: M+plateBending מוסיף שורת T-stub תחת N+M ובורגים; N=0 עם M מופעל', () => {
+    const a = createEngineStudio(memoryStorage()); let seen = 0;
+    for (const j of a.listJoints()) for (const c of a.listConnectors(j.id).filter((x) => x.fits)) { const r = capacityCheck(a.build(j.id, a.getConnector(c.id)!), { steel: 'S355', V: 10, N: 0, M: 8, category: 'A', plateBending: true }), m = r.rows.find((x) => x.id.startsWith('tstub-mom-') && !x.id.includes('bolt')); if (m) { expect(m.capacity).toBeGreaterThanOrEqual(0); expect(m.util).toBeGreaterThan(0); expect(r.rows.some((x) => x.id.startsWith('tstub-mom-bolt'))).toBe(true); seen++; } }
     expect(seen).toBeGreaterThan(0);
   });
 });

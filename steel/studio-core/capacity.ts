@@ -15,7 +15,7 @@ export interface CapacityInput {
   category: 'A' | 'B' | 'C'; frictionClass?: 'A' | 'B' | 'C' | 'D';
   /** לוח גיבוי ב-T-stub: עובי (מ"מ), אותה פלדה; טבלה 6.2 מצב 1 */ backingPlateT?: number;
   /** אקסצנטריות ריתוך: מרחק (מ"מ) בין קו פעולת V למרכז כובד קבוצת התפרים, ומומנט נוסף Mw (kN·m) */ weldEcc?: { e: number; Mw?: number };
-  /** עייפות EN 1993-1-9: טווחי כוח שקולים ל-2·10^6 מחזורים (kN, שיא-לשיא), γMf (טבלה 3.1), γFf */ fatigue?: { dV: number; dN: number; gammaMf?: number; gammaFf?: number };
+  /** עייפות EN 1993-1-9: טווחי כוח שקולים ל-2·10^6 מחזורים (kN, שיא-לשיא), γMf (טבלה 3.1), γFf */ fatigue?: { dV: number; dN: number; gammaMf?: number; gammaFf?: number; /** סוג חיבור לפלטות: preloaded2 (מכוסה כפול, מורכב מראש) / preloaded1 (חד-צדדי מורכב) / bearing (ברגים רגילים) */ joint?: 'preloaded2' | 'preloaded1' | 'bearing' };
 }
 export interface CapRow { id: string; label: string; ref: string; demand: number; capacity: number; util: number; unit: 'kN' | 'kN/bolt' | 'MPa'; note?: string }
 export interface CapacityResult { rows: CapRow[]; maxUtil: number; ok: boolean; assumptions: string[]; notChecked: string[]; warnings: string[]; verifiedRules: boolean }
@@ -84,6 +84,19 @@ export function tStubDistribution(info: RowInfo[], steel: SteelName, tbp = 0): {
   }
   return { rows: out, total: Ftr.reduce((a, b) => a + b, 0) };
 }
+/** T-stub תחת N ו-M (מישור הברגים): חלוקת כוחות בין שורות — שני כיוונים אפשריים (ציר סיבוב בשורה הרחוקה/הקרובה לריתוך) ומקסימום; כל שורה מול Ftr של חלוקת הכוח.
+ *  שיווי משקל: סיבוב סביב שורת הקצה: f_i=f0·d_i, f0=(M+N·dc)/Σ h_i d_i²; לחלופין אלסטי סביב מרכז הקבוצה (כשכל הברגים במתיחה). N,M ב-N, N·mm (לכל הפלטה). */
+export function tStubMoment(info: RowInfo[], steel: SteelName, tbp: number, Np: number, Mp: number): { maxUtil: number; boltMax: number; rows: { F: number; cap: number; orient: 'A' | 'B' }[] } | null {
+  const rowsOf0 = rowsByDistance(info); if (rowsOf0.length < 2 || !(Mp > 0)) return null; const out: { F: number; cap: number; orient: 'A' | 'B' }[] = []; let boltMax = 0;
+  for (const orient of ['A', 'B'] as const) {
+    const rowsOf = orient === 'A' ? rowsOf0 : [...rowsOf0].reverse().map((q) => q.map((x) => ({ ...x, mRaw: -x.mRaw }))), ds = tStubDistribution(rowsOf.flat(), steel, tbp); if (!ds) return null;
+    const y = rowsOf.map((q) => q[0].mRaw), h = rowsOf.map((q) => q.length), yNA = y[y.length - 1], d = y.map((v) => yNA - v), nb = h.reduce((a, b) => a + b, 0), yc = y.reduce((a, v, i) => a + v * h[i], 0) / nb;
+    const sd2 = d.reduce((a, v, i) => a + h[i] * v * v, 0), f0 = (Mp + Np * (yNA - yc)) / sd2; const fA = d.map((v) => Math.max(0, f0 * v)); // לכל ברג
+    const sc2 = y.reduce((a, v, i) => a + h[i] * (v - yc) ** 2, 0), fB = y.map((v) => Math.max(0, Np / nb + Mp * (yc - v) / sc2)); // אלסטי סביב מרכז
+    rowsOf.forEach((_, i) => { const f = Math.max(fA[i], fB[i]); boltMax = Math.max(boltMax, f); out.push({ F: f * h[i], cap: ds.rows[i].Ft, orient }); });
+  }
+  return { maxUtil: Math.max(...out.map((r) => (r.cap > 0 ? r.F / r.cap : Infinity))), boltMax, rows: out };
+}
 export const weldFvwd = (steel: SteelName) => R.steel.grades[steel].fu / (Math.sqrt(3) * R.steel.grades[steel].betaW * gM2());
 
 export function capacityCheck(b: BuildDTO, inp: CapacityInput): CapacityResult {
@@ -99,7 +112,7 @@ export function capacityCheck(b: BuildDTO, inp: CapacityInput): CapacityResult {
   ];
   const notChecked = [
     'מעיכה בחתכי פרופיל (עמוד/קורה/אלכסון) — מרחקי קצה בפרופיל לא מחושבים',
-    'Block tearing באלמנטי הפרופיל (קורה/עמוד); כיוון הכוח מניח מקביל לציר הארוך של הקבוצה', 'T-stub: צלעות ועומס מומנט (רק N); α=4.45 (חסם תחתון); לוח גיבוי — רק אם הוזן עובי (אותה פלדה, אורכו לפי 6.2.4); כלל 1.9·Ft,Rd (§6.2.7.2(9)) לא מופעל',
+    'Block tearing באלמנטי הפרופיל (קורה/עמוד); כיוון הכוח מניח מקביל לציר הארוך של הקבוצה', 'T-stub: צלעות; מומנט — ציר סיבוב בשורת הקצה (ללא אזור דחיסה בפועל); α=4.45 (חסם תחתון); לוח גיבוי — רק אם הוזן עובי (אותה פלדה, אורכו לפי 6.2.4); כלל 1.9·Ft,Rd (§6.2.7.2(9)) לא מופעל',
     'אקסצנטריות בריתוך נבדקת רק אם הוזנו e/Mw; חלוקת עומס לא אחידה ביחס לקשיחות תפרים — לא', 'בדיקות אלמנט: עמוד/קורה (צוואר, ווב, אגף מקומי), ייצוב פלטות',
     'ביטון/עיגון בבסיסי עמודים (EN 1992-4)', 'קטגוריית ביצוע (EXC) ודרישות EN 1090-2', 'הנספח הלאומי ת"י 1225 (לא זמין — נעשה שימוש בערכים המומלצים של EN)',
   ];
@@ -192,7 +205,7 @@ export function capacityCheck(b: BuildDTO, inp: CapacityInput): CapacityResult {
     rows.push({ id: `block-${pl.id}`, label: `Block tearing — ${pl.name} (${hs.length} קדחים)`, ref: 'EN 1993-1-8 §3.10.2 מש\' 3.10', demand: kN(V), capacity: kN(Vr), util: V / Vr, unit: 'kN', note: `Anv=${Anv.toFixed(0)}, Ant=${Ant.toFixed(0)} מ"מ²; V מקביל לשורה (הנחה)` });
   }
   // T-stub: פלטה מתכופפת תחת מתיחה
-  if (inp.plateBending && N > 0) {
+  if (inp.plateBending && (N > 0 || (inp.M ?? 0) > 0)) {
     let any = false;
     for (const [pid, hs] of plates) {
       const pl = b.plates.find((x) => x.id === pid)!, ws = b.welds.filter((w) => w.between.includes(pl.memberId));
@@ -220,6 +233,9 @@ export function capacityCheck(b: BuildDTO, inp: CapacityInput): CapacityResult {
       if (worst) { rows.push(worst); any = true; }
       const tbp = inp.backingPlateT ?? 0, gr = tStubGroups(info, inp.steel, tbp); if (gr) { const ft = N / n * gr.holes; rows.push({ id: `tstub-group-${pid}`, label: `T-stub אפקט קבוצת שורות — ${pl.name}: שורות ${gr.from + 1}–${gr.to + 1}, מצב ${gr.T.mode}`, ref: 'EN 1993-1-8 §6.2.7.2, טבלה 6.6 (קבוצה)', demand: kN(ft), capacity: kN(gr.T.F), util: ft / gr.T.F, unit: 'kN', note: `${gr.holes} ברגים; Σleff1=${gr.l1.toFixed(0)}, Σleff2=${gr.l2.toFixed(0)}; m=${gr.m.toFixed(1)} (מקס'), e=${gr.e.toFixed(1)} (מינ'); α=4.45 (חסם תחתון מאיור 6.11)` }); }
       const ds = tStubDistribution(info, inp.steel, tbp); if (ds && ds.rows.length > 1) { const dm = N / n * info.length; rows.push({ id: `tstub-dist-${pid}`, label: `T-stub חלוקת כוח בין שורות — ${pl.name}`, ref: 'EN 1993-1-8 §6.2.7.2(7), טבלה 6.6', demand: kN(dm), capacity: kN(ds.total), util: dm / ds.total, unit: 'kN', note: `Ftr לפי שורה: ${ds.rows.map((q) => kN(q.Ft)).join(' / ')} kN (בודד: ${ds.rows.map((q) => kN(q.individual)).join(' / ')}); מקטין לכל שורה את חלק הקבוצה שכבר נוצל; כלל 1.9·Ft,Rd (§6.2.7.2(9)) לא מופעל` }); }
+      if ((inp.M ?? 0) > 0) { const mm = tStubMoment(info, inp.steel, tbp, N / n * info.length, (inp.M ?? 0) * 1e6 * info.length / n); if (mm) { const w = mm.rows.reduce((a, r) => ((r.cap > 0 ? r.F / r.cap : Infinity) > (a.cap > 0 ? a.F / a.cap : Infinity) ? r : a)); const bx = bolts.find((q) => R.bolts.grades[q.grade]); const Fb = bx ? boltFt(bx.d, bx.grade) : NaN;
+        rows.push({ id: `tstub-mom-${pid}`, label: `T-stub תחת N+M — ${pl.name}: שורה קובעת`, ref: 'EN 1993-1-8 §6.2.7.2, טבלה 6.6', demand: kN(w.F), capacity: kN(w.cap), util: w.cap > 0 ? w.F / w.cap : Infinity, unit: 'kN', note: `כיוון ${w.orient}; ציר סיבוב בשורת הקצה (שני הכיוונים נבדקו), ללא אזור דחיסה בפועל (הנחה); מ"ג מרכז: אלסטי; מקסימום מהשניים` });
+        if (Number.isFinite(Fb)) rows.push({ id: `tstub-mom-bolt-${pid}`, label: `ברגים במתיחה תחת N+M — ${pl.name}`, ref: 'EN 1993-1-8 טבלה 3.4', demand: kN(mm.boltMax), capacity: kN(Fb), util: mm.boltMax / Fb, unit: 'kN/bolt', note: 'ללא כוח פריינג (Q) — T-stub מצבים 1–2 כוללים אותו במשתמע' }); } }
     }
     if (!any) warnings.push('T-stub הופעל אך לא חושב באף פלטה');
   }
@@ -258,7 +274,14 @@ export function capacityCheck(b: BuildDTO, inp: CapacityInput): CapacityResult {
       if (aL > 0 && dV > 0) add('fat-weld-shear', 'עייפות ריתוכי פינה (גזירה בצוואר)', 'EN 1993-1-9 טבלה 8.5 פרטים 8/9', dV * 1000 / aL, fat.weldShear.dc, 1.5 * fy / Math.sqrt(3), 'חלוקה אחידה על כל התפרים (ללא אקסצנטריות/ריכוזי מאמץ בקצות תפר)');
       if (aL > 0 && dN > 0) add('fat-weld-root', 'עייפות ריתוכי פינה (כשל שורש, מתיחה)', 'EN 1993-1-9 טבלה 8.5 פרט 3 (36*)', dN * 1000 / aL, fat.weldRoot.dc, 1.5 * fy, 'שמרני: כל N כמאמץ צוואר');
     }
-    notChecked.push('עייפות: פלטות ופרופילים (מאמץ נומינלי בחתך נטו, קטגוריות 8.1/8.4) לא נבדקו; טווחים שקולים 2·10^6 מוזנים ידנית (λ ו-Palmgren-Miner לא מחושבים)');
+    if (dN > 0 && inp.fatigue.joint) { // פלטות: טבלה 8.1 פרטים 8/10/13 — חתך נטו/ברוטו בקו קדחים
+      const cat = { preloaded2: { dc: 112, gross: true, d: 8 }, preloaded1: { dc: 90, gross: true, d: 10 }, bearing: { dc: 50, gross: false, d: 13 } }[inp.fatigue.joint];
+      for (const [pid2, hs2] of plates) { const pl2 = b.plates.find((x) => x.id === pid2)!, t2 = hs2[0].t, d02 = hs2[0].d0; let worst: { sig: number; ax: string } | null = null;
+        for (const ax of ['u', 'v'] as const) { const pc = pl2.poly.map((q) => (ax === 'u' ? q[1] : q[0])), ext = Math.max(...pc) - Math.min(...pc), along = hs2.map((q) => (ax === 'u' ? q.u : q.v)); let nmax = 0; for (const a0 of along) nmax = Math.max(nmax, along.filter((x) => Math.abs(x - a0) < 0.5).length);
+          const Aeff = t2 * (ext - (cat.gross ? 0 : nmax * d02)); if (Aeff > 0) { const sig = dN * 1000 / Aeff; if (!worst || sig > worst.sig) worst = { sig, ax }; } }
+        if (worst) add(`fat-plate-${pid2}`, `עייפות פלטה ${pl2.name} (${cat.gross ? 'חתך ברוטו' : 'חתך נטו'})`, `EN 1993-1-9 טבלה 8.1 פרט ${cat.d}`, worst.sig, cat.dc, 1.5 * fy, `ΔN בלבד בציר ${worst.ax === 'u' ? 'v' : 'u'}; ללא כיפוף/אקסצנטריות; ${cat.gross ? '' : 'ללא היפוך כוחות (פרט 13)'}`); }
+    }
+    notChecked.push('עייפות: פרופילים (קורה/עמוד/אלכסון) וריכוזי מאמץ בקצות תפר לא נבדקו; פלטות — רק ΔN, לפי סוג חיבור שהוזן; טווחים שקולים 2·10^6 מוזנים ידנית (λ ו-Palmgren-Miner לא מחושבים)');
   } else notChecked.push('עייפות (EN 1993-1-9) לא נבדקה: לא הוזנו טווחי עומס');
   const maxUtil = rows.reduce((m, r) => Math.max(m, r.util), 0);
   return { rows, maxUtil, ok: rows.length > 0 && maxUtil <= 1 && !warnings.length, assumptions, notChecked, warnings, verifiedRules: true };
