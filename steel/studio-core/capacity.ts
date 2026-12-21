@@ -48,6 +48,23 @@ export const tStubRd = (leff1: number, leff2: number, m: number, e: number, tf: 
   const F1 = 4 * Mpl1 / m, F2 = (2 * Mpl2 + n * sumFt) / (m + n), F3 = sumFt, F = Math.min(F1, F2, F3);
   return { mode: F === F1 ? 1 : F === F2 ? 2 : 3, F, F1, F2, F3, n };
 };
+/** אפקט קבוצת שורות (טבלה 6.6, "חלק מקבוצה"): שורות לפי מרחק מהריתוך; הראשונה "מתחת לאגף" (α=4.45 חסם תחתון), אמצעיות "פנימיות", אחרונה "קצה אחר". מחזיר את תת-הקבוצה הרציפה (≥2 שורות) בעלת הניצולות הגבוהה ביותר בעומס אחיד לברג */
+export function tStubGroups(info: { m: number; e: number; mRaw: number; Ft: number; t: number }[], steel: SteelName): { from: number; to: number; holes: number; T: TStub; l1: number; l2: number; m: number; e: number } | null {
+  const rowsOf: (typeof info)[] = []; for (const q of [...info].sort((a, b) => a.mRaw - b.mRaw)) { const last = rowsOf[rowsOf.length - 1]; if (last && Math.abs(last[0].mRaw - q.mRaw) < 0.5) last.push(q); else rowsOf.push([q]); }
+  if (rowsOf.length < 2) return null; const alpha = 4.45; let best: { from: number; to: number; holes: number; T: TStub; l1: number; l2: number; m: number; e: number; load: number } | null = null;
+  for (let i = 0; i < rowsOf.length - 1; i++) for (let j = i + 1; j < rowsOf.length; j++) {
+    let cp = 0, nc = 0, holes = 0, mG = 0, eG = Infinity, Ft = 0; const t = rowsOf[i][0].t;
+    for (let r = i; r <= j; r++) {
+      const q = rowsOf[r], k = q.length / 2, m = Math.max(...q.map((x) => x.m)), e = Math.min(...q.map((x) => x.e)), pa = r > i ? rowsOf[r][0].mRaw - rowsOf[r - 1][0].mRaw : Infinity, pb = r < j ? rowsOf[r + 1][0].mRaw - rowsOf[r][0].mRaw : Infinity, p = Math.min(pa, pb);
+      const first = r === i && i === 0, last = r === j; let c: number, n: number;
+      if (first) { c = Math.PI * m + p; n = 0.5 * p + alpha * m - (2 * m + 0.625 * e); } else if (last || r === i) { c = Math.PI * m + p; n = 2 * m + 0.625 * e + 0.5 * p; } else { c = 2 * p; n = p; }
+      cp += c * k; nc += n * k; holes += q.length; mG = Math.max(mG, m); eG = Math.min(eG, e); Ft += q.reduce((a, x) => a + x.Ft, 0);
+    }
+    if (!(nc > 0) || !(mG > 0)) continue; const l1 = Math.min(nc, cp), T = tStubRd(l1, nc, mG, eG, t, steel, Ft), load = holes / T.F;
+    if (!best || load > best.load) best = { from: i, to: j, holes, T, l1, l2: nc, m: mG, e: eG, load };
+  }
+  return best;
+}
 export const weldFvwd = (steel: SteelName) => R.steel.grades[steel].fu / (Math.sqrt(3) * R.steel.grades[steel].betaW * gM2());
 
 export function capacityCheck(b: BuildDTO, inp: CapacityInput): CapacityResult {
@@ -63,7 +80,7 @@ export function capacityCheck(b: BuildDTO, inp: CapacityInput): CapacityResult {
   ];
   const notChecked = [
     'מעיכה בחתכי פרופיל (עמוד/קורה/אלכסון) — מרחקי קצה בפרופיל לא מחושבים',
-    'Block tearing באלמנטי הפרופיל (קורה/עמוד); כיוון הכוח מניח מקביל לציר הארוך של הקבוצה', 'T-stub: אפקט קבוצת שורות, לוחות גיבוי וצלעות, ועומס מומנט (רק N)',
+    'Block tearing באלמנטי הפרופיל (קורה/עמוד); כיוון הכוח מניח מקביל לציר הארוך של הקבוצה', 'T-stub: לוחות גיבוי וצלעות, ועומס מומנט (רק N); אפקט קבוצה — עומס אחיד לברג ו-α=4.45 (חסם תחתון), לא חלוקת כוח בין שורות לפי §6.2.7.2',
     'אקסצנטריות וחלוקת עומס בריתוכים (מומנט בריתוך)', 'בדיקות אלמנט: עמוד/קורה (צוואר, ווב, אגף מקומי), ייצוב פלטות',
     'ביטון/עיגון בבסיסי עמודים (EN 1992-4)', 'קטגוריית ביצוע (EXC) ודרישות EN 1090-2', 'הנספח הלאומי ת"י 1225 (לא זמין — נעשה שימוש בערכים המומלצים של EN)',
   ];
@@ -165,7 +182,7 @@ export function capacityCheck(b: BuildDTO, inp: CapacityInput): CapacityResult {
       const proj = (P: { x: number; y: number; z: number }) => { const r = { x: P.x - pl.center.x, y: P.y - pl.center.y, z: P.z - pl.center.z }; return [r.x * pl.X.x + r.y * pl.X.y + r.z * pl.X.z, r.x * pl.Y.x + r.y * pl.Y.y + r.z * pl.Y.z] as [number, number]; };
       const segs: { a: [number, number]; b: [number, number]; aw: number }[] = ws.flatMap((w) => w.lines.map((l) => ({ a: proj(l.a), b: proj(l.b), aw: w.a })));
       const dSeg = (p: [number, number], a: [number, number], c: [number, number]) => { const dx = c[0] - a[0], dy = c[1] - a[1], L2 = dx * dx + dy * dy, t = L2 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L2)) : 0; return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy); };
-      let worst: CapRow | null = null; const Bt = boltFt;
+      let worst: CapRow | null = null; const Bt = boltFt; const info: { m: number; e: number; mRaw: number; Ft: number; t: number }[] = [];
       for (const h of hs) {
         const x = bolts.find((q) => q.id === h.boltId); if (!x || !R.bolts.grades[x.grade]) continue;
         let m = Infinity, aw = 0; for (const sg of segs) { const dd = dSeg([h.u, h.v], sg.a, sg.b); if (dd < m) { m = dd; aw = sg.aw; } }
@@ -176,12 +193,13 @@ export function capacityCheck(b: BuildDTO, inp: CapacityInput): CapacityResult {
           if (segs.some((sg) => dSeg(mid, sg.a, sg.b) < 3)) continue; e = Math.min(e, dSeg([h.u, h.v], A, B)); }
         if (!(m > 0) || !Number.isFinite(e)) { notChecked.push(`T-stub ${h.holeId}: m/e לא ניתנים לחישוב`); continue; }
         const w = h.p ?? Infinity, cp = Math.min(2 * Math.PI * m, Math.PI * m + w, Math.PI * m + 2 * e), nc = Math.min(4 * m + 1.25 * e, e + 2 * m + 0.625 * e, 0.5 * bp);
-        const leff2 = 0.5 * nc, leff1 = 0.5 * Math.min(nc, cp);
+        const leff2 = 0.5 * nc, leff1 = 0.5 * Math.min(nc, cp); info.push({ m, e, mRaw: m + 0.8 * aw * Math.SQRT2, Ft: Bt(x.d, x.grade), t: h.t });
         const T = tStubRd(leff1, leff2, m, e, h.t, inp.steel, Bt(x.d, x.grade)), ft = N / n;
         const row: CapRow = { id: `tstub-${h.holeId}`, label: `T-stub (כיפוף פלטה) — ${pl.name}: מצב ${T.mode}`, ref: 'EN 1993-1-8 §6.2.4, טבלאות 6.2 ו-6.6', demand: kN(ft), capacity: kN(T.F), util: ft / T.F, unit: 'kN/bolt', note: `m=${m.toFixed(1)}, e=${e.toFixed(1)}, leff1=${leff1.toFixed(0)}, leff2=${leff2.toFixed(0)} מ"מ (חסם תחתון)` };
         if (!worst || row.util > worst.util) worst = row;
       }
       if (worst) { rows.push(worst); any = true; }
+      const gr = tStubGroups(info, inp.steel); if (gr) { const ft = N / n * gr.holes; rows.push({ id: `tstub-group-${pid}`, label: `T-stub אפקט קבוצת שורות — ${pl.name}: שורות ${gr.from + 1}–${gr.to + 1}, מצב ${gr.T.mode}`, ref: 'EN 1993-1-8 §6.2.7.2, טבלה 6.6 (קבוצה)', demand: kN(ft), capacity: kN(gr.T.F), util: ft / gr.T.F, unit: 'kN', note: `${gr.holes} ברגים; Σleff1=${gr.l1.toFixed(0)}, Σleff2=${gr.l2.toFixed(0)}; m=${gr.m.toFixed(1)} (מקס'), e=${gr.e.toFixed(1)} (מינ'); α=4.45 (חסם תחתון מאיור 6.11)` }); }
     }
     if (!any) warnings.push('T-stub הופעל אך לא חושב באף פלטה');
   }

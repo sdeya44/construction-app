@@ -1,6 +1,6 @@
 /** CAP: קיבולת לפי EN 1993-1-8 — ערכים ידניים מול הנוסחאות */
 import { describe, expect, it } from 'vitest';
-import { boltFv, boltFt, boltFpC, boltFb, weldFvwd, capacityCheck, tStubRd, blockTearingRd, boltBp } from '../capacity';
+import { boltFv, boltFt, boltFpC, boltFb, weldFvwd, capacityCheck, tStubRd, blockTearingRd, boltBp, tStubGroups } from '../capacity';
 import { checkConn } from '../../src/geometry/connCheck';
 import { boltShearRd, boltTensionRd } from '../../src/geometry/connCheck';
 import { createEngineStudio, memoryStorage } from '../engine-adapter';
@@ -261,6 +261,18 @@ describe('ANC עוגנים EN 1992-4', () => {
       const pA = pl.poly.map((q) => (axisV ? q[1] : q[0])), cnt = (arr: number[], v: number) => arr.filter((x) => Math.abs(x - v) < 0.5).length, pLo = Math.min(...pe), pHi = Math.max(...pe), aLo = Math.min(...al), aHi = Math.max(...al);
       const sym = (endV: number, eEnd: number) => { const Ls = aHi - aLo + eEnd, sh = (nL: number) => t * (Ls - (nL - 0.5) * d0); return blockTearingRd(t * (pHi - pLo - (cnt(al, endV) - 1) * d0), sh(cnt(pe, pLo)) + sh(cnt(pe, pHi)), 'S355', true); };
       const lo = sym(aLo, aLo - Math.min(...pA)), hi = sym(aHi, Math.max(...pA) - aHi); expect(row.capacity).toBeGreaterThan(0); expect(row.capacity * 1000).toBeLessThanOrEqual(Math.min(lo, hi) + 20); seen++; }
+    expect(seen).toBeGreaterThan(0);
+  });
+  it('TST-01 אפקט קבוצת שורות: 2 שורות (2 ברגים כל אחת), m=40,e=50,pitch=100,t=20,S355,M20 8.8 — חישוב ידני לפי טבלה 6.6', () => {
+    const Ft = boltFt(20, '8.8'), q = (mRaw: number) => [0, 1].map(() => ({ m: 40, e: 50, mRaw, Ft, t: 20 })), g = tStubGroups([...q(50), ...q(150)], 'S355')!;
+    const cp = 2 * (Math.PI * 40 + 100), nc = (0.5 * 100 + 4.45 * 40 - (80 + 0.625 * 50)) + (80 + 0.625 * 50 + 50), l1 = Math.min(cp, nc), Mpl = 0.25 * l1 * 400 * 355, n = 50, sF = 4 * Ft;
+    const F = Math.min(4 * Mpl / 40, (2 * 0.25 * nc * 400 * 355 + n * sF) / (40 + n), sF);
+    expect(g.from).toBe(0); expect(g.to).toBe(1); expect(g.holes).toBe(4); expect(g.l1).toBeCloseTo(l1, 6); expect(g.l2).toBeCloseTo(nc, 6); expect(g.T.F).toBeCloseTo(F, 3);
+    expect(tStubGroups(q(50), 'S355')).toBeNull();
+  });
+  it('TST-02 בדוח: במחבר עם פלטת קצה רב-שורתית ו-plateBending מופיעה שורת "אפקט קבוצת שורות"', () => {
+    const a = createEngineStudio(memoryStorage()); let seen = 0;
+    for (const j of a.listJoints()) for (const c of a.listConnectors(j.id).filter((x) => x.fits)) { const r = capacityCheck(a.build(j.id, a.getConnector(c.id)!), { steel: 'S355', V: 10, N: 60, category: 'A', plateBending: true }); const g = r.rows.find((x) => x.id.startsWith('tstub-group')); if (g) { expect(g.capacity).toBeGreaterThan(0); expect(Number.isFinite(g.util)).toBe(true); seen++; } }
     expect(seen).toBeGreaterThan(0);
   });
 });
