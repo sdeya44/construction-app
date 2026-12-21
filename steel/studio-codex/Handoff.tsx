@@ -24,6 +24,8 @@ export function Handoff({ api, jointId, doc }: { api: StudioApi; jointId: string
         <option value="A">A — גזירה/מעיכה</option><option value="B">B — אי-החלקה (SLS)</option><option value="C">C — אי-החלקה (ULS)</option></select></label>
       {inp.category !== 'A' && <label>משטח חיכוך <select value={inp.frictionClass} onChange={e => { setInp({ ...inp, frictionClass: e.target.value as HandoffInputDTO['frictionClass'] }); setRes(null) }}>
         {['A', 'B', 'C', 'D'].map(s => <option key={s}>{s}</option>)}</select></label>}
+      <label>EXC <select value={inp.exc ?? 2} aria-label="קטגוריית ביצוע" onChange={e => { setInp({ ...inp, exc: +e.target.value as 1 | 2 | 3 | 4 }); setRes(null) }}>{[1, 2, 3, 4].map(x => <option key={x} value={x}>EXC{x}</option>)}</select></label>
+      <label>Mj עמוד (kN·m) <input type="number" min={0} step="any" value={inp.Mj ?? 0} aria-label="מומנט קורה בחיבור לעמוד בקילוניוטון-מטר" onChange={e => { setInp({ ...inp, Mj: Math.max(0, +e.target.value || 0) }); setRes(null) }}/></label>
       <button onClick={run}>בדוק והפק דוח</button>
     </div>
     {err && <p role="alert" className="error">{err}</p>}

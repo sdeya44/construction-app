@@ -9,6 +9,7 @@ import { buildDetail, detailPresets, findSite, presetFits, type Site, type Detai
 import { connQuantities } from '../src/geometry/connQuantities';
 import { checkConn } from '../src/geometry/connCheck';
 import { buildHandoff } from './handoff';
+import { builtinRow } from '../src/profiles/library';
 import { connSheetSvg } from '../src/geometry/connSheet';
 import { v3, add, scale, len, sub } from '../src/core/vec';
 import { localFrame } from '../src/geometry/frame';
@@ -358,7 +359,9 @@ export function createEngineStudio(storage: Storage = memoryStorage()): StudioAp
     handoff: (jid, doc, input) => {
       const e = sites.get(jid); if (!e) throw new Error('מפגש לא נמצא: ' + jid);
       const s = e.site, joint: JointDTO = { id: jid, label: e.label, end: s.end, angleDeg: jointAngleDegrees(s), main: { id: s.main.id, profile: s.main.profile, label: s.main.label }, host: s.host ? { id: s.host.id, profile: s.host.profile, label: s.host.label } : null, status: statusOf(jid), connectorId: applied(jid)?.id };
-      const r = buildHandoff(joint, doc, build(jid, doc), input); return { markdown: r.markdown, blockers: r.blockers, ready: r.ready, maxUtil: r.capacity.maxUtil };
+      const prof = (n?: string) => { const r = n ? builtinRow(n) as any : null; return r && r.tw && r.tf ? r : null; };
+      const ph = prof(joint.host?.profile), pm = prof(joint.main.profile);
+      const r = buildHandoff(joint, doc, build(jid, doc), input, undefined, { host: ph ? { h: ph.h, b: ph.b, tw: ph.tw, tf: ph.tf, r: ph.r, A: ph.A } : null, main: pm ? { h: pm.h, tf: pm.tf } : null }); return { markdown: r.markdown, blockers: r.blockers, ready: r.ready, maxUtil: r.capacity.maxUtil };
     },
     check: (jid, doc, loads: Loads): CheckDTO => { const c = checkConn(doc, run(jid, doc), loads); return { rows: c.rows.map((r) => ({ id: r.id, label: r.label, demand: r.demand, capacity: r.capacity, util: r.util })), maxUtil: c.maxUtil, ok: c.ok, warnings: c.warnings, verified: c.verified }; },
     sheetSvg: (jid, doc) => connSheetSvg(doc, run(jid, doc), { title: doc.name }),

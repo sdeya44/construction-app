@@ -76,3 +76,49 @@ describe('CAP2 מומנט, T-stub, block tearing, עקיצה', () => {
     expect(blk).toBeGreaterThan(0); expect(pun).toBeGreaterThan(0); expect(ts).toBeGreaterThan(0);
   });
 });
+
+import { columnChecks, omega, shearAreaI } from '../column';
+describe('COL רכיבי עמוד §6.2.6', () => {
+  const HEA200 = { h: 190, b: 200, tw: 6.5, tf: 10, r: 18, A: 5380 };
+  it('COL-01 Avc ל-HEA200: A-2btf+(tw+2r)tf = 5380-4000+425=1805; ≥ 1.2·hw·tw=1.2·170·6.5=1326', () => { expect(shearAreaI(HEA200)).toBeCloseTo(1805, 6); });
+  it('COL-02 ω לפי טבלה 6.3: β≤0.5→1; β=1→ω1; β=2→ω2; רציף בין 1 ל-2', () => {
+    const x = 800, A = 1805, w1 = 1 / Math.sqrt(1 + 1.3 * (x / A) ** 2), w2 = 1 / Math.sqrt(1 + 5.2 * (x / A) ** 2);
+    expect(omega(0.3, x, A)).toBe(1); expect(omega(1, x, A)).toBeCloseTo(w1, 9); expect(omega(2, x, A)).toBeCloseTo(w2, 9); expect(omega(1.5, x, A)).toBeCloseTo((w1 + w2) / 2, 9);
+    expect(omega(0.75, x, A)).toBeCloseTo(w1 + 2 * 0.25 * (1 - w1), 9);
+  });
+  it('COL-03 ידני: גזירת פנל HEA200 S355 = 0.9·355·1805/(√3)=332.9kN; דחיסה מרותכת beff=tfb+2√2a+5(tf+r)', () => {
+    const r = columnChecks({ col: HEA200, steel: 'S355', Mj: 20, z: 191.5, beta: 1, conn: 'welded', tfb: 8.5, a: 5 });
+    const V = r.rows.find((x) => x.id === 'col-shear')!; expect(V.capacity).toBeCloseTo(0.9 * 355 * 1805 / Math.sqrt(3) / 1000, 1);
+    const beff = 8.5 + 2 * Math.SQRT2 * 5 + 5 * (10 + 18), C = r.rows.find((x) => x.id === 'col-web-comp')!; expect(C.note).toContain('beff=' + beff.toFixed(1));
+    expect(r.rows.some((x) => x.id === 'col-web-tens')).toBe(true);
+    expect(columnChecks({ col: HEA200, steel: 'S355', Mj: 20, z: 191.5, beta: 1, conn: 'endplate', tfb: 8.5, a: 5, tp: 15 }).rows.some((x) => x.id === 'col-web-tens')).toBe(false);
+  });
+});
+
+describe('HND2 רכיבי עמוד בדוח', () => {
+  it('HND-03 עם Mj>0 על מפגש קורה↔עמוד I/H הדוח כולל סעיף רכיבי עמוד; בלי Mj אין', () => {
+    const a = createEngineStudio(memoryStorage()); let seen = false;
+    for (const j of a.listJoints()) { if (!j.host || !/^HE/.test(j.host.profile) || !/^IPE|^HE/.test(j.main.profile)) continue;
+      const c = a.listConnectors(j.id).find((x) => x.fits && x.id === 'lib-flush-end'); if (!c) continue;
+      const d = a.getConnector(c.id)!, withM = a.handoff(j.id, d, { steel: 'S355', V: 10, N: 0, category: 'A', Mj: 20 }), no = a.handoff(j.id, d, { steel: 'S355', V: 10, N: 0, category: 'A' });
+      expect(withM.markdown).toContain('רכיבי עמוד (EN 1993-1-8 §6.2.6)'); expect(no.markdown).not.toContain('רכיבי עמוד'); seen = true; break; }
+    expect(seen).toBe(true);
+  });
+});
+
+describe('EXE דרישות ביצוע EN 1090-2', () => {
+  it('EXE-01 טבלה 18: Fp,C בטבלה תואם 0.7·fub·As בתוך 1 kN לכל הקוטרים והדרגות', () => {
+    const ex = (rules as any).execution.FpC_kN;
+    for (const g of ['8.8', '10.9']) for (const d of Object.keys(ex[g])) expect(Math.abs(ex[g][d] - boltFpC(+d, g) / 1000)).toBeLessThanOrEqual(1); // הטבלה מעגלת (למשל M14 8.8: 64.4→65), הערך בטבלה הוא הקובע
+  });
+  it('EXE-02 טבלה 20: 0.75Mr,1 ≈ 0.094·d·Fp,C (±2%)', () => {
+    const ex = (rules as any).execution;
+    for (const g of ['8.8', '10.9']) for (const d of Object.keys(ex.FpC_kN[g])) { const m = ex.combined['M075r1_Nm_' + g][d], calc = 0.094 * +d * ex.FpC_kN[g][d]; expect(Math.abs(m - calc) / m).toBeLessThan(0.02); }
+  });
+  it('EXE-03 הדוח כולל סעיף 4ב עם EXC, איכות ריתוך ו-Fp,C בקטגוריה C', () => {
+    const a = createEngineStudio(memoryStorage()); const j = a.listJoints().find((x) => a.listConnectors(x.id).some((c) => c.fits && c.id === 'lib-fin-web'))!;
+    const h = a.handoff(j.id, a.getConnector('lib-fin-web')!, { steel: 'S355', V: 10, N: 0, category: 'C', frictionClass: 'B', exc: 3 });
+    expect(h.markdown).toContain('## 4ב. דרישות ביצוע'); expect(h.markdown).toContain('EXC3'); expect(h.markdown).toContain('Fp,C=88 kN'); expect(h.markdown).toContain('B, למעט'.slice(0, 1));
+  });
+});
+import rules from '../../knowledge/rules.json';

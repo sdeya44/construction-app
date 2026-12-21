@@ -36,6 +36,21 @@ def hole_clearance(d, kind='normalRound'):
         if d <= r['dMax']: return r['clr']
     return None
 
+def Avc_I(A, b, tf, tw, r, h, eta=1.2): return max(A - 2 * b * tf + (tw + 2 * r) * tf, eta * (h - 2 * tf) * tw)
+def omega(beta, beff_twc, Avc):
+    w1 = 1 / math.sqrt(1 + 1.3 * (beff_twc / Avc) ** 2); w2 = 1 / math.sqrt(1 + 5.2 * (beff_twc / Avc) ** 2)
+    return 1.0 if beta <= .5 else w1 + 2 * (1 - beta) * (1 - w1) if beta < 1 else w1 if beta == 1 else w1 + (beta - 1) * (w2 - w1) if beta < 2 else w2
+def column_web(A, b, tf, tw, r, h, s, Mj_kNm, z, tfb, a, beta=1.0, conn='welded', sp=0.0):
+    """גזירת פנל ודחיסת ווב (§6.2.6.1-2); kwc=1. מחזיר (Vwp_Rd, Fc_wc_Rd, Ft_wc_Rd|None, F_Ed) ב-N"""
+    fy = steel(s)['fy']; E = R['columnWeb']['E']; Av = Avc_I(A, b, tf, tw, r, h); F = Mj_kNm * 1e6 / z
+    V = .9 * fy * Av / (math.sqrt(3) * gM0); bc = tfb + 2 * math.sqrt(2) * a + 5 * (tf + r) + (sp if conn == 'endplate' else 0)
+    om = omega(beta, bc * tw, Av); dwc = h - 2 * (tf + r); lp = .932 * math.sqrt(bc * dwc * fy / (E * tw * tw)); rho = 1.0 if lp <= .72 else (lp - .2) / lp ** 2
+    Fc = min(om * bc * tw * fy / gM0, om * rho * bc * tw * fy / 1.0)
+    Ft = None
+    if conn == 'welded': bt = tfb + 2 * math.sqrt(2) * a + 5 * (tf + r); Ft = omega(beta, bt * tw, Av) * bt * tw * fy / gM0
+    return V, Fc, Ft, F
+def Fp_C_table(d, g): return R['execution']['FpC_kN'][g][str(d)]
+def weld_quality(exc): return R['execution']['weldQuality']['EXC%d' % exc]
 if __name__ == '__main__':
     if len(sys.argv) < 2 or sys.argv[1] not in globals(): print('פונקציות:', [k for k, v in globals().items() if callable(v) and not k.startswith('_') and k[0].isupper() or k in ('spacing', 'beta_Lf', 'block_tearing', 't_stub', 'weld_Rd', 'hole_clearance')]); sys.exit(1)
     import inspect
