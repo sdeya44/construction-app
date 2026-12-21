@@ -97,7 +97,7 @@ def anchor_interaction(n_s, v_s, n_c, v_c):
     """EN 1992-4 7.2.3.1: n_s,v_s יחסי פלדה; n_c,v_c מקסימום יחסי בטון. מחזיר ניצולות"""
     return {'steel': n_s ** 2 + v_s ** 2, 'conc': min(n_c ** 1.5 + v_c ** 1.5, (n_c + v_c) / 1.2)}
 def anchor_blowout(d, dh, pos, hef, c1, fck, cracked, c2=1e6):
-    """EN 1992-4 7.2.1.8 (N0 √-מבנה משוחזר). None אם לא נדרש"""
+    """EN 1992-4 7.2.1.8 (אומת מול התקן). None אם לא נדרש"""
     if not dh or c1 > .5 * hef: return None
     Ah = math.pi / 4 * (dh * dh - d * d); n = len(pos); ps = sorted(pos); c2c = min(c2, 2 * c1); lo, hi = ps[0] - c2c, ps[-1] + c2c; w = 0; cur = -1e18
     for x in ps:

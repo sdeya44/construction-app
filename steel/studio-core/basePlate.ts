@@ -110,7 +110,7 @@ export function basePlateChecks(i: BaseInput): { rows: BaseRow[]; notes: string[
     if (ar.Npull !== null) rows.push({ id: 'anchor-pull', label: 'עוגנים: שליפה (לחץ מתחת לראש)', ref: 'EN 1992-4 §7.2.1.5 (7.11)', demand: kN(Ft), capacity: kN(ar.Npull), util: Ft / ar.Npull, note: `dh=${i.concrete.dh}` });
     else notes.push('שליפה (pull-out) לא נבדקה: לא הוזן קוטר ראש dh');
     const bo = anchorBlowOutRd({ d: A.d, dh: i.concrete.dh, pos: i.tPos.map((q) => q.p), hef: i.concrete.hef, c1: i.concrete.cEdge, c2: i.concrete.c2, fck: i.fck, cracked: i.concrete.cracked });
-    if (bo !== null) rows.push({ id: 'anchor-blowout', label: 'עוגנים: blow-out (פיצוץ קצה)', ref: 'EN 1992-4 §7.2.1.8 (7.25)–(7.29)', demand: kN(Ft), capacity: kN(bo), util: Ft / bo, note: `c1=${i.concrete.cEdge} ≤ 0.5·hef; עוגני ראש יצוקים; מבנה √ ב-(7.26) משוחזר (הטקסט מנוון)` });
+    if (bo !== null) rows.push({ id: 'anchor-blowout', label: 'עוגנים: blow-out (פיצוץ קצה)', ref: 'EN 1992-4 §7.2.1.8 (7.25)–(7.29)', demand: kN(Ft), capacity: kN(bo), util: Ft / bo, note: `c1=${i.concrete.cEdge} ≤ 0.5·hef; עוגני ראש יצוקים; נוסחאות אומתו מול התקן` });
     else if (i.concrete.cEdge <= 0.5 * i.concrete.hef) notes.push('blow-out נדרש (c ≤ 0.5·hef) אך לא נבדק: לא הוזן dh');
     if (i.V !== undefined && i.V > 0) {
       const V = i.V * 1000, nTot = A.nPerSide * 2, sr = anchorShearRd({ d: A.d, grade: A.grade, nTot, hef: i.concrete.hef, fck: i.fck, cracked: i.concrete.cracked, NcSide: ar.Ncone, k8: i.concrete.k8, cV: i.concrete.cV, hC: i.concrete.hC, c2: i.concrete.c2, rowPos: i.tPos.map((q) => q.p) });
