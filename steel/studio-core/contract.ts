@@ -119,7 +119,7 @@ export interface ReviewDTO {
 
 export interface Loads { V: number; N: number; steel: 'S235' | 'S275' | 'S355' }
 
-export interface HandoffInputDTO { steel: 'S235' | 'S275' | 'S355'; V: number; N: number; category: 'A' | 'B' | 'C'; frictionClass?: 'A' | 'B' | 'C' | 'D' }
+export interface HandoffInputDTO { steel: 'S235' | 'S275' | 'S355'; V: number; N: number; category: 'A' | 'B' | 'C'; frictionClass?: 'A' | 'B' | 'C' | 'D'; /** kN·m בטווח מישור הברגים */ M?: number; /** פלטת קצה/אגף מתכופפת: T-stub */ plateBending?: boolean }
 export interface HandoffDTO { markdown: string; blockers: string[]; ready: boolean; maxUtil: number }
 
 export interface StudioApi {

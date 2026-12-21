@@ -27,4 +27,7 @@ describe('AUD ביקורת תקן', () => {
     }
     expect(n).toBeGreaterThan(20); expect(bad).toEqual([]);
   });
+  it('AUD-04 עותק ה-skill של rules.json זהה למקור (knowledge/rules.json)', async () => {
+    const fs = await import('fs'); expect(fs.readFileSync('skills/connector-expert/references/rules.json', 'utf8')).toBe(fs.readFileSync('knowledge/rules.json', 'utf8'));
+  });
 });

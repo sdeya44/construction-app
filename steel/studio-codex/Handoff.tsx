@@ -5,7 +5,7 @@ import type { ConnectorDoc, HandoffDTO, HandoffInputDTO, StudioApi } from '../st
 export function Handoff({ api, jointId, doc }: { api: StudioApi; jointId: string; doc: ConnectorDoc }) {
   const [inp, setInp] = useState<HandoffInputDTO>({ steel: 'S355', V: 0, N: 0, category: 'A', frictionClass: 'B' })
   const [res, setRes] = useState<HandoffDTO | null>(null), [err, setErr] = useState('')
-  const num = (k: 'V' | 'N') => <input type="number" min={0} step="any" value={inp[k]} aria-label={k === 'V' ? 'גזירה V בקילוניוטון' : 'כוח צירי N בקילוניוטון'}
+  const num = (k: 'V' | 'N' | 'M') => <input type="number" min={0} step="any" value={inp[k] ?? 0} aria-label={k === 'V' ? 'גזירה V בקילוניוטון' : k === 'N' ? 'כוח צירי N בקילוניוטון' : 'מומנט M בקילוניוטון-מטר'}
     onChange={e => { setInp({ ...inp, [k]: Math.max(0, +e.target.value || 0) }); setRes(null) }}/>
   const run = () => { try { setErr(''); setRes(api.handoff(jointId, doc, inp)) } catch (e) { setErr((e as Error).message) } }
   const download = () => {
@@ -18,7 +18,8 @@ export function Handoff({ api, jointId, doc }: { api: StudioApi; jointId: string
     <div className="handoffForm">
       <label>פלדה <select value={inp.steel} onChange={e => { setInp({ ...inp, steel: e.target.value as HandoffInputDTO['steel'] }); setRes(null) }}>
         {['S235', 'S275', 'S355'].map(s => <option key={s}>{s}</option>)}</select></label>
-      <label>V (kN) {num('V')}</label><label>N (kN) {num('N')}</label>
+      <label>V (kN) {num('V')}</label><label>N (kN) {num('N')}</label><label>M (kN·m) {num('M')}</label>
+      <label><input type="checkbox" checked={!!inp.plateBending} onChange={e => { setInp({ ...inp, plateBending: e.target.checked }); setRes(null) }}/> פלטה מתכופפת תחת מתיחה (T-stub)</label>
       <label>קטגוריה <select value={inp.category} onChange={e => { setInp({ ...inp, category: e.target.value as HandoffInputDTO['category'] }); setRes(null) }}>
         <option value="A">A — גזירה/מעיכה</option><option value="B">B — אי-החלקה (SLS)</option><option value="C">C — אי-החלקה (ULS)</option></select></label>
       {inp.category !== 'A' && <label>משטח חיכוך <select value={inp.frictionClass} onChange={e => { setInp({ ...inp, frictionClass: e.target.value as HandoffInputDTO['frictionClass'] }); setRes(null) }}>

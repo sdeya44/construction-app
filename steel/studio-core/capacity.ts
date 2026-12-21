@@ -10,6 +10,8 @@ const R = rules as any;
 export type SteelName = 'S235' | 'S275' | 'S355';
 export interface CapacityInput {
   steel: SteelName; V: number; N: number; // kN
+  /** מומנט בטווח מישור קבוצת הברגים (kN·m); 0 = ללא */ M?: number
+  /** הפלטה מתכופפת תחת מתיחת הברגים (פלטת קצה/אגף): מפעיל T-stub */ plateBending?: boolean
   category: 'A' | 'B' | 'C'; frictionClass?: 'A' | 'B' | 'C' | 'D';
 }
 export interface CapRow { id: string; label: string; ref: string; demand: number; capacity: number; util: number; unit: 'kN' | 'kN/bolt'; note?: string }
@@ -30,6 +32,21 @@ export function boltFb(d: number, d0: number, t: number, e: number, p: number | 
   if (ab <= 0 || k1 <= 0) return 0;
   return holeFactor * k1 * ab * fu * d * t / gM2();
 }
+export const boltDm = (d: number): number | null => R.punching.dm.values[String(d)] ?? null;
+/** Bp,Rd — עקיצה דרך הפלטה (טבלה 3.4) */
+export const boltBp = (d: number, tp: number, steel: SteelName): number => { const dm = boltDm(d); return dm === null ? NaN : 0.6 * Math.PI * dm * tp * R.steel.grades[steel].fu / gM2(); };
+/** Block tearing לפי 3.10.2: ecc=true → משוואה 3.10 (אקסצנטרי), אחרת 3.9 */
+export const blockTearingRd = (Ant: number, Anv: number, steel: SteelName, ecc: boolean): number => {
+  const g = R.steel.grades[steel]; return (ecc ? 0.5 : 1) * g.fu * Ant / gM2() + (1 / Math.sqrt(3)) * g.fy * Anv / R.gamma.gM0;
+};
+export interface TStub { mode: 1 | 2 | 3; F: number; F1: number; F2: number; F3: number; n: number; Lb_ok?: boolean }
+/** T-stub לפי טבלה 6.2 (שיטה 1, ללא לוחות גיבוי, עם פריינג): leff1,leff2 במ"מ, m,e במ"מ, tf, fy; sumFt (N) לכל הברגים ב-T-stub */
+export const tStubRd = (leff1: number, leff2: number, m: number, e: number, tf: number, steel: SteelName, sumFt: number): TStub => {
+  const fy = R.steel.grades[steel].fy, g0 = R.gamma.gM0, n = Math.min(e, 1.25 * m);
+  const Mpl1 = 0.25 * leff1 * tf * tf * fy / g0, Mpl2 = 0.25 * leff2 * tf * tf * fy / g0;
+  const F1 = 4 * Mpl1 / m, F2 = (2 * Mpl2 + n * sumFt) / (m + n), F3 = sumFt, F = Math.min(F1, F2, F3);
+  return { mode: F === F1 ? 1 : F === F2 ? 2 : 3, F, F1, F2, F3, n };
+};
 export const weldFvwd = (steel: SteelName) => R.steel.grades[steel].fu / (Math.sqrt(3) * R.steel.grades[steel].betaW * gM2());
 
 export function capacityCheck(b: BuildDTO, inp: CapacityInput): CapacityResult {
@@ -37,7 +54,7 @@ export function capacityCheck(b: BuildDTO, inp: CapacityInput): CapacityResult {
   const V = Math.max(0, inp.V) * 1000, N = Math.max(0, inp.N) * 1000;
   const bolts = b.bolts.filter((x) => !x.anchor), n = bolts.length;
   const assumptions = [
-    'חלוקה שווה של V ו-N בין כל הברגים (ללא מומנט/אקסצנטריות וללא גמישות).',
+    'חלוקה שווה של V ו-N בין כל הברגים; מומנט (אם הוזן) בשיטה וקטורית אלסטית עם סכום שמרני של גודלי הכוחות; ללא גמישות.',
     'כל ה-N נחשב מתיחה בברגים; כל ה-V גזירה במישור גזירה אחד, הברגה במישור הגזירה (שמרני).',
     'מעיכה: מרחק קצה ומרחק לקדח שכן הם המינימליים בפלטה (כיוון הכוח לא ידוע) — שמרני. פלדת הפלטות = הדרגה שנבחרה.',
     'ריתוך: שיטה פשוטה §4.5.3.3, כוח שקול F=√(V²+N²) מול סכום חוזקי כל התפרים (ללא קשיחות/אקסצנטריות).',
@@ -45,24 +62,31 @@ export function capacityCheck(b: BuildDTO, inp: CapacityInput): CapacityResult {
   ];
   const notChecked = [
     'מעיכה בחתכי פרופיל (עמוד/קורה/אלכסון) — מרחקי קצה בפרופיל לא מחושבים',
-    'Bp,Rd (punching) — דורש dm של האום/הראש', 'Block tearing §3.10.2 ושחיקת שטח נטו (§3.10)', 'Prying ורכיבי T §6.2.4',
-    'מומנט/אקסצנטריות בקבוצת ברגים וריתוכים', 'עייפות (EN 1993-1-9)', 'בדיקות אלמנט: עמוד/קורה (צוואר, ווב, אגף מקומי), ייצוב פלטות',
+    'Block tearing בקבוצות ברגים ביותר משורה אחת; שחיקת שטח נטו של האלמנטים (§3.10)', 'T-stub: אפקט קבוצת שורות, לוחות גיבוי וצלעות, ועומס מומנט (רק N)',
+    'אקסצנטריות וחלוקת עומס בריתוכים (מומנט בריתוך)', 'עייפות (EN 1993-1-9)', 'בדיקות אלמנט: עמוד/קורה (צוואר, ווב, אגף מקומי), ייצוב פלטות',
     'ביטון/עיגון בבסיסי עמודים (EN 1992-4)', 'קטגוריית ביצוע (EXC) ודרישות EN 1090-2', 'הנספח הלאומי ת"י 1225-1.8',
   ];
   if (!n && !b.welds.length) warnings.push('אין ברגים וריתוכים לבדיקה');
   const geoms = holeGeometry(b), byBolt = new Map<string, typeof geoms>();
   for (const g of geoms) if (g.boltId) byBolt.set(g.boltId, [...(byBolt.get(g.boltId) ?? []), g]);
+  // מומנט בקבוצת ברגים: שיטה וקטורית אלסטית, סכום שמרני של גודלי הכוחות
+  const M = Math.max(0, inp.M ?? 0) * 1e6; let cx = 0, cy = 0, cz = 0;
+  for (const x of bolts) { cx += x.head.x / (n || 1); cy += x.head.y / (n || 1); cz += x.head.z / (n || 1); }
+  const rOf = (x: (typeof bolts)[number]) => Math.hypot(x.head.x - cx, x.head.y - cy, x.head.z - cz);
+  const Ip = bolts.reduce((a, x) => a + rOf(x) ** 2, 0);
+  if (M > 0 && !(Ip > 0)) warnings.push('מומנט הוגדר אך לקבוצת הברגים אין פיזור (Ip=0)');
+  const fvOf = (x: (typeof bolts)[number]) => n ? V / n + (M > 0 && Ip > 0 ? M * rOf(x) / Ip : 0) : 0;
   const groups = new Map<string, typeof bolts>();
   for (const x of bolts) groups.set(`${x.d}|${x.grade}`, [...(groups.get(`${x.d}|${x.grade}`) ?? []), x]);
   for (const [, gb] of groups) {
     const { d, grade } = gb[0]; const lab = `M${d} ${grade} (${gb.length}×)`;
     if (!R.boltAs.values[d] || !R.bolts.grades[grade]) { warnings.push(`M${d} ${grade}: אין נתוני חוזק ב-rules.json`); continue; }
-    const fv = V / n, ft = N / n;
+    const fv = Math.max(...gb.map(fvOf)), ft = N / n;
     // אורך מפרק
     let Lj = 0; for (const a of bolts) for (const c of bolts) Lj = Math.max(Lj, Math.hypot(a.head.x - c.head.x, a.head.y - c.head.y, a.head.z - c.head.z));
     const bLf = Lj > 15 * d ? Math.min(1, Math.max(R.longJoint.min, 1 - (Lj - 15 * d) / (200 * d))) : 1;
     const Fv = boltFv(d, grade) * bLf, Ft = boltFt(d, grade);
-    rows.push({ id: `shear-${d}-${grade}`, label: `גזירה בבורג ${lab}`, ref: 'EN 1993-1-8 טבלה 3.4' + (bLf < 1 ? ' + §3.8 (βLf=' + bLf.toFixed(2) + ')' : ''), demand: kN(fv), capacity: kN(Fv), util: fv / Fv, unit: 'kN/bolt' });
+    rows.push({ id: `shear-${d}-${grade}`, label: `גזירה בבורג ${lab}${M > 0 ? ' (כולל מומנט)' : ''}`, ref: 'EN 1993-1-8 טבלה 3.4' + (bLf < 1 ? ' + §3.8 (βLf=' + bLf.toFixed(2) + ')' : ''), demand: kN(fv), capacity: kN(Fv), util: fv / Fv, unit: 'kN/bolt' });
     if (N > 0) {
       rows.push({ id: `tension-${d}-${grade}`, label: `מתיחה בבורג ${lab}`, ref: 'EN 1993-1-8 טבלה 3.4', demand: kN(ft), capacity: kN(Ft), util: ft / Ft, unit: 'kN/bolt' });
       rows.push({ id: `inter-${d}-${grade}`, label: `גזירה+מתיחה ${lab}`, ref: 'EN 1993-1-8 טבלה 3.4', demand: kN(fv), capacity: kN(Fv), util: fv / Fv + ft / (1.4 * Ft), unit: 'kN/bolt', note: 'Fv/Fv,Rd + Ft/(1.4Ft,Rd) ≤ 1' });
@@ -88,6 +112,63 @@ export function capacityCheck(b: BuildDTO, inp: CapacityInput): CapacityResult {
       }
     }
   }
+  // עקיצה Bp,Rd (רק כשיש מתיחה)
+  if (N > 0) for (const [, gb] of groups) {
+    const { d, grade } = gb[0]; const tp = Math.min(...gb.flatMap((x) => (byBolt.get(x.id) ?? []).map((g) => g.t)));
+    if (!Number.isFinite(tp)) { notChecked.push(`Bp,Rd M${d}: אין פלטה מזוהה בברגים`); continue; }
+    const Bp = boltBp(d, tp, inp.steel), ft = N / n;
+    if (!Number.isFinite(Bp)) { warnings.push(`Bp,Rd: אין dm ל-M${d} ב-rules.json`); continue; }
+    rows.push({ id: `punch-${d}-${grade}`, label: `עקיצה Bp,Rd M${d} (t=${tp})`, ref: 'EN 1993-1-8 טבלה 3.4', demand: kN(ft), capacity: kN(Bp), util: ft / Bp, unit: 'kN/bolt', note: 'dm מראש ISO 4014 (שמרני), ללא דסקית' });
+  }
+  // block tearing: פלטה עם כל הקדחים בשורה אחת (3.10.2, אקסצנטרי)
+  const plates = new Map<string, typeof geoms>(); for (const g of geoms) plates.set(g.plateId, [...(plates.get(g.plateId) ?? []), g]);
+  const gradeFy = R.steel.grades[inp.steel];
+  for (const [, hs] of plates) {
+    if (hs.length < 2 || V <= 0) continue;
+    const pl = b.plates.find((x) => x.id === hs[0].plateId)!, t = hs[0].t, d0 = hs[0].d0;
+    const us = hs.map((h) => h.u), vs = hs.map((h) => h.v), spanU = Math.max(...us) - Math.min(...us), spanV = Math.max(...vs) - Math.min(...vs);
+    const axis = spanV >= spanU ? 'v' : 'u'; if (Math.min(spanU, spanV) > 0.5) { notChecked.push(`Block tearing בפלטה ${pl.name}: קדחים ביותר משורה אחת — לא נבדק אוטומטית`); continue; }
+    const along = hs.map((h) => (axis === 'v' ? h.v : h.u)), perp = (axis === 'v' ? us[0] : vs[0]);
+    const pAll = pl.poly.map((q) => (axis === 'v' ? q[1] : q[0])), pPerp = pl.poly.map((q) => (axis === 'v' ? q[0] : q[1]));
+    const eEnd = Math.min(Math.min(...along) - Math.min(...pAll), Math.max(...pAll) - Math.max(...along));
+    const ePerp = Math.min(perp - Math.min(...pPerp), Math.max(...pPerp) - perp);
+    const Ls = (Math.max(...along) - Math.min(...along)) + eEnd;
+    const Anv = t * (Ls - (hs.length - 0.5) * d0), Ant = t * (ePerp - 0.5 * d0);
+    if (Anv <= 0 || Ant <= 0) { warnings.push(`Block tearing ${pl.name}: שטח נטו ≤ 0`); continue; }
+    const Vr = blockTearingRd(Ant, Anv, inp.steel, true);
+    rows.push({ id: `block-${pl.id}`, label: `Block tearing — ${pl.name} (${hs.length} קדחים)`, ref: 'EN 1993-1-8 §3.10.2 מש\' 3.10', demand: kN(V), capacity: kN(Vr), util: V / Vr, unit: 'kN', note: `Anv=${Anv.toFixed(0)}, Ant=${Ant.toFixed(0)} מ"מ²; V מקביל לשורה (הנחה)` });
+  }
+  // T-stub: פלטה מתכופפת תחת מתיחה
+  if (inp.plateBending && N > 0) {
+    let any = false;
+    for (const [pid, hs] of plates) {
+      const pl = b.plates.find((x) => x.id === pid)!, ws = b.welds.filter((w) => w.between.includes(pl.memberId));
+      if (!ws.length) { notChecked.push(`T-stub בפלטה ${pl.name}: אין ריתוך מזוהה למדידת m`); continue; }
+      const us = pl.poly.map((q) => q[0]), vs = pl.poly.map((q) => q[1]), bp = Math.min(Math.max(...us) - Math.min(...us), Math.max(...vs) - Math.min(...vs));
+      const proj = (P: { x: number; y: number; z: number }) => { const r = { x: P.x - pl.center.x, y: P.y - pl.center.y, z: P.z - pl.center.z }; return [r.x * pl.X.x + r.y * pl.X.y + r.z * pl.X.z, r.x * pl.Y.x + r.y * pl.Y.y + r.z * pl.Y.z] as [number, number]; };
+      const segs: { a: [number, number]; b: [number, number]; aw: number }[] = ws.flatMap((w) => w.lines.map((l) => ({ a: proj(l.a), b: proj(l.b), aw: w.a })));
+      const dSeg = (p: [number, number], a: [number, number], c: [number, number]) => { const dx = c[0] - a[0], dy = c[1] - a[1], L2 = dx * dx + dy * dy, t = L2 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L2)) : 0; return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy); };
+      let worst: CapRow | null = null; const Bt = boltFt;
+      for (const h of hs) {
+        const x = bolts.find((q) => q.id === h.boltId); if (!x || !R.bolts.grades[x.grade]) continue;
+        let m = Infinity, aw = 0; for (const sg of segs) { const dd = dSeg([h.u, h.v], sg.a, sg.b); if (dd < m) { m = dd; aw = sg.aw; } }
+        m -= 0.8 * aw * Math.SQRT2;
+        // e: מרחק לקצה חופשי (קצוות הצמודים לריתוך לא נספרים)
+        let e = Infinity; const P = pl.poly;
+        for (let i = 0; i < P.length; i++) { const A = P[i], B = P[(i + 1) % P.length], mid: [number, number] = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2];
+          if (segs.some((sg) => dSeg(mid, sg.a, sg.b) < 3)) continue; e = Math.min(e, dSeg([h.u, h.v], A, B)); }
+        if (!(m > 0) || !Number.isFinite(e)) { notChecked.push(`T-stub ${h.holeId}: m/e לא ניתנים לחישוב`); continue; }
+        const w = h.p ?? Infinity, cp = Math.min(2 * Math.PI * m, Math.PI * m + w, Math.PI * m + 2 * e), nc = Math.min(4 * m + 1.25 * e, e + 2 * m + 0.625 * e, 0.5 * bp);
+        const leff2 = 0.5 * nc, leff1 = 0.5 * Math.min(nc, cp);
+        const T = tStubRd(leff1, leff2, m, e, h.t, inp.steel, Bt(x.d, x.grade)), ft = N / n;
+        const row: CapRow = { id: `tstub-${h.holeId}`, label: `T-stub (כיפוף פלטה) — ${pl.name}: מצב ${T.mode}`, ref: 'EN 1993-1-8 §6.2.4, טבלאות 6.2 ו-6.6', demand: kN(ft), capacity: kN(T.F), util: ft / T.F, unit: 'kN/bolt', note: `m=${m.toFixed(1)}, e=${e.toFixed(1)}, leff1=${leff1.toFixed(0)}, leff2=${leff2.toFixed(0)} מ"מ (חסם תחתון)` };
+        if (!worst || row.util > worst.util) worst = row;
+      }
+      if (worst) { rows.push(worst); any = true; }
+    }
+    if (!any) warnings.push('T-stub הופעל אך לא חושב באף פלטה');
+  }
+  void gradeFy;
   // ריתוכים
   if (b.welds.length) {
     let cap = 0, short = 0;

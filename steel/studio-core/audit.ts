@@ -23,7 +23,7 @@ export function maxNormalClearance(d: number, noteE = true): number {
   return noteE && d <= 14 ? Math.max(c, 2) : c;
 }
 
-export interface HoleGeom { holeId: string; boltId?: string; plate: string; t: number; d0: number; e: number; p: number | null }
+export interface HoleGeom { holeId: string; boltId?: string; plate: string; plateId: string; memberId: string; t: number; d0: number; e: number; p: number | null; u: number; v: number }
 /** גיאומטריית כל קדח בפלטה: מרחק קצה מינימלי ומרחק מינימלי לקדח שכן (מ"מ) */
 export function holeGeometry(b: BuildDTO): HoleGeom[] {
   const out: HoleGeom[] = [];
@@ -35,7 +35,7 @@ export function holeGeometry(b: BuildDTO): HoleGeom[] {
       for (let i = 0; i < poly.length; i++) e = Math.min(e, distSeg(q.u, q.v, poly[i], poly[(i + 1) % poly.length]));
       let pp: number | null = null;
       for (const o of pts) if (o !== q) { const dd = Math.hypot(q.u - o.u, q.v - o.v); if (pp === null || dd < pp) pp = dd; }
-      out.push({ holeId: q.h.id, boltId: q.h.boltId, plate: p.name, t: p.t, d0: q.h.diameter, e, p: pp });
+      out.push({ holeId: q.h.id, boltId: q.h.boltId, plate: p.name, plateId: p.id, memberId: p.memberId, t: p.t, d0: q.h.diameter, e, p: pp, u: q.u, v: q.v });
     }
   }
   return out;

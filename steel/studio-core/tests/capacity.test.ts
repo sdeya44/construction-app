@@ -1,6 +1,6 @@
 /** CAP: קיבולת לפי EN 1993-1-8 — ערכים ידניים מול הנוסחאות */
 import { describe, expect, it } from 'vitest';
-import { boltFv, boltFt, boltFpC, boltFb, weldFvwd, capacityCheck } from '../capacity';
+import { boltFv, boltFt, boltFpC, boltFb, weldFvwd, capacityCheck, tStubRd, blockTearingRd, boltBp } from '../capacity';
 import { checkConn } from '../../src/geometry/connCheck';
 import { boltShearRd, boltTensionRd } from '../../src/geometry/connCheck';
 import { createEngineStudio, memoryStorage } from '../engine-adapter';
@@ -44,5 +44,35 @@ describe('HND חבילה למהנדס', () => {
   it('HND-02 מפגש לא קיים נכשל בבירור', () => {
     const a = createEngineStudio(memoryStorage()); const j = a.listJoints()[0];
     expect(() => a.handoff('nope', a.getConnector(a.listConnectors(j.id)[0].id)!, { steel: 'S355', V: 1, N: 0, category: 'A' })).toThrow(/לא נמצא/);
+  });
+});
+
+describe('CAP2 מומנט, T-stub, block tearing, עקיצה', () => {
+  it('CAP-06 T-stub ידני: leff=100,m=40,e=50,tf=20,S355,2×M20 8.8 ⇒ מצב 2, F=(2·3.55e6+50·282240)/90', () => {
+    const T = tStubRd(100, 100, 40, 50, 20, 'S355', 2 * boltFt(20, '8.8'));
+    expect(T.F1).toBeCloseTo(4 * 3.55e6 / 40, 3); expect(T.F2).toBeCloseTo((2 * 3.55e6 + 50 * 282240) / 90, 2); expect(T.mode).toBe(2); expect(T.F).toBeCloseTo(235689.3, 0);
+  });
+  it('CAP-07 block tearing ידני (3.10): Ant=300, Anv=1500, S355', () => {
+    expect(blockTearingRd(300, 1500, 'S355', true)).toBeCloseTo(0.5 * 490 * 300 / 1.25 + 355 * 1500 / Math.sqrt(3), 3);
+    expect(blockTearingRd(300, 1500, 'S355', false)).toBeCloseTo(490 * 300 / 1.25 + 355 * 1500 / Math.sqrt(3), 3);
+  });
+  it('CAP-08 Bp,Rd ידני M20, t=10, S355; M14 אין dm ⇒ NaN', () => {
+    expect(boltBp(20, 10, 'S355')).toBeCloseTo(0.6 * Math.PI * 31.31 * 10 * 490 / 1.25, 2); expect(boltBp(14, 10, 'S355')).toBeNaN();
+  });
+  it('CAP-09 מומנט מעלה את הגזירה לבורג, ועם M=0 התוצאה זהה לבלי M', () => {
+    const a = createEngineStudio(memoryStorage()); let done = 0;
+    for (const j of a.listJoints()) { const c = a.listConnectors(j.id).find((x) => x.fits && x.id === 'lib-fin-web'); if (!c) continue;
+      const b = a.build(j.id, a.getConnector(c.id)!), get = (M?: number) => capacityCheck(b, { steel: 'S355', V: 30, N: 0, category: 'A', M }).rows.find((r) => r.id.startsWith('shear'))!;
+      expect(get(0).util).toBeCloseTo(get(undefined).util, 9); expect(get(5).util).toBeGreaterThan(get(0).util); expect(get(5).label).toContain('מומנט'); done++; break; }
+    expect(done).toBe(1);
+  });
+  it('CAP-10 fin plate: block tearing מחושב ללא התנגשות עם הנחות; עם N ו-plateBending ללא ריתוך מזוהה מוצהר ולא נעלם', () => {
+    const a = createEngineStudio(memoryStorage()); let blk = 0, pun = 0, ts = 0;
+    for (const j of a.listJoints()) for (const c of a.listConnectors(j.id).filter((x) => x.fits)) {
+      const b = a.build(j.id, a.getConnector(c.id)!), r = capacityCheck(b, { steel: 'S355', V: 30, N: 10, category: 'A', plateBending: true });
+      blk += r.rows.filter((x) => x.id.startsWith('block')).length; pun += r.rows.filter((x) => x.id.startsWith('punch')).length; ts += r.rows.filter((x) => x.id.startsWith('tstub')).length;
+      for (const x of r.rows) { expect(Number.isFinite(x.demand)).toBe(true); expect(x.util).toBeGreaterThanOrEqual(0); }
+    }
+    expect(blk).toBeGreaterThan(0); expect(pun).toBeGreaterThan(0); expect(ts).toBeGreaterThan(0);
   });
 });

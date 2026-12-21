@@ -187,7 +187,9 @@
     "gM4": 1.0,
     "gM5": 1.0,
     "gM6ser": 1.0,
-    "gM7": 1.1
+    "gM7": 1.1,
+    "gM0": 1.0,
+    "gM0Source": "EN 1993-1-1:2005 §6.1 (YM0 = 1,00 מומלץ) — נקרא מה-PDF"
   },
   "steel": {
     "source": {
@@ -243,9 +245,10 @@
   "open": [
     "ריתוך: איכות ISO 5817 ודרישות EN 1090-2 — לא מוזקק",
     "הנספח הלאומי הישראלי (ת\"י 1225-1.8) — לא זמין; הערכים הם EN",
-    "Bp,Rd (punching) — דורש dm של האום/הראש מנתוני EN 14399/ISO 4032; לא מחושב",
-    "block tearing §3.10.2, prying §6.2.4, רכיבי T §6.2.4, ריתוך מצבי קצה ומומנט — לא מחושבים",
-    "בדיקות אלמנט (עמוד/קורה): צוואר, ווב, flange מקומי — לא חלק מהכלי"
+    "בדיקות אלמנט (עמוד/קורה): צוואר, ווב, flange מקומי — לא חלק מהכלי",
+    "T-stub אוטומטי: חסם תחתון לאורך אפקטיבי, ללא אפקט קבוצת שורות, ללא לוחות גיבוי/צלעות, ללא כיפוף מומנט (רק N)",
+    "Block tearing: רק קבוצות בשורה אחת, V מקביל לשורה",
+    "קטגוריות ביצוע EN 1090-2, ISO 5817 — לא מוזקקו"
   ],
   "boltAs": {
     "source": {
@@ -331,5 +334,67 @@
     "status": "verified",
     "formula": "Fw_Rd per mm = fu/(sqrt3*betaW*gM2)*a",
     "effectiveLength": "L-2a"
+  },
+  "blockTearing": {
+    "source": {
+      "standard": "EN 1993-1-8:2005",
+      "clause": "3.10.2 eq 3.9, 3.10"
+    },
+    "status": "verified",
+    "concentric": "Veff1 = fu*Ant/gM2 + (1/sqrt3)*fy*Anv/gM0",
+    "eccentric": "Veff2 = 0.5*fu*Ant/gM2 + (1/sqrt3)*fy*Anv/gM0",
+    "note": "Ant,Anv = שטחים נטו; בכלי: רק קבוצת ברגים בשורה אחת, ובהנחת V מקביל לשורה"
+  },
+  "tStub": {
+    "source": {
+      "standard": "EN 1993-1-8:2005",
+      "clauses": [
+        "6.2.4.1 Table 6.2 (שיטה 1, ללא לוחות גיבוי)",
+        "Table 6.6 (אורכים אפקטיביים לפלטת קצה)",
+        "Fig 6.8 (m = מרחק - 0.8a√2)"
+      ]
+    },
+    "status": "verified",
+    "modes": {
+      "1": "4*Mpl1/m",
+      "2": "(2*Mpl2 + n*sumFt)/(m+n)",
+      "3": "sumFt",
+      "noPrying": "2*Mpl1/m"
+    },
+    "Mpl": "0.25*sum_leff*t^2*fy/gM0",
+    "n": "min(emin,1.25m)",
+    "Lb_star": "8.8*m^3*As*nb/(sum_leff1*tf^3)",
+    "leffPerBoltInTool": "0.5*min(2πm, πm+w, πm+2e, 4m+1.25e, e+2m+0.625e, 0.5bp) — חסם תחתון על סוגי השורות בטבלה 6.6 (שמרני), ללא אפקט קבוצה",
+    "status_tool": "assumed-simplification"
+  },
+  "punching": {
+    "source": {
+      "standard": "EN 1993-1-8:2005",
+      "table": "3.4 (Bp,Rd)"
+    },
+    "status": "verified",
+    "formula": "0.6*pi*dm*tp*fu/gM2",
+    "dm": {
+      "source": "ISO 4014:2011 / ISO 4017 (s min, e min): dm=(s_min+e_min)/2",
+      "status": "verified",
+      "unit": "mm",
+      "values": {
+        "12": 18.79,
+        "16": 24.92,
+        "18": 27.86,
+        "20": 31.31,
+        "22": 35.15,
+        "24": 37.47,
+        "27": 42.6,
+        "30": 47.93,
+        "36": 57.3
+      },
+      "note": "ראש בורג רגיל ISO 4014 (קטן מ-EN 14399-4) — שמרני; ללא דסקית. M14 לא נקרא"
+    }
+  },
+  "boltGroup": {
+    "status": "assumed",
+    "method": "וקטורי אלסטי: Fv_i = V/n + M*r_i/Ip (סכום שמרני של גודלים), r מהמרכז, Ip=Σr²",
+    "note": "מכניקה בסיסית, לא סעיף תקן"
   }
 }

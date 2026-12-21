@@ -26,7 +26,7 @@ export function buildHandoff(joint: JointDTO, doc: ConnectorDoc, b: BuildDTO, in
     '> **טרום-תכן – לאשר מול מהנדס.** מסמך זה אינו אישור הנדסי. הכלי בודק גיאומטריה וקיבולת לפי EN 1993-1-8:2005 בהנחות מוצהרות; האחריות על אישור התכן — של המהנדס החותם.', '',
     `תאריך: ${today} · מפגש: ${joint.label} · אלמנט ראשי: ${joint.main.label} (${joint.main.profile})` + (joint.host ? ` · מארח: ${joint.host.label} (${joint.host.profile})` : '') + ` · זווית: ${f1(joint.angleDeg)}°`, '',
     '## 1. קלטי תכן', '',
-    `| פרמטר | ערך |\n|---|---|\n| פלדה | ${inp.steel} (fy=${R.steel.grades[inp.steel].fy}, fu=${R.steel.grades[inp.steel].fu}) |\n| V (גזירה) | ${f1(inp.V)} kN |\n| N (ציר) | ${f1(inp.N)} kN |\n| קטגוריית ברגים | ${inp.category}${inp.category !== 'A' ? ` · משטח חיכוך ${inp.frictionClass ?? 'B'}` : ''} |`, '',
+    `| פרמטר | ערך |\n|---|---|\n| פלדה | ${inp.steel} (fy=${R.steel.grades[inp.steel].fy}, fu=${R.steel.grades[inp.steel].fu}) |\n| V (גזירה) | ${f1(inp.V)} kN |\n| N (ציר) | ${f1(inp.N)} kN |\n| M (מומנט בקבוצת ברגים) | ${f1(inp.M ?? 0)} kN·m |\n| כיפוף פלטה (T-stub) | ${inp.plateBending ? 'כן' : 'לא'} |\n| קטגוריית ברגים | ${inp.category}${inp.category !== 'A' ? ` · משטח חיכוך ${inp.frictionClass ?? 'B'}` : ''} |`, '',
     '**הערה:** העומסים הם קלט המשתמש בלבד; הכלי לא גוזר אותם מהמבנה.', '',
     '## 2. תיאור המחבר', '',
     `- פלטות: ${q.plates.map((p) => `${p.name} ${f1(p.w)}×${f1(p.h)}×${f1(p.t)} (${f1(p.kg)} ק"ג)`).join('; ') || '—'}`,

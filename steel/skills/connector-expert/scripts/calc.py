@@ -1,0 +1,44 @@
+#!/usr/bin/env python3
+"""חישובי מחברים לפי EN 1993-1-8:2005 עם ערכים מ-references/rules.json (מאומתים מול ה-PDF). טרום-תכן בלבד.
+שימוש כספרייה: import calc ; או CLI: python3 calc.py <פונקציה> <ארגומנטים ...>  (ראו test_calc.py)."""
+import json, math, os, sys
+R = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'references', 'rules.json'), encoding='utf-8'))
+gM0, gM2, gM3 = R['gamma']['gM0'], R['gamma']['gM2'], R['gamma']['gM3']
+fu_b = lambda g: R['bolts']['grades'][g][1]
+As = lambda d: R['boltAs']['values'][str(d)]
+steel = lambda s: R['steel']['grades'][s]
+
+def Fv_Rd(d, g): return (0.6 if g in R['bolts']['alphaV']['0.6'] else 0.5) * fu_b(g) * As(d) / gM2
+def Ft_Rd(d, g): return R['bolts']['k2'] * fu_b(g) * As(d) / gM2
+def Fp_C(d, g): return 0.7 * fu_b(g) * As(d)
+def Fb_Rd(d, d0, t, e, p, g, s, hole_factor=1.0):
+    fu = steel(s)['fu']; ad = min(e / (3 * d0), math.inf if p is None else p / (3 * d0) - .25)
+    ab = min(ad, fu_b(g) / fu, 1); k1 = min(2.8 * e / d0 - 1.7, math.inf if p is None else 1.4 * p / d0 - 1.7, 2.5)
+    return 0 if ab <= 0 or k1 <= 0 else hole_factor * k1 * ab * fu * d * t / gM2
+def Fs_Rd(d, g, mu_class='B', ks=1.0, n=1, Ft_Ed=0.0, cat='C'):
+    if g not in R['slip']['onlyGrades']: raise ValueError('אי-החלקה: רק 8.8/10.9')
+    return ks * n * R['slip']['mu'][mu_class] * (Fp_C(d, g) - .8 * Ft_Ed) / (R['gamma']['gM3ser'] if cat == 'B' else gM3)
+def beta_Lf(Lj, d): return 1.0 if Lj <= 15 * d else min(1.0, max(.75, 1 - (Lj - 15 * d) / (200 * d)))
+def Bp_Rd(d, tp, s):
+    dm = R['punching']['dm']['values'].get(str(d)); return math.nan if dm is None else .6 * math.pi * dm * tp * steel(s)['fu'] / gM2
+def weld_fvwd(s): return steel(s)['fu'] / (math.sqrt(3) * steel(s)['betaW'] * gM2)
+def weld_Rd(a, L, s): Le = L - 2 * a; return 0.0 if Le < max(30, 6 * a) else weld_fvwd(s) * a * Le
+def block_tearing(Ant, Anv, s, ecc=True): g = steel(s); return (.5 if ecc else 1) * g['fu'] * Ant / gM2 + g['fy'] * Anv / (math.sqrt(3) * gM0)
+def t_stub(leff1, leff2, m, e, tf, s, sumFt):
+    fy = steel(s)['fy']; n = min(e, 1.25 * m); M1 = .25 * leff1 * tf * tf * fy / gM0; M2 = .25 * leff2 * tf * tf * fy / gM0
+    F = {1: 4 * M1 / m, 2: (2 * M2 + n * sumFt) / (m + n), 3: sumFt}; mode = min(F, key=F.get); return mode, F[mode], F
+def spacing(d0, t=None, exposed=False):
+    mn = R['spacing']['min']; out = {'e1_min': mn['e1'] * d0, 'e2_min': mn['e2'] * d0, 'p1_min': mn['p1'] * d0, 'p2_min': mn['p2'] * d0}
+    if t: out['p_max'] = min(14 * t, 200); out['e_max'] = (4 * t + 40) if exposed else None
+    return out
+def hole_clearance(d, kind='normalRound'):
+    for r in R['holeClearance'][kind]:
+        if d <= r['dMax']: return r['clr']
+    return None
+
+if __name__ == '__main__':
+    if len(sys.argv) < 2 or sys.argv[1] not in globals(): print('פונקציות:', [k for k, v in globals().items() if callable(v) and not k.startswith('_') and k[0].isupper() or k in ('spacing', 'beta_Lf', 'block_tearing', 't_stub', 'weld_Rd', 'hole_clearance')]); sys.exit(1)
+    import inspect
+    fn = globals()[sys.argv[1]]; names = list(inspect.signature(fn).parameters); STR = {'g', 's', 'mu_class', 'cat', 'kind'}
+    args = [a if names[k] in STR else json.loads(a) for k, a in enumerate(sys.argv[2:])]
+    print(fn(*args))
