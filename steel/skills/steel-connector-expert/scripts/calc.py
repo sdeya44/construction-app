@@ -99,7 +99,11 @@ def anchor_tension(d, g, pos, hef, c_edge, cracked, fck, dh=None):
     need('fck', fck, lo=12, hi=90); need('pos', len(pos), lo=1)
     if d not in [int(k) for k in R['boltAs']['values']]: raise ValueError('anchor d=%s not in As table' % d)
     As_ = As(d); fyk, fuk = R['bolts']['grades'][g]; gMs = max(1.2 * fuk / fyk, 1.4); gMc = 1.5
-    scr, ccr = 3 * hef, 1.5 * hef; Ac = _union([q[0] for q in pos], ccr, c_edge) * _union([q[1] for q in pos], ccr, c_edge)
+    scr, ccr = 3 * hef, 1.5 * hef
+    # exact union of the cone squares: the old product of the two axis projections over-estimates Ac for every non-rectangular
+    # layout (staggered, L-shaped, inclined, triangular groups) -> unsafe. Same value for full rectangular grids.
+    import anchors as _an
+    Ac = _an.cone_area([(q[0], q[1]) for q in pos], ccr, (min(q[0] for q in pos) - c_edge, min(q[1] for q in pos) - c_edge, max(q[0] for q in pos) + c_edge, max(q[1] for q in pos) + c_edge))
     psi_s = min(1, .7 + .3 * min(c_edge, ccr) / ccr); psi_re = min(1, .5 + hef / 200) if hef < 100 else 1
     Nc = (8.9 if cracked else 12.7) * math.sqrt(fck) * hef ** 1.5 * Ac / scr ** 2 * psi_s * psi_re / gMc
     Np = None if not dh else (7.5 if cracked else 10.5) * math.pi / 4 * (dh * dh - d * d) * fck / gMc * len(pos)

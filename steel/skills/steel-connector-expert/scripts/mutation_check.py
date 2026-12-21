@@ -23,7 +23,24 @@ M = [
  ('cdl.py', "declared_ok_but_bad = [f for f in F if f['severity'] == 'error' and all(declared.values())]", "declared_ok_but_bad = []", 'review: declared-vs-independent mismatch not reported'),
  ('sections3d.py', "out.append(_box(prefix + '.web', p, -tw / 2, tw / 2,", "out.append(_box(prefix + '.web', p, -tw / 4, tw / 4,", 'web prism thickness wrong'),
  ('select_conn.py', "(fam in MOMENT) == mom", "True", 'selection gate on rotational behaviour removed'),
- ('cdl.py', "gapx', 'gap+abs(mb/2*cos(ang)/sin(ang))'", "gapx', 'gap'", 'skew angle no longer updates the connector'),
+ ('topologies.py', "/sin(ang)-max(0,{plate_t}*cos(ang)/sin(ang))'", "/sin(ang)'", 'D7 fin offset missing in the skew gap (angle vs 3D)'),
+ ('topologies.py', "return f'(gap-min(", "return f'(gap-0*min(", 'D7 flange-tip term removed from the skew gap'),
+ ('geomcheck.py', "elif dist < need - 1e-9:", "elif False:", 'D1 spacing between different hole groups removed'),
+ ('geomcheck.py', "if dist < (A['d0'] + B['d0']) / 2 - 1e-9:", "if False:", 'D1 overlap between hole groups removed'),
+ ('geomcheck.py', "if other != ref:", "if False:", 'D1 through-bolt coaxiality removed'),
+ ('geomcheck.py', "if dist < h['d0'] / 2 - 1e-9:", "if False:", 'D2 hole in cut zone removed'),
+ ('cdl.py', "if abs(scope.get('ang', 90.0) - 90.0) > 1e-6 and 'ang' not in used:", "if False:", 'angle silently ignored by a definition'),
+ ('geomcheck.py', "if comps != 1:", "if False:", 'D2 plate split by cuts removed'),
+ ('geomcheck.py', "if not has[to]:", "if False:", 'D3 weld to a missing element removed'),
+ ('geomcheck.py', "if face not in vocab:", "if False:", 'D4 face existence check removed'),
+ ('anchors.py', "area += L * (b - a)", "area += L * (b - a) * 1.1", 'D5 anchor cone area wrong'),
+ ('calc.py', "Ac = _an.cone_area(", "Ac = 1.2 * _an.cone_area(", 'D5 calc.anchor_tension area wrong'),
+ ('cdl.py', "add('SCOPE_VALUE', f'scope[{k}]={v!r} is not a finite number')", "pass", 'D6 scope validation removed'),
+ ('cdl.py', "or 2 * t >= min(h, b)", "", 'D6 hollow section validation removed'),
+ ('cdl.py', "overrides = {**(overrides or {}), **(locked or {})}", "overrides = {**(locked or {}), **(overrides or {})}", 'a locked variable can be overridden by a parameter value'),
+ ('strength.py', "e1 = _ray(p, dr, rect)", "e1 = 1e9", 'bearing ignores the real edge distance'),
+ ('strength.py', "sx += -Mw * (y - cy) / Jw", "sx += 0", 'weld group ignores the moment'),
+ ('strength.py', "fx += -M * (y - cy) / J", "fx += 0", 'bolt group ignores the moment'),
  ('cdl.py', "'d0-d == if(d<=14,1,if(d<=24,2,3))', ref='EN 1090-2 Table 11'),\n                _con('K5'", "'1', ref='EN 1090-2 Table 11'),\n                _con('K5'", 'hole clearance rule removed'),
 ]
 M = [m for m in M if m[3]]
@@ -36,8 +53,13 @@ for f, old, new, why in M:
     if old not in s:
         surv.append((why, 'PATTERN NOT FOUND - mutation not applied')); shutil.rmtree(tmp); continue
     open(p, 'w', encoding='utf-8').write(s.replace(old, new, 1))
-    r = subprocess.run([sys.executable, '-B', 'test_unified.py'], cwd=os.path.join(dst, 'scripts'), capture_output=True, text=True)
-    if r.returncode != 0: killed += 1
+    fail = False
+    for tf in ('test_unified.py', 'test_upgrade.py', 'test_references.py'):
+        r = subprocess.run([sys.executable, '-B', tf], cwd=os.path.join(dst, 'scripts'), capture_output=True, text=True)
+        if r.returncode != 0:
+            fail = True
+            break
+    if fail: killed += 1
     else: surv.append((why, 'SURVIVED'))
     shutil.rmtree(tmp)
 print(f'mutations: {len(M)}  killed: {killed}  survived/not-applied: {len(surv)}')

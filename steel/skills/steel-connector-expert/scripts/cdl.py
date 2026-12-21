@@ -34,6 +34,7 @@ import design_connector as DC
 import steel_data as SD
 import ec3_checks as C
 import geometry as G
+import geomcheck as GM
 
 SCHEMA = 'connector-def/1'
 SPEC_SCHEMA = 'connector-spec/1'
@@ -57,11 +58,20 @@ def parse_section(spec) -> dict:
             if n not in tbl:
                 raise ValueError(f'{fam}{n} not in table')
             return dict(SD.i_section(fam, n), kind='i')
-    if s.startswith('SHS'):
-        a, t = [float(x) for x in s[3:].split('X')]
-        return dict(SD.hollow_rect(a, a, t), kind='rhs')
-    if s.startswith('RHS'):
-        h, b, t = [float(x) for x in s[3:].split('X')]
+    if s.startswith('SHS') or s.startswith('RHS'):
+        try:
+            v = [float(x) for x in s[3:].split('X')]
+        except ValueError:
+            raise ValueError(f'cannot read hollow section {spec!r}')
+        if s.startswith('SHS'):
+            if len(v) != 2:
+                raise ValueError(f'SHS needs side x thickness: {spec!r}')
+            v = [v[0], v[0], v[1]]
+        elif len(v) != 3:
+            raise ValueError(f'RHS needs height x width x thickness: {spec!r}')
+        h, b, t = v
+        if not all(math.isfinite(x) and x > 0 for x in v) or 2 * t >= min(h, b):
+            raise ValueError(f'hollow section {spec!r}: dimensions must be positive and 2t < min(h,b)')
         return dict(SD.hollow_rect(h, b, t), kind='rhs')
     raise ValueError(f'unknown section {spec}')
 
@@ -133,8 +143,18 @@ def validate(det) -> list:
             add('error', 'HOLES_D0', f"{o['id']}: d0 required")
         if o['k'] == 'bolts' and o.get('holes') not in holes_ids:
             add('error', 'OP_REF', f"{o['id']}: bolts.holes={o.get('holes')!r} is not a holes op")
+        if o['k'] == 'bolts':
+            for th in o.get('through', []):
+                if th not in holes_ids:
+                    add('error', 'OP_REF', f"{o['id']}: bolts.through {th!r} is not a holes op")
         if o['k'] == 'weld' and o.get('part') not in plate_ids:
             add('error', 'OP_REF', f"{o['id']}: weld.part={o.get('part')!r} is not a plate")
+        if o['k'] == 'weld' and o.get('to', 'host') not in (plate_ids | {'host', 'member'}):
+            add('error', 'WELD_TARGET', f"{o['id']}: weld.to={o.get('to')!r} does not exist (host, member or a plate id)")
+        if o['k'] == 'plate' and o.get('ref', {}).get('on') not in (None, 'host', 'member') and o['ref']['on'] not in plate_ids:
+            add('error', 'REF_MISSING', f"{o['id']}: ref.on={o['ref']['on']!r} does not exist")
+        if o['k'] == 'plate' and o.get('ref', {}).get('face') not in (None,) and o['ref']['face'] not in GM.ALL_FACES:
+            add('error', 'FACE_MISSING', f"{o['id']}: face {o['ref']['face']!r} is not a known face name")
         if o['k'] == 'notch' and o.get('part') not in plate_ids:
             add('error', 'OP_REF', f"{o['id']}: notch.part is not a plate")
         for f, e in op_exprs(o):
@@ -188,14 +208,53 @@ def _num(x, what):
     return float(x)
 
 
-def solve(det, scope, overrides=None) -> dict:
+def _bad_number(x):
+    return isinstance(x, bool) or x is None or not isinstance(x, (int, float)) or not math.isfinite(x)
+
+
+def check_inputs(det, scope, overrides=None, locked=None):
+    """Input validation: finite numbers only, scope sane, overrides inside the declared param range/options, locked names exist."""
+    iss = []
+    add = lambda c, m: iss.append({'severity': 'error', 'code': c, 'message': m})
+    if not isinstance(scope, dict):
+        return [{'severity': 'error', 'code': 'SCOPE', 'message': 'scope must be a dict of numbers'}]
+    for k, v in scope.items():
+        if _bad_number(v):
+            add('SCOPE_VALUE', f'scope[{k}]={v!r} is not a finite number')
+        elif k != 'ang' and v < 0:
+            add('SCOPE_VALUE', f'scope[{k}]={v} is negative')
+    if 'ang' in scope and not _bad_number(scope['ang']) and not 0 < scope['ang'] < 180:
+        add('SCOPE_ANGLE', f"ang={scope['ang']} must be in (0,180) deg")
+    P = {p['name']: p for p in det.get('params', [])}
+    names = {v['name'] for v in det.get('vars', [])}
+    for src, d in (('override', overrides or {}), ('locked', locked or {})):
+        for k, v in d.items():
+            if src == 'locked' and k not in names:
+                add('LOCKED_UNKNOWN', f'locked variable {k!r} does not exist')
+                continue
+            if _bad_number(v):
+                add('OVERRIDE_VALUE', f'{src} {k}={v!r} is not a finite number')
+                continue
+            p = P.get(k)
+            if p is None:
+                continue
+            if 'options' in p and v not in p['options']:
+                add('OVERRIDE_RANGE', f"{src} {k}={v} is not one of {p['options']}")
+            if 'min' in p and v < p['min'] - 1e-9 or 'max' in p and v > p['max'] + 1e-9:
+                add('OVERRIDE_RANGE', f"{src} {k}={v} outside [{p.get('min')}, {p.get('max')}]")
+    return iss
+
+
+def solve(det, scope, overrides=None, locked=None) -> dict:
     """Close the dependency graph, evaluate ops to numbers, evaluate constraints.
-    overrides: {param_name: value} replaces that var's formula (a param value beats its default formula)."""
+    overrides: {param_name: value} replaces that var's formula (a param value beats its default formula).
+    locked: {var_name: value} pins ANY variable to a value (a locked variable is never recomputed; repair() never changes it)."""
     iss = validate(det)
+    iss += check_inputs(det, scope, overrides, locked)
     if has_errors(iss):
         return {'status': 'BLOCKED', 'issues': iss}
-    overrides = overrides or {}
-    pn = {p['name'] for p in det.get('params', [])}
+    overrides = {**(overrides or {}), **(locked or {})}
+    pn = {p['name'] for p in det.get('params', [])} | set(locked or {})
     bad = [k for k in overrides if k not in pn]
     if bad:
         return {'status': 'BLOCKED', 'issues': iss + [{'severity': 'error', 'code': 'OVERRIDE', 'message': f'not a param: {bad}'}]}
@@ -238,7 +297,8 @@ def solve(det, scope, overrides=None) -> dict:
                 d = ev('d')
                 plate = m['plates'][hl['on']]
                 m['bolts'][o['id']] = {'id': o['id'], 'holes': o['holes'], 'd': d, 'grade': o.get('grade', '8.8'), 'site': bool(o.get('site', True)),
-                                       'preload': bool(o.get('preload', False)), 'n': len(hl['points']), 'on': hl['on'], 'plate_t': plate['t']}
+                                       'preload': bool(o.get('preload', False)), 'n': len(hl['points']), 'on': hl['on'], 'plate_t': plate['t'],
+                                       'through': list(o.get('through', [])), 'role': o.get('role', 'bolt'), 'planes': int(o.get('planes', 1))}
             elif o['k'] == 'weld':
                 pl = m['plates'][o['part']]
                 a = ev('a')
@@ -375,7 +435,7 @@ def suggest_fixes(det, scope, params_ranges, overrides=None) -> list:
 
 
 # ----------------------------------------------------------------------------------------------- independent review
-def review(det, res, scope) -> dict:
+def review(det, res, scope, member=None, host=None) -> dict:
     """Independent re-derivation from the RESOLVED GEOMETRY (not from the declared constraints).
     Finds defects the author's constraints miss and disagreements between declared constraints and geometry.
     Returns findings [{severity, code, where, message}] and the list of what was NOT examined."""
@@ -384,9 +444,18 @@ def review(det, res, scope) -> dict:
     m, F = res['model'], []
     add = lambda sev, code, where, msg: F.append({'severity': sev, 'code': code, 'where': where, 'message': msg})
     declared = {c['id']: c['ok'] for c in res['constraints'] if c['severity'] == 'error'}
+    used = set()
+    for e in [v['expr'] for v in det.get('vars', [])] + [c['expr'] for c in det.get('constraints', [])] + [e for o in det.get('ops', []) for _, e in op_exprs(o)]:
+        used |= set(DC.idents(e))
+    if abs(scope.get('ang', 90.0) - 90.0) > 1e-6 and 'ang' not in used:
+        add('error', 'ANGLE_IGNORED', '-', f"the angle is {scope['ang']:g} deg but no variable, constraint or operation of the definition uses it: the geometry would silently stay square")
+    F += GM.check_refs(det, scope, member, host)
+    F += GM.post_op(det, res, scope)
     d_of = {}
     for bid, b in m['bolts'].items():
         d_of[b['holes']] = b
+        for th in b.get('through', []):
+            d_of[th] = b
     for hid, h in m['holes'].items():
         pl = m['plates'][h['on']]
         b = d_of.get(hid)
@@ -398,7 +467,10 @@ def review(det, res, scope) -> dict:
             add('error', 'BOLT_SIZE', b['id'], f'd={d} is not a standard bolt size')
             continue
         clr = SD.hole_diameter(int(d)) - d
-        if abs((d0 - d) - clr) > 1e-9 and not h.get('slot'):
+        if b.get('role') == 'anchor':
+            if d0 < d:
+                add('error', 'ANCHOR_HOLE', hid, f'anchor hole d0={d0:g} smaller than the anchor d={d:g}')
+        elif abs((d0 - d) - clr) > 1e-9 and not h.get('slot'):
             add('error' if d0 - d < clr - 1e-9 else 'warning', 'HOLE_CLEARANCE', hid,
                 f'd0-d={d0 - d:g} but EN 1090-2 Table 11 normal clearance for M{int(d)} is {clr:g}')
         pts = h['points']
@@ -545,7 +617,7 @@ def family_fin_plate(d=20, rows=3, t=None, a=None, grade='8.8', gap=10):
     t = t if t is not None else max(8, round(d / 2))
     a = a if a is not None else max(4, min(math.floor(0.7 * t), 8))
     return {'schema': SCHEMA, 'id': f'fin-M{d}-{rows}r', 'name': f'fin plate M{d} x{rows}', 'family': 'fin_plate',
-            'vars': [V('d', d), V('d0', D0), V('t', t), V('rows', rows), V('gap', gap), V('a', a), V('gapx', 'gap+abs(mb/2*cos(ang)/sin(ang))', 'skew: flange tip clearance, 0 when square'),
+            'vars': [V('d', d), V('d0', D0), V('t', t), V('rows', rows), V('gap', gap), V('a', a), V('gapx', '(gap-min(-(t+mtw/2-mb/2)*cos(ang),-(t+mtw/2+mb/2)*cos(ang)))/sin(ang)-max(0,t*cos(ang)/sin(ang))', 'beam start along its axis from the fin edge so the PERPENDICULAR clearance of every flange tip to the host web face = gap (skew-aware; =gap when square)'),
                      V('py', 'r5(2.5*d0)', 'p1 >= 2.2 d0'), V('e1', 'r5(1.5*d0)'), V('e2', 'r5(1.5*d0)'), V('eb', 'r5(1.5*d0)', 'end distance in member web'),
                      V('h', '(rows-1)*py+2*e1'), V('u0', 'gapx+eb'), V('w', 'u0+e2')],
             'params': [{'name': 'd', 'options': [12, 16, 20, 22, 24, 27, 30]}, {'name': 'rows', 'min': 2, 'max': 8, 'step': 1}, {'name': 't', 'min': 6, 'max': 25, 'step': 1}, {'name': 'a', 'min': 3, 'max': 12, 'step': 1}],
@@ -603,7 +675,8 @@ def family_end_plate(d=20, extended=True, tp=None, aw=None, af=None, grade='8.8'
                 _con('E6', 'rows across the flange: pitch >= 2.2 d0', '(pf+mtf+pfi) >= 2.2*d0' if extended else '(mh-2*mtf-2*pfi) >= 2.2*d0', ref='Table 3.3 p1'),
                 _con('E7', 'plate width >= member flange width - 20', 'w >= mb-20', 'warning', 'practice'),
                 _con('E8', 'plate thicker than 0.5 d (moment plate practice, not a code limit)', 't >= 0.5*d', 'warning', 'practice'),
-                _con('E9', 'inner rows fit inside the beam depth', '(mh-2*mtf-2*pfi) > 0', 'error', 'geometry')]}
+                _con('E9', 'inner rows fit inside the beam depth', '(mh-2*mtf-2*pfi) > 0', 'error', 'geometry'),
+                _con('E10', 'end plate detailed for a square connection (85..95 deg)', '(ang>=85)*(ang<=95)', 'error', 'definition limit')]}
 
 
 FAMILIES = {'fin_plate': family_fin_plate, 'end_plate': family_end_plate}

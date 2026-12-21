@@ -18,6 +18,22 @@ description: מומחה מחברי פלדה מאוחד ובלתי תלוי בת�
 ## מה הסקיל עושה לבד לעומת מה שדורש CAD
 מלאה ב-`references/capability-matrix.md` (12 תחומים עם סטטוס ✔/◐/✘). בקצרה: **לבד** — הסגרת נוסחאות ותלויות, סתירות, עדכון בשינוי פרופיל/זווית, חישוב מחדש עצמאי, התנגשות מעטפות קמורות ומסלולי ברגים, חישובי קיבולת, בחירת חלופות, מפרט JSON נייטרלי. **מחייב CAD** — גופים עם פיליטים/בוליאני, ראשי ברגים/אומים/ריתוכים כגופים, גישה לריתוך, רצף הרכבה, שרטוטי ייצור, וידוא מול דגם הפרויקט.
 
+## עשרת המנגנונים (גרסה 2) — איפה כל אחד
+| מנגנון | כלי |
+|---|---|
+| הבנת גאומטריה | `invent.understand(member, host, angle)` — פאות, מידות נקיות, פער אגפים, תוספת מרווח בזווית, מה אסור |
+| המצאת מחברים | `topologies.Builder` (לוח/חורים/ברגים/ריתוך/חיתוך + אילוצי תקן אוטומטיים) ו-`invent.propose` (טופולוגיות לפי תנאי גאומטריה ודרישה). 21 טופולוגיות ב-`topologies.catalogue()` — **דוגמאות לדקדוק, לא רשימה סגורה** |
+| אילוצים | `cdl.solve(..., locked={})`, `cdl.find_conflicts`, `adapt.diagnose` |
+| התאמה | `adapt.adapt(det, scope_old, scope_new, ranges, locked)` — נעולים לא משתנים |
+| חיתוכים ועיבוד | `geomcheck.post_op` — מתאר אחרי חיתוך, חור-חיתוך, ריתוך שנותר, cope; `cad_iface` לגוף אמיתי |
+| תכן | `strength.check_plate_connection`, `strength.check_anchor_pattern`, `anchors.group_tension`, `joints.*` |
+| אופטימיזציה | `invent.design` (חיפוש + אימות מלא) ו-`invent.rank` (Pareto; עלות רק עם טבלת מחירים) |
+| ביקורת עצמאית | `cdl.review(det, res, scope, member_spec, host_spec)` |
+| תיקון עצמי | `adapt.repair(det, scope, ranges, locked)` — שינוי מינימלי; ללא פתרון ⇒ הסבר, בלי לגעת בנעולים |
+| הכללה | `test_upgrade.py` (21 מחברים × 8 שינויים + 3 מחברים שאינם בקטלוג) |
+
+**תוצאה חלקית היא תמיד חלקית:** `PASS_CHECKED_ONLY` = המצבים שנבדקו עברו, שאר המצבים ב-`not_checked`. `GEOMETRY_ONLY` = אין מנוע חוזק לטופולוגיה. אין "אושר".
+
 ## תהליך עבודה
 0. **היקף:** GEOMETRY (בלי חוזק) או DESIGN (גם מצבי גבול)? ב-DESIGN: מהדורת תקן, נספח לאומי, חומרים, עומסים/סימנים/צירופים, מסלול כוח. חסר — נשארים `open`.
 1. **סיווג:** חתכים, זווית, תמיכה (אגף/ווב/קורה), פינוי להרכבה, אתר/מפעל, צבע/גלוון, מומנט או פשוט. **קרא `references/expert_reasoning.md` תמיד**; ל"מחבר חדש" — גם `references/connector-definition.md`.
@@ -35,6 +51,11 @@ description: מומחה מחברי פלדה מאוחד ובלתי תלוי בת�
 | `cdl.py` | הגדרת מחבר נייטרלית: `validate, solve, find_conflicts, feasible_window, revise, suggest_fixes, review, access_check, export_spec`, משפחות `family_fin_plate/family_end_plate`; CLI: `python3 cdl.py family fin_plate d=20 rows=3` |
 | `sections3d.py` | פאות/קצוות/צירים של פרופילים (`section_faces`), מסגרת עולמית (`Placement`), גופי חתך, `assemble_fin_plate` (+`clashes`) |
 | `select_conn.py` | בחירה בין חלופות לפי גאומטריה ודרישות |
+| `invent.py`, `topologies.py` | הבנת גאומטריה, הצעת טופולוגיות, חיפוש/תכן, דירוג; בנאי פרימיטיבים ו-21 טופולוגיות |
+| `adapt.py` | `verify` (אימות מלא), `adapt` (שינוי פרופיל/זווית), `repair` (תיקון עצמי עם נעולים) |
+| `geomcheck.py` | הפניות קיימות (פאות, חלקים, ריתוך), גאומטריה אחרי חיתוך, חפיפת קבוצות ברגים |
+| `strength.py`, `anchors.py` | חוזק מגאומטריה פתורה (קבוצת ברגים, ריתוך, פלטה); עוגנים בכל פריסה |
+| `cad_iface.py` | ממשק נייטרלי למנוע CAD חיצוני + מנוע מעטפות ייחוס + `cross_check` |
 | `joints.py` | 12 מערכי בדיקה למשפחות מחברים (`fin_plate`, `flexible_end_plate`, `double_angle_cleat`, `end_plate_moment`, `apex_end_plate`, `bolted_lap`, `base_plate_pinned`, `brace_gusset_slotted`, `angle_brace`, `purlin_cleat`, `beam_on_cap`, `bracket`) |
 | `ec3_checks.py` | רכיבים: ברגים (גזירה, מעיכה, מתיחה, עקיצה, אי-החלקה, שילוב), מרווחים, ריתוכים, block tearing, חתך נטו, זוויות, T-stub, רכיבי עמוד, חלול, פלטת בסיס, עוגני פלדה |
 | `calc.py` | נוסחאות מבוססות `rules.json`: כל הנ"ל + **עוגנים EN 1992-4** (מתיחה, גזירה, pry-out, קצה, blow-out, אינטראקציה), גזירת בסיס, **עייפות EN 1993-1-9**, עמוד בלתי-מוקשח |
@@ -63,4 +84,4 @@ spec = cdl.export_spec(det, res, sc)                              # connector-sp
 - **מחוץ להיקף כשלא סופק:** שיגור/פיצול עוגנים וזיון משלים, עייפות פרופילים וספקטרום, אש, סייסמי, קשיחות Sj, צלעות אלכסוניות, עמודי ארגז.
 
 ## קבצי ידע (`references/`)
-`capability-matrix.md` (יכולות/הגבלות) · `connector-definition.md` (CDL) · `audit-corrections.md` (פגמים שתוקנו) · `validation-report.md` (מה נבדק בפועל) · `expert_reasoning.md` (12 אופרטורים) · `families.md` (16 כרטיסי משפחה) · `topology_catalog.md` (C01–C35) · `design_check_matrix.md` (D01–D15) · `ec3_design.md` · `hardware_detailing.md` · `geometry_method.md` · `tools_geometry.md` · `report_template.md` · `research_map.md` · `sources.md` · `rules.json` (כללים מזוקקים: מקור/סעיף/סטטוס) · `original_056/` (ליבת חוקים, דקדוק, סגירת אילוצים, שער אימות) · `adapters/kayan-studio.md` (מימוש ב-KAYAN) · `history/` (גרסאות מקור).
+`capability-matrix.md` (עשרת המנגנונים, חישוב/גאומטריה/CAD/חסר) · `examples/end_to_end.py` · `connector-definition.md` (CDL) · `audit-corrections.md` (פגמים שתוקנו) · `validation-report.md` (מה נבדק בפועל) · `expert_reasoning.md` (12 אופרטורים) · `families.md` (16 כרטיסי משפחה) · `topology_catalog.md` (C01–C35) · `design_check_matrix.md` (D01–D15) · `ec3_design.md` · `hardware_detailing.md` · `geometry_method.md` · `tools_geometry.md` · `report_template.md` · `research_map.md` · `sources.md` · `rules.json` (כללים מזוקקים: מקור/סעיף/סטטוס) · `original_056/` (ליבת חוקים, דקדוק, סגירת אילוצים, שער אימות) · `adapters/kayan-studio.md` (מימוש ב-KAYAN) · `history/` (גרסאות מקור).

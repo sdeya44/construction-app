@@ -112,40 +112,60 @@ def member_solids(prefix, spec, p: Placement, L, s0=0.0):
 
 
 def assemble_fin_plate(det, res, scope, host, beam, host_len=1500.0, beam_len=800.0, revision='r0', beam_z=0.0):
-    """World model of a fin plate on the +X web face of a vertical host (axis +Z, web mid-plane x=0, flanges at y=+-h/2) with a
-    horizontal beam along +X (beam web in the vertical plane y = const, beam depth along Z). The fin occupies y in [0, t];
-    the beam web lies against it on the +Y side. Everything is built from the RESOLVED connector numbers (plate size,
-    hole positions, beam end gap) and checked with plate_assembly.validate (envelope clashes, bolt traces through plies,
-    edge margins, ligaments, weld seam). Returns that report plus 'model_summary'."""
+    """World model of a fin plate on the +X web face of a vertical I/H host (axis +Z, web mid-plane x=0, flanges at y=+-h/2) and a
+    beam whose axis lies in the XY plane at angle scope['ang'] to the host web plane (axis = (sin ang, cos ang, 0); 90 = square).
+    Built ONLY from resolved connector numbers + the scope angle, so a change of the angle variable changes the 3D model:
+      fin   : starts at s_f = max(0, t*cot(ang)) so that no corner of the envelope enters the host web;
+      beam  : starts at s_f + gapx along the axis (the number the definition computed);
+      bolts : at the resolved hole positions, perpendicular to the fin plane.
+    Checked with plate_assembly.validate (envelope clashes, bolt traces through plies, edge margins, ligaments, weld seam) PLUS
+    angle_consistency: the realised perpendicular clearance of the beam end to the host web face must equal the declared 'gap'.
+    Returns that report with 'model_summary' and 'angle_consistency'."""
     if res['status'] == 'BLOCKED':
         raise ValueError('definition blocked')
     pl = res['model']['plates']['P1']
     hs, bs = cdl.parse_section(host), cdl.parse_section(beam)
     if hs['kind'] != 'i' or bs['kind'] != 'i':
         raise ValueError('assemble_fin_plate: I/H host and beam only')
+    ang = float(scope.get('ang', 90.0))
+    if not 20.0 <= ang <= 160.0:
+        raise ValueError(f'ang={ang} outside 20..160 deg')
+    th = math.radians(ang)
+    sn, cs = math.sin(th), (0.0 if abs(math.cos(th)) < 1e-12 else math.cos(th))
+    a = (sn, cs, 0.0)                    # beam axis
+    ey = (-cs, sn, 0.0)                  # across the beam web (flange width direction)
     host_solids = member_solids('host', host, Placement((0, 0, 0), (0, 0, 1), (1, 0, 0)), host_len, s0=-host_len / 2)
-    x_face = hs['tw'] / 2                                         # web+ face: section y -> world X
+    x_face = hs['tw'] / 2
     t = pl['t']
-    x_beam = x_face + res['values']['gapx']                       # beam end (flange tips of a skewed cut are accounted for in gapx)
-    zc = beam_z
-    # fin: local x = +X (away from the web), local y = +Z, normal = x cross y = -Y: thickness extends to -Y from origin.y = t
-    fin = {'id': 'fin', 'origin': [x_face, t, zc - pl['h'] / 2], 'x': [1, 0, 0], 'y': [0, 0, 1],
+    sf = max(0.0, t * cs / sn)
+    P0 = (x_face, 0.0, beam_z)
+    at = lambda s, k, z=0.0: (P0[0] + a[0] * s + ey[0] * k, P0[1] + a[1] * s + ey[1] * k, P0[2] + z)
+    fin = {'id': 'fin', 'origin': list(at(sf, t, -pl['h'] / 2)), 'x': list(a), 'y': [0, 0, 1],
            'polygon': [[0, 0], [pl['w'], 0], [pl['w'], pl['h']], [0, pl['h']]], 't': t}
-    # beam: axis +X, section y -> world Y, e_z = X x Y = +Z; web centre plane y = t + tw/2
-    B = Placement((x_beam, t + bs['tw'] / 2, zc), (1, 0, 0), (0, 1, 0))
+    s0 = sf + res['values']['gapx']
+    B = Placement(at(s0, t + bs['tw'] / 2), a, ey)
     beam_solids = member_solids('beam', beam, B, beam_len, s0=0.0)
     H1, B1 = res['model']['holes']['H1'], res['model']['bolts']['B1']
     bolts = []
     for i, (u, v) in enumerate(H1['points']):
-        bolts.append({'id': f'bolt{i + 1}', 'start': [x_face + u, -6.0, zc - pl['h'] / 2 + v], 'direction': [0, 1, 0], 'length': t + bs['tw'] + 12.0,
+        st = at(sf + u, -6.0, -pl['h'] / 2 + v)
+        bolts.append({'id': f'bolt{i + 1}', 'start': list(st), 'direction': list(ey), 'length': t + bs['tw'] + 12.0,
                       'diameter': B1['d'], 'plies': ['fin', 'beam.web'],
                       'holes': {'fin': {'type': 'round', 'diameter': H1['d0'], 'edge_min': 1.2 * H1['d0']},
                                 'beam.web': {'type': 'round', 'diameter': H1['d0'], 'edge_min': 1.2 * H1['d0']}}})
-    welds = [{'id': 'W-free', 'a': 'fin', 'b': 'host.web', 'start': [x_face, 0.0, zc - pl['h'] / 2], 'end': [x_face, 0.0, zc + pl['h'] / 2]}]
+    kw = t if cs >= 0 else 0.0           # the fin edge line that touches the web
+    welds = [{'id': 'W-free', 'a': 'fin', 'b': 'host.web', 'start': list(at(sf, kw, -pl['h'] / 2)), 'end': list(at(sf, kw, pl['h'] / 2))}]
     model = {'units': 'mm', 'revision': revision, 'plates': host_solids + [fin] + beam_solids, 'bolts': bolts, 'welds': welds}
     out = PA.validate(model)
-    out['model_summary'] = {'plates': len(model['plates']), 'bolts': len(bolts), 'beam_end_x': x_beam,
-                            'scope': 'uncut convex envelopes; contact allowed; no fillets, welds solids or bolt heads'}
+    out['model_summary'] = {'plates': len(model['plates']), 'bolts': len(bolts), 'beam_start_along_axis': s0, 'ang': ang,
+                            'scope': 'uncut convex envelopes; contact allowed; no fillets, weld solids or bolt heads'}
+    if out.get('status') != 'BLOCKED':
+        bv = [v for pid, rec in out['geometry']['parts'].items() if pid.startswith('beam.') for v in rec['vertices']]
+        realised = min(v[0] for v in bv) - x_face
+        declared = float(res['values'].get('gap', 0.0))
+        out['angle_consistency'] = {'declared_gap': declared, 'realised_clearance_to_web_face': realised, 'ang': ang,
+                                    'status': 'PASS' if abs(realised - declared) <= 0.5 else 'FAIL',
+                                    'note': 'beam end (all vertices) to the host web face, measured perpendicular to the web'}
     return out
 
 
