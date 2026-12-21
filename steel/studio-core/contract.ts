@@ -122,6 +122,7 @@ export interface Loads { V: number; N: number; steel: 'S235' | 'S275' | 'S355' }
 export interface HandoffInputDTO { steel: 'S235' | 'S275' | 'S355'; V: number; N: number; category: 'A' | 'B' | 'C'; frictionClass?: 'A' | 'B' | 'C' | 'D'; /** kN·m בטווח מישור הברגים */ M?: number; /** פלטת קצה/אגף מתכופפת: T-stub */ plateBending?: boolean; /** מומנט הקורה בחיבור לעמוד (kN·m) לבדיקת רכיבי עמוד §6.2.6 */ exc?: 1 | 2 | 3 | 4; /** MPa — פלטת בסיס */ fck?: number; /** מ"מ — עומק קבורה/מרחק לקצה בטון/סדוק/קוטר ראש — עוגנים */ hef?: number; cEdge?: number; cracked?: boolean; dh?: number; /** גזירת עוגנים: מרחק לקצה בכיוון הגזירה, עובי אלמנט בטון, מרחק לקצים צדדיים, k8 מ-ETA */ la?: number; M0Rks?: number; alphaM?: number; holesFit?: boolean; /** לוח גיבוי ב-T-stub (מ"מ) */ backingPlateT?: number; /** אקסצנטריות ריתוך: e מ"מ, Mw kN·m */ weldEcc?: { e: number; Mw?: number }; /** עמוד מוקשח */ colStiff?: { transverse?: boolean; bst?: number; tst?: number; supp?: { bs: number; ts: number; sides: 1 | 2 } }; /** עייפות: טווחי כוח שקולים ל-2·10^6 (kN), γMf */ fatigue?: { dV: number; dN: number; gammaMf?: number; gammaFf?: number; joint?: 'preloaded2' | 'preloaded1' | 'bearing' }; cV?: number; hC?: number; c2?: number; k8?: number; /** kN, מתיחה חיובית, בסיס */ Nb?: number; Mj?: number; colConn?: 'welded' | 'endplate' }
 export interface HandoffDTO { markdown: string; blockers: string[]; ready: boolean; maxUtil: number }
 
+export interface FinSpecDTO { id?: string; name?: string; d: 12 | 16 | 20 | 24; grade?: '8.8' | '10.9'; rows: number; t?: number; a?: number }
 export interface StudioApi {
   // ── מפגשים ──
   listJoints(): JointDTO[];
@@ -148,6 +149,10 @@ export interface StudioApi {
   review(jointId: string, doc: ConnectorDoc): ReviewDTO;
   /** אלמנטים במפגש שאפשר לקשר לתפקיד קלט (`doc.inputs[].role`): מבניים, קרובים למפגש, לא הראשי/המארח, ובמשפחת החתך המותרת */
   listCandidates(jointId: string, role: string, doc: ConnectorDoc): MemberDTO[];
+  /** מחבר סנפיר פרמטרי חדש מ-spec (טהור, לא נשמר): כל מידה נגזרת מ-d בשרשרת משתנים + אילוצי תכן. לשמירה: saveConnector */
+  synthesize(spec: FinSpecDTO): ConnectorDoc;
+  /** בדיקת מבנה (תלויות, הפניות, אילוצים) של מחבר */
+  lint(doc: ConnectorDoc): { issues: { severity: 'error' | 'warning' | 'info'; code: string; message: string }[]; order: string[] };
   /** הסרת המחבר מהמפגש */
   clear(jointId: string): void;
   /** שכפול: יוצר מחבר משתמש חדש מהמקור (המקור לא משתנה) ומחזיר את המזהה */

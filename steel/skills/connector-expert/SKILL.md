@@ -14,6 +14,8 @@ description: מומחה למחברי פלדה (ברגים וריתוכים) לפ
 - בתוך KAYAN STEEL PRO (ריפו): `studio-core/audit.ts`, `capacity.ts`, `handoff.ts`, וכפתור "חבילה למהנדס" בסטודיו — אותו ליבה בקוד (בדיקות `npm run core:test`).
 
 ## תהליך: בניית מחבר חדש
+**קרא קודם `references/connector-model.md`** (מודל vars→params→ops→constraints, חוקי ברזל נגד מספרים קבועים, נוסחאות גזירה, תהליך 8 שלבים). הכלים: `studio-core/synth.ts` (`synthesizeFinPlate`, `lintConnector`, `evalConstraints`, `feasibleWindow`; API: `synthesize`, `lint`) ו-`scripts/design_connector.py synth|lint|eval`.
+0. אין מספר קבוע שתלוי בקוטר; כל מידה נגזרת בשרשרת (`d→d0→py,e1,e2→hmin→h`); כל אילוץ תקן מוצהר ב-`constraints`; מריצים `lint` לפני שימוש.
 1. מקבלים: חתכים, זווית, סוג חיבור, עומסים (V, N, M — קלט המשתמש), פלדה, דרגת בורג, מיקום (אתר/מפעל), חשיפה למזג אוויר. חסר ערך חיוני → שואלים; אחרת מצהירים הנחה.
 2. בוחרים קטגוריה (טבלה 3.2): A גזירה/מעיכה · B אי-החלקה SLS · C אי-החלקה ULS · D מתיחה · E מתיחה מועמסת מראש.
 3. גיאומטריה: e1,e2 ≥ 1.2·d0, p1 ≥ 2.2·d0, p2 ≥ 2.4·d0; מקסימום (4t+40, min(14t,200)) רק בחשיפה/לחיצה. קדח d+2 (M16–M24) או d+1 (≤M14) לפי EN 1090-2 (M12/M14 גם d+2 אם צוין במפרט).

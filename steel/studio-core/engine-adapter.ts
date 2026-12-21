@@ -2,6 +2,7 @@
  * הקובץ היחיד בסטודיו-core שמייבא מהמנוע של התוכנה. כל השאר מדבר JSON.
  * מימוש `StudioApi` מעל מנוע הגיאומטריה הקיים, עם מפגשים לדוגמה (fixtures) ואחסון בזיכרון/מוזרק.
  */
+import { synthesizeFinPlate, lintConnector } from './synth';
 import { defaultBuilding, newProject } from '../src/model/defaults';
 import { generate } from '../src/geometry/generate';
 import { defaultKneeBraces } from '../src/geometry/knee';
@@ -383,6 +384,8 @@ export function createEngineStudio(storage: Storage = memoryStorage()): StudioAp
     },
     hiddenCount: () => hiddenIds().length,
     restoreHidden: () => storage.set('hidden-ids', '[]'),
+    synthesize: (spec) => synthesizeFinPlate(spec),
+    lint: (doc) => lintConnector(doc),
     saveConnector: (doc) => {
       if (lib.some((d) => d.id === doc.id)) { storage.set('override:' + doc.id, JSON.stringify(doc)); return; }
       storage.set('user:' + doc.id, JSON.stringify(doc)); if (!userIds().includes(doc.id)) storage.set('user-ids', JSON.stringify([...userIds(), doc.id]));

@@ -29,3 +29,11 @@ assert abs(c.anchor_interaction(.6, .8, .5, .5)['steel'] - 1) < 1e-9 and abs(c.a
 _b = c.base_shear(1e5, 20, '8.8', 4, True); assert abs(_b['Ff'] - 2e4) < 1e-9 and abs(_b['total'] - (2e4 + 4 * min(.6 * 800 * 245 / 1.25, (.44 - .0003 * 640) * 800 * 245 / 1.25))) < 1e-6
 assert c.anchor_blowout(20, 40, [0], 200, 120, 25, True) is None and abs(c.anchor_blowout(20, 40, [0], 200, 80, 25, True) - 8.7 * 80 * math.sqrt(math.pi / 4 * 1200) * 5 / 1.5) < 1e-3
 assert abs(c.fatigue('bolt_shear', 50) - 50 / (100 / 1.15)) < 1e-9 and abs(c.fatigue('weld_root', 18, gMf=1.0) - .5) < 1e-9 and abs(c.fatigue('bolt_tension', 25, d=36) - 25 / (50 * (30 / 36) ** .25 / 1.15)) < 1e-9
+import design_connector as dc
+_d = dc.synth(16, 3); _v, _c = dc.evaluate(_d, {'mh': 300, 'mtf': 10})
+assert (_v['d0'], _v['py'], _v['e1'], _v['h']) == (18, 45, 30, 150) and all(ok for _, sev, ok in _c if sev == 'error')
+assert not [i for i in dc.lint(_d)[1] if i[0] == 'error']
+_cy = dict(_d, vars=[dict(v, expr='py+1') if v['name'] == 'd0' else v for v in _d['vars']]); assert any(i[1] == 'VAR_CYCLE' for i in dc.lint(_cy)[1])
+assert any(i[1] == 'VAR_UNDEF' for i in dc.lint(dict(_d, vars=_d['vars'] + [{'name': 'z', 'expr': 'q+1'}]))[1])
+for _dd in (12, 16, 20, 24):
+    for _r in range(2, 9): assert all(ok for _, sev, ok in dc.evaluate(dc.synth(_dd, _r), {'mh': 600, 'mtf': 10})[1] if sev == 'error'), (_dd, _r)
