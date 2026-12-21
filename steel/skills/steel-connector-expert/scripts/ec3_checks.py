@@ -639,3 +639,15 @@ def rotation_capacity_tp(d, grade, fy_plate) -> dict:
     t <= 0.36 d sqrt(fub/fy) (bolts not governing)."""
     fub = BOLT_GRADES[grade]["fub"]
     return {"t_max": _r(0.36 * d * math.sqrt(fub / fy_plate), 1), "ref": "EN 1993-1-8 6.4.2(2)"}
+
+
+# ---------------------------------------------------------------------------------------------------------------------------------
+# Input guards (audit A17), same rules as calc.py: nothing silently accepts NaN/inf/None/bool/zero/negative values.
+from calc import guard as _guard
+punching_shear = _guard(punching_shear, d='bolt_d', tp='pos', fu='pos')
+packing_factor = _guard(packing_factor, tp='nonneg', d='pos')
+plate_shear_gross = _guard(plate_shear_gross, h='pos', t='pos', fy='pos')
+plate_bending_elastic = _guard(plate_bending_elastic, t='pos', h='pos', fy='pos')
+plate_bending_plastic = _guard(plate_bending_plastic, t='pos', h='pos', fy='pos')
+base_plate_bearing = _guard(base_plate_bearing, fck=('range', 12.0, 90.0), Ac0='optpos', Ac1='optpos')
+thin_wall_bearing = _guard(thin_wall_bearing, d='pos', t='pos', fu='pos', e1='pos')

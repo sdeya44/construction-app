@@ -11,6 +11,22 @@ from inputs import need
 import calc
 
 
+def check_points(points, min_sep=1.0, name='anchors'):
+    """Anchor coordinates must be finite pairs, at least one, and no two on the same spot (a duplicated anchor would be counted twice)."""
+    if not isinstance(points, (list, tuple)) or not points:
+        raise ValueError(f'{name}: at least one point required')
+    for i, p in enumerate(points):
+        if not isinstance(p, (list, tuple)) or len(p) != 2:
+            raise ValueError(f'{name}[{i}]: (x, y) pair required')
+        need(f'{name}[{i}].x', p[0])
+        need(f'{name}[{i}].y', p[1])
+    for i in range(len(points)):
+        for j in range(i + 1, len(points)):
+            if math.hypot(points[i][0] - points[j][0], points[i][1] - points[j][1]) < min_sep:
+                raise ValueError(f'{name}: anchors {i + 1} and {j + 1} coincide (distance < {min_sep} mm) - duplicate anchor')
+    return points
+
+
 def union_area(squares):
     """Exact area of a union of axis-aligned rectangles [(x0,y0,x1,y1)] by coordinate compression."""
     if not squares:
@@ -35,6 +51,8 @@ def union_area(squares):
 
 
 def cone_area(points, ccr, bounds=None):
+    check_points(points)
+    need('ccr', ccr, positive=True)
     """Projected cone area Ac,N of the group: union of squares side 2*ccr around each anchor, clipped to the concrete bounds
     (xmin,ymin,xmax,ymax; None = unbounded on that side)."""
     bx = bounds or (None, None, None, None)
@@ -51,6 +69,9 @@ def cone_area(points, ccr, bounds=None):
 
 
 def distribute(points, N=0.0, Mx=0.0, My=0.0, tension_positive=True):
+    check_points(points)
+    for _n, _v in (('N', N), ('Mx', Mx), ('My', My)):
+        need(_n, _v)
     """Elastic (rigid plate) force per anchor. N total axial (tension +), Mx moment about the x axis (tension at +y), My about y
     (tension at +x), through the group centroid; principal-axis coupling of unsymmetrical groups included.
     Anchors that come out in compression carry 0 (no compression through anchors) and the tension ones are re-solved on their own
@@ -92,6 +113,7 @@ def distribute(points, N=0.0, Mx=0.0, My=0.0, tension_positive=True):
 def group_tension(d, grade, points, hef, cracked, fck, bounds=None, dh=None, N=0.0, Mx=0.0, My=0.0):
     """Tension resistance of an arbitrary anchor group (EN 1992-4 7.2.1): steel per anchor, group cone with exact Ac,N and psi_ec,N
     from the eccentricity of the tension anchors, pull-out per anchor. Returns resistances and the demand/utilisation per mode."""
+    check_points(points)
     need('d', d, positive=True); need('grade', grade, choices=calc.R['bolts']['grades']); need('hef', hef, positive=True, lo=40)
     need('fck', fck, lo=12, hi=90)
     pts = [(float(p[0]), float(p[1])) for p in points]

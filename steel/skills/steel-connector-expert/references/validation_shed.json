@@ -1,0 +1,1347 @@
+{
+ "connectors": 10,
+ "variations": 100,
+ "ok": 90,
+ "flagged": 10,
+ "rows": [
+  {
+   "connector": "diag_rhs_heb",
+   "change": "type",
+   "inputs": {
+    "member": "SHS120x6"
+   },
+   "status": "GEOMETRY_OK",
+   "declared_failures": [],
+   "spatial_failures": [],
+   "only_in_3d": [],
+   "parts": 8,
+   "bolts": 4
+  },
+  {
+   "connector": "diag_rhs_heb",
+   "change": "type",
+   "inputs": {
+    "host": "HEA300"
+   },
+   "status": "GEOMETRY_OK",
+   "declared_failures": [],
+   "spatial_failures": [],
+   "only_in_3d": [],
+   "parts": 8,
+   "bolts": 4
+  },
+  {
+   "connector": "diag_rhs_heb",
+   "change": "dims",
+   "inputs": {
+    "member": "RHS120x80x5"
+   },
+   "status": "FAIL",
+   "declared_failures": [
+    "WELD_A_MAX"
+   ],
+   "spatial_failures": [],
+   "only_in_3d": [],
+   "parts": 8,
+   "bolts": 4
+  },
+  {
+   "connector": "diag_rhs_heb",
+   "change": "dims",
+   "inputs": {
+    "host": "HEB400"
+   },
+   "status": "GEOMETRY_OK",
+   "declared_failures": [],
+   "spatial_failures": [],
+   "only_in_3d": [],
+   "parts": 8,
+   "bolts": 4
+  },
+  {
+   "connector": "diag_rhs_heb",
+   "change": "angle",
+   "inputs": {
+    "ang": 30.0
+   },
+   "status": "GEOMETRY_OK",
+   "declared_failures": [],
+   "spatial_failures": [],
+   "only_in_3d": [],
+   "parts": 8,
+   "bolts": 4
+  },
+  {
+   "connector": "diag_rhs_heb",
+   "change": "angle",
+   "inputs": {
+    "ang": 60.0
+   },
+   "status": "GEOMETRY_OK",
+   "declared_failures": [],
+   "spatial_failures": [],
+   "only_in_3d": [],
+   "parts": 8,
+   "bolts": 4
+  },
+  {
+   "connector": "diag_rhs_heb",
+   "change": "bolts",
+   "inputs": {
+    "n": 1
+   },
+   "status": "GEOMETRY_OK",
+   "declared_failures": [],
+   "spatial_failures": [],
+   "only_in_3d": [],
+   "parts": 8,
+   "bolts": 2
+  },
+  {
+   "connector": "diag_rhs_heb",
+   "change": "bolts",
+   "inputs": {
+    "n": 3
+   },
+   "status": "GEOMETRY_OK",
+   "declared_failures": [],
+   "spatial_failures": [],
+   "only_in_3d": [],
+   "parts": 8,
+   "bolts": 6
+  },
+  {
+   "connector": "diag_rhs_heb",
+   "change": "plate",
+   "inputs": {
+    "t": 15.0
+   },
+   "status": "GEOMETRY_OK",
+   "declared_failures": [],
+   "spatial_failures": [],
+   "only_in_3d": [],
+   "parts": 8,
+   "bolts": 4
+  },
+  {
+   "connector": "diag_rhs_heb",
+   "change": "plate",
+   "inputs": {
+    "t": 25.0
+   },
+   "status": "GEOMETRY_OK",
+   "declared_failures": [],
+   "spatial_failures": [],
+   "only_in_3d": [],
+   "parts": 8,
+   "bolts": 4
+  },
+  {
+   "connector": "diag_two_hplates",
+   "change": "type",
+   "inputs": {
+    "member": "SHS120x6"
+   },
+   "status": "GEOMETRY_OK",
+   "declared_failures": [],
+   "spatial_failures": [],
+   "only_in_3d": [],
+   "parts": 9,
+   "bolts": 2
+  },
+  {
+   "connector": "diag_two_hplates",
+   "change": "type",
+   "inputs": {
+    "host": "HEA300"
+   },
+   "status": "GEOMETRY_OK",
+   "declared_failures": [],
+   "spatial_failures": [],
+   "only_in_3d": [],
+   "parts": 9,
+   "bolts": 2
+  },
+  {
+   "connector": "diag_two_hplates",
+   "change": "dims",
+   "inputs": {
+    "member": "RHS120x80x5"
+   },
+   "status": "FAIL",
+   "declared_failures": [
+    "BOLT_ON_FLAT"
+   ],
+   "spatial_failures": [],
+   "only_in_3d": [],
+   "parts": 9,
+   "bolts": 2
+  },
+  {
+   "connector": "diag_two_hplates",
+   "change": "dims",
+   "inputs": {
+    "host": "HEB400"
+   },
+   "status": "GEOMETRY_OK",
+   "declared_failures": [],
+   "spatial_failures": [],
+   "only_in_3d": [],
+   "parts": 9,
+   "bolts": 2
+  },
+  {
+   "connector": "diag_two_hplates",
+   "change": "angle",
+   "inputs": {
+    "ang": 25.0
+   },
+   "status": "GEOMETRY_OK",
+   "declared_failures": [],
+   "spatial_failures": [],
+   "only_in_3d": [],
+   "parts": 9,
+   "bolts": 2
+  },
+  {
+   "connector": "diag_two_hplates",
+   "change": "angle",
+   "inputs": {
+    "ang": 50.0
+   },
+   "status": "GEOMETRY_OK",
+   "declared_failures": [],
+   "spatial_failures": [],
+   "only_in_3d": [],
+   "parts": 9,
+   "bolts": 2
+  },
+  {
+   "connector": "diag_two_hplates",
+   "change": "bolts",
+   "inputs": {
+    "n": 1
+   },
+   "status": "GEOMETRY_OK",
+   "declared_failures": [],
+   "spatial_failures": [],
+   "only_in_3d": [],
+   "parts": 9,
+   "bolts": 1
+  },
+  {
+   "connector": "diag_two_hplates",
+   "change": "bolts",
+   "inputs": {
+    "n": 3
+   },
+   "status": "GEOMETRY_OK",
+   "declared_failures": [],
+   "spatial_failures": [],
+   "only_in_3d": [],
+   "parts": 9,
+   "bolts": 3
+  },
+  {
+   "connector": "diag_two_hplates",
+   "change": "plate",
+   "inputs": {
+    "t": 10.0
+   },
+   "status": "GEOMETRY_OK",
+   "declared_failures": [],
+   "spatial_failures": [],
+   "only_in_3d": [],
+   "parts": 9,
+   "bolts": 2
+  },
+  {
+   "connector": "diag_two_hplates",
+   "change": "plate",
+   "inputs": {
+    "t": 20.0
+   },
+   "status": "GEOMETRY_OK",
+   "declared_failures": [],
+   "spatial_failures": [],
+   "only_in_3d": [],
+   "parts": 9,
+   "bolts": 2
+  },
+  {
+   "connector": "diag_rhs_rhs",
+   "change": "type",
+   "inputs": {
+    "member": "SHS80x5"
+   },
+   "status": "FAIL",
+   "declared_failures": [
+    "GUSSET_IN_TUBE_H"
+   ],
+   "spatial_failures": [],
+   "only_in_3d": [],
+   "parts": 9,
+   "bolts": 3
+  },
+  {
+   "connector": "diag_rhs_rhs",
+   "change": "type",
+   "inputs": {
+    "host": "SHS200x8"
+   },
+   "status": "GEOMETRY_OK",
+   "declared_failures": [],
+   "spatial_failures": [],
+   "only_in_3d": [],
+   "parts": 9,
+   "bolts": 3
+  },
+  {
+   "connector": "diag_rhs_rhs",
+   "change": "dims",
+   "inputs": {
+    "member": "RHS120x80x5"
+   },
+   "status": "GEOMETRY_OK",
+   "declared_failures": [],
+   "spatial_failures": [],
+   "only_in_3d": [],
+   "parts": 9,
+   "bolts": 3
+  },
+  {
+   "connector": "diag_rhs_rhs",
+   "change": "dims",
+   "inputs": {
+    "host": "RHS300x200x10"
+   },
+   "status": "GEOMETRY_OK",
+   "declared_failures": [],
+   "spatial_failures": [],
+   "only_in_3d": [],
+   "parts": 9,
+   "bolts": 3
+  },
+  {
+   "connector": "diag_rhs_rhs",
+   "change": "angle",
+   "inputs": {
+    "ang": 30.0
+   },
+   "status": "GEOMETRY_OK",
+   "declared_failures": [],
+   "spatial_failures": [],
+   "only_in_3d": [],
+   "parts": 9,
+   "bolts": 3
+  },
+  {
+   "connector": "diag_rhs_rhs",
+   "change": "angle",
+   "inputs": {
+    "ang": 60.0
+   },
+   "status": "GEOMETRY_OK",
+   "declared_failures": [],
+   "spatial_failures": [],
+   "only_in_3d": [],
+   "parts": 9,
+   "bolts": 3
+  },
+  {
+   "connector": "diag_rhs_rhs",
+   "change": "bolts",
+   "inputs": {
+    "n": 2
+   },
+   "status": "GEOMETRY_OK",
+   "declared_failures": [],
+   "spatial_failures": [],
+   "only_in_3d": [],
+   "parts": 9,
+   "bolts": 2
+  },
+  {
+   "connector": "diag_rhs_rhs",
+   "change": "bolts",
+   "inputs": {
+    "n": 4
+   },
+   "status": "GEOMETRY_OK",
+   "declared_failures": [],
+   "spatial_failures": [],
+   "only_in_3d": [],
+   "parts": 9,
+   "bolts": 4
+  },
+  {
+   "connector": "diag_rhs_rhs",
+   "change": "plate",
+   "inputs": {
+    "t": 8.0
+   },
+   "status": "GEOMETRY_OK",
+   "declared_failures": [],
+   "spatial_failures": [],
+   "only_in_3d": [],
+   "parts": 9,
+   "bolts": 3
+  },
+  {
+   "connector": "diag_rhs_rhs",
+   "change": "plate",
+   "inputs": {
+    "t": 14.0
+   },
+   "status": "GEOMETRY_OK",
+   "declared_failures": [],
+   "spatial_failures": [],
+   "only_in_3d": [],
+   "parts": 9,
+   "bolts": 3
+  },
+  {
+   "connector": "diag_knife_slot",
+   "change": "type",
+   "inputs": {
+    "member": "SHS80x5"
+   },
+   "status": "FAIL",
+   "declared_failures": [
+    "GUSSET_IN_TUBE_H"
+   ],
+   "spatial_failures": [],
+   "only_in_3d": [],
+   "parts": 9,
+   "bolts": 3
+  },
+  {
+   "connector": "diag_knife_slot",
+   "change": "type",
+   "inputs": {
+    "host": "SHS250x10"
+   },
+   "status": "GEOMETRY_OK",
+   "declared_failures": [],
+   "spatial_failures": [],
+   "only_in_3d": [],
+   "parts": 9,
+   "bolts": 3
+  },
+  {
+   "connector": "diag_knife_slot",
+   "change": "dims",
+   "inputs": {
+    "member": "RHS120x80x5"
+   },
+   "status": "GEOMETRY_OK",
+   "declared_failures": [],
+   "spatial_failures": [],
+   "only_in_3d": [],
+   "parts": 9,
+   "bolts": 3
+  },
+  {
+   "connector": "diag_knife_slot",
+   "change": "dims",
+   "inputs": {
+    "host": "RHS300x200x10"
+   },
+   "status": "GEOMETRY_OK",
+   "declared_failures": [],
+   "spatial_failures": [],
+   "only_in_3d": [],
+   "parts": 9,
+   "bolts": 3
+  },
+  {
+   "connector": "diag_knife_slot",
+   "change": "angle",
+   "inputs": {
+    "ang": 30.0
+   },
+   "status": "GEOMETRY_OK",
+   "declared_failures": [],
+   "spatial_failures": [],
+   "only_in_3d": [],
+   "parts": 9,
+   "bolts": 3
+  },
+  {
+   "connector": "diag_knife_slot",
+   "change": "angle",
+   "inputs": {
+    "ang": 60.0
+   },
+   "status": "GEOMETRY_OK",
+   "declared_failures": [],
+   "spatial_failures": [],
+   "only_in_3d": [],
+   "parts": 9,
+   "bolts": 3
+  },
+  {
+   "connector": "diag_knife_slot",
+   "change": "bolts",
+   "inputs": {
+    "n": 2
+   },
+   "status": "GEOMETRY_OK",
+   "declared_failures": [],
+   "spatial_failures": [],
+   "only_in_3d": [],
+   "parts": 9,
+   "bolts": 2
+  },
+  {
+   "connector": "diag_knife_slot",
+   "change": "bolts",
+   "inputs": {
+    "n": 4
+   },
+   "status": "GEOMETRY_OK",
+   "declared_failures": [],
+   "spatial_failures": [],
+   "only_in_3d": [],
+   "parts": 9,
+   "bolts": 4
+  },
+  {
+   "connector": "diag_knife_slot",
+   "change": "plate",
+   "inputs": {
+    "t": 8.0
+   },
+   "status": "FAIL",
+   "declared_failures": [
+    "WELD_A_MAX"
+   ],
+   "spatial_failures": [],
+   "only_in_3d": [],
+   "parts": 9,
+   "bolts": 3
+  },
+  {
+   "connector": "diag_knife_slot",
+   "change": "plate",
+   "inputs": {
+    "t": 14.0
+   },
+   "status": "GEOMETRY_OK",
+   "declared_failures": [],
+   "spatial_failures": [],
+   "only_in_3d": [],
+   "parts": 9,
+   "bolts": 3
+  },
+  {
+   "connector": "b_bracing",
+   "change": "type",
+   "inputs": {
+    "host": "HEA300"
+   },
+   "status": "GEOMETRY_OK",
+   "declared_failures": [],
+   "spatial_failures": [],
+   "only_in_3d": [],
+   "parts": 5,
+   "bolts": 2
+  },
+  {
+   "connector": "b_bracing",
+   "change": "type",
+   "inputs": {
+    "host": "IPE400"
+   },
+   "status": "GEOMETRY_OK",
+   "declared_failures": [],
+   "spatial_failures": [],
+   "only_in_3d": [],
+   "parts": 5,
+   "bolts": 2
+  },
+  {
+   "connector": "b_bracing",
+   "change": "dims",
+   "inputs": {
+    "member": "FL60x8"
+   },
+   "status": "GEOMETRY_OK",
+   "declared_failures": [],
+   "spatial_failures": [],
+   "only_in_3d": [],
+   "parts": 5,
+   "bolts": 2
+  },
+  {
+   "connector": "b_bracing",
+   "change": "dims",
+   "inputs": {
+    "member": "FL100x10"
+   },
+   "status": "GEOMETRY_OK",
+   "declared_failures": [],
+   "spatial_failures": [],
+   "only_in_3d": [],
+   "parts": 5,
+   "bolts": 2
+  },
+  {
+   "connector": "b_bracing",
+   "change": "angle",
+   "inputs": {
+    "ang": 30.0
+   },
+   "status": "GEOMETRY_OK",
+   "declared_failures": [],
+   "spatial_failures": [],
+   "only_in_3d": [],
+   "parts": 5,
+   "bolts": 2
+  },
+  {
+   "connector": "b_bracing",
+   "change": "angle",
+   "inputs": {
+    "ang": 60.0
+   },
+   "status": "GEOMETRY_OK",
+   "declared_failures": [],
+   "spatial_failures": [],
+   "only_in_3d": [],
+   "parts": 5,
+   "bolts": 2
+  },
+  {
+   "connector": "b_bracing",
+   "change": "bolts",
+   "inputs": {
+    "n": 1
+   },
+   "status": "GEOMETRY_OK",
+   "declared_failures": [],
+   "spatial_failures": [],
+   "only_in_3d": [],
+   "parts": 5,
+   "bolts": 1
+  },
+  {
+   "connector": "b_bracing",
+   "change": "bolts",
+   "inputs": {
+    "n": 3
+   },
+   "status": "GEOMETRY_OK",
+   "declared_failures": [],
+   "spatial_failures": [],
+   "only_in_3d": [],
+   "parts": 5,
+   "bolts": 3
+  },
+  {
+   "connector": "b_bracing",
+   "change": "plate",
+   "inputs": {
+    "t": 8.0
+   },
+   "status": "GEOMETRY_OK",
+   "declared_failures": [],
+   "spatial_failures": [],
+   "only_in_3d": [],
+   "parts": 5,
+   "bolts": 2
+  },
+  {
+   "connector": "b_bracing",
+   "change": "plate",
+   "inputs": {
+    "t": 14.0
+   },
+   "status": "GEOMETRY_OK",
+   "declared_failures": [],
+   "spatial_failures": [],
+   "only_in_3d": [],
+   "parts": 5,
+   "bolts": 2
+  },
+  {
+   "connector": "node_multi",
+   "change": "type",
+   "inputs": {
+    "host": "HEA400"
+   },
+   "status": "GEOMETRY_OK",
+   "declared_failures": [],
+   "spatial_failures": [],
+   "only_in_3d": [],
+   "parts": 7,
+   "bolts": 6
+  },
+  {
+   "connector": "node_multi",
+   "change": "type",
+   "inputs": {
+    "host": "IPE500"
+   },
+   "status": "GEOMETRY_OK",
+   "declared_failures": [],
+   "spatial_failures": [],
+   "only_in_3d": [],
+   "parts": 7,
+   "bolts": 6
+  },
+  {
+   "connector": "node_multi",
+   "change": "dims",
+   "inputs": {
+    "member": "FL100x10",
+    "third": "FL60x8"
+   },
+   "status": "GEOMETRY_OK",
+   "declared_failures": [],
+   "spatial_failures": [],
+   "only_in_3d": [],
+   "parts": 7,
+   "bolts": 6
+  },
+  {
+   "connector": "node_multi",
+   "change": "dims",
+   "inputs": {
+    "member": "FL60x8"
+   },
+   "status": "GEOMETRY_OK",
+   "declared_failures": [],
+   "spatial_failures": [],
+   "only_in_3d": [],
+   "parts": 7,
+   "bolts": 6
+  },
+  {
+   "connector": "node_multi",
+   "change": "angle",
+   "inputs": {
+    "ang": 40.0
+   },
+   "status": "GEOMETRY_OK",
+   "declared_failures": [],
+   "spatial_failures": [],
+   "only_in_3d": [],
+   "parts": 7,
+   "bolts": 6
+  },
+  {
+   "connector": "node_multi",
+   "change": "angle",
+   "inputs": {
+    "ang": 60.0
+   },
+   "status": "GEOMETRY_OK",
+   "declared_failures": [],
+   "spatial_failures": [],
+   "only_in_3d": [],
+   "parts": 7,
+   "bolts": 6
+  },
+  {
+   "connector": "node_multi",
+   "change": "bolts",
+   "inputs": {
+    "n": 1,
+    "n3": 1
+   },
+   "status": "GEOMETRY_OK",
+   "declared_failures": [],
+   "spatial_failures": [],
+   "only_in_3d": [],
+   "parts": 7,
+   "bolts": 3
+  },
+  {
+   "connector": "node_multi",
+   "change": "bolts",
+   "inputs": {
+    "n": 3,
+    "n3": 3
+   },
+   "status": "GEOMETRY_OK",
+   "declared_failures": [],
+   "spatial_failures": [],
+   "only_in_3d": [],
+   "parts": 7,
+   "bolts": 9
+  },
+  {
+   "connector": "node_multi",
+   "change": "plate",
+   "inputs": {
+    "t": 8.0
+   },
+   "status": "GEOMETRY_OK",
+   "declared_failures": [],
+   "spatial_failures": [],
+   "only_in_3d": [],
+   "parts": 7,
+   "bolts": 6
+  },
+  {
+   "connector": "node_multi",
+   "change": "plate",
+   "inputs": {
+    "t": 14.0
+   },
+   "status": "GEOMETRY_OK",
+   "declared_failures": [],
+   "spatial_failures": [],
+   "only_in_3d": [],
+   "parts": 7,
+   "bolts": 6
+  },
+  {
+   "connector": "sloped_beam_column",
+   "change": "type",
+   "inputs": {
+    "member": "HEA300"
+   },
+   "status": "FAIL",
+   "declared_failures": [],
+   "spatial_failures": [
+    "WELD_PATH"
+   ],
+   "only_in_3d": [
+    "WELD_PATH"
+   ],
+   "parts": 7,
+   "bolts": 8
+  },
+  {
+   "connector": "sloped_beam_column",
+   "change": "type",
+   "inputs": {
+    "host": "HEA300"
+   },
+   "status": "GEOMETRY_OK",
+   "declared_failures": [],
+   "spatial_failures": [],
+   "only_in_3d": [],
+   "parts": 7,
+   "bolts": 8
+  },
+  {
+   "connector": "sloped_beam_column",
+   "change": "dims",
+   "inputs": {
+    "member": "IPE240"
+   },
+   "status": "GEOMETRY_OK",
+   "declared_failures": [],
+   "spatial_failures": [],
+   "only_in_3d": [],
+   "parts": 7,
+   "bolts": 8
+  },
+  {
+   "connector": "sloped_beam_column",
+   "change": "dims",
+   "inputs": {
+    "member": "IPE400",
+    "host": "HEB400"
+   },
+   "status": "FAIL",
+   "declared_failures": [],
+   "spatial_failures": [
+    "WELD_PATH"
+   ],
+   "only_in_3d": [
+    "WELD_PATH"
+   ],
+   "parts": 7,
+   "bolts": 8
+  },
+  {
+   "connector": "sloped_beam_column",
+   "change": "angle",
+   "inputs": {
+    "ang": 5.0
+   },
+   "status": "GEOMETRY_OK",
+   "declared_failures": [],
+   "spatial_failures": [],
+   "only_in_3d": [],
+   "parts": 7,
+   "bolts": 8
+  },
+  {
+   "connector": "sloped_beam_column",
+   "change": "angle",
+   "inputs": {
+    "ang": 20.0
+   },
+   "status": "GEOMETRY_OK",
+   "declared_failures": [],
+   "spatial_failures": [],
+   "only_in_3d": [],
+   "parts": 7,
+   "bolts": 8
+  },
+  {
+   "connector": "sloped_beam_column",
+   "change": "bolts",
+   "inputs": {
+    "rows": 2
+   },
+   "status": "GEOMETRY_OK",
+   "declared_failures": [],
+   "spatial_failures": [],
+   "only_in_3d": [],
+   "parts": 7,
+   "bolts": 4
+  },
+  {
+   "connector": "sloped_beam_column",
+   "change": "bolts",
+   "inputs": {
+    "rows": 4
+   },
+   "status": "GEOMETRY_OK",
+   "declared_failures": [],
+   "spatial_failures": [],
+   "only_in_3d": [],
+   "parts": 7,
+   "bolts": 8
+  },
+  {
+   "connector": "sloped_beam_column",
+   "change": "plate",
+   "inputs": {
+    "t": 15.0
+   },
+   "status": "GEOMETRY_OK",
+   "declared_failures": [],
+   "spatial_failures": [],
+   "only_in_3d": [],
+   "parts": 7,
+   "bolts": 8
+  },
+  {
+   "connector": "sloped_beam_column",
+   "change": "plate",
+   "inputs": {
+    "t": 25.0
+   },
+   "status": "GEOMETRY_OK",
+   "declared_failures": [],
+   "spatial_failures": [],
+   "only_in_3d": [],
+   "parts": 7,
+   "bolts": 8
+  },
+  {
+   "connector": "ridge_unequal",
+   "change": "type",
+   "inputs": {
+    "member": "HEA280",
+    "third": "HEA280"
+   },
+   "status": "FAIL",
+   "declared_failures": [],
+   "spatial_failures": [
+    "WELD_PATH"
+   ],
+   "only_in_3d": [
+    "WELD_PATH"
+   ],
+   "parts": 8,
+   "bolts": 8
+  },
+  {
+   "connector": "ridge_unequal",
+   "change": "type",
+   "inputs": {
+    "member": "IPE270",
+    "third": "HEA260"
+   },
+   "status": "FAIL",
+   "declared_failures": [],
+   "spatial_failures": [
+    "WELD_PATH"
+   ],
+   "only_in_3d": [
+    "WELD_PATH"
+   ],
+   "parts": 8,
+   "bolts": 8
+  },
+  {
+   "connector": "ridge_unequal",
+   "change": "dims",
+   "inputs": {
+    "member": "IPE240",
+    "third": "IPE300"
+   },
+   "status": "GEOMETRY_OK",
+   "declared_failures": [],
+   "spatial_failures": [],
+   "only_in_3d": [],
+   "parts": 8,
+   "bolts": 8
+  },
+  {
+   "connector": "ridge_unequal",
+   "change": "dims",
+   "inputs": {
+    "member": "IPE360",
+    "third": "IPE360"
+   },
+   "status": "GEOMETRY_OK",
+   "declared_failures": [],
+   "spatial_failures": [],
+   "only_in_3d": [],
+   "parts": 8,
+   "bolts": 8
+  },
+  {
+   "connector": "ridge_unequal",
+   "change": "angle",
+   "inputs": {
+    "ang": 5.0,
+    "ang2": 3.0
+   },
+   "status": "GEOMETRY_OK",
+   "declared_failures": [],
+   "spatial_failures": [],
+   "only_in_3d": [],
+   "parts": 8,
+   "bolts": 8
+  },
+  {
+   "connector": "ridge_unequal",
+   "change": "angle",
+   "inputs": {
+    "ang": 20.0,
+    "ang2": 15.0
+   },
+   "status": "GEOMETRY_OK",
+   "declared_failures": [],
+   "spatial_failures": [],
+   "only_in_3d": [],
+   "parts": 8,
+   "bolts": 8
+  },
+  {
+   "connector": "ridge_unequal",
+   "change": "bolts",
+   "inputs": {
+    "rows": 2
+   },
+   "status": "GEOMETRY_OK",
+   "declared_failures": [],
+   "spatial_failures": [],
+   "only_in_3d": [],
+   "parts": 8,
+   "bolts": 4
+  },
+  {
+   "connector": "ridge_unequal",
+   "change": "bolts",
+   "inputs": {
+    "rows": 4
+   },
+   "status": "GEOMETRY_OK",
+   "declared_failures": [],
+   "spatial_failures": [],
+   "only_in_3d": [],
+   "parts": 8,
+   "bolts": 8
+  },
+  {
+   "connector": "ridge_unequal",
+   "change": "plate",
+   "inputs": {
+    "t": 15.0
+   },
+   "status": "GEOMETRY_OK",
+   "declared_failures": [],
+   "spatial_failures": [],
+   "only_in_3d": [],
+   "parts": 8,
+   "bolts": 8
+  },
+  {
+   "connector": "ridge_unequal",
+   "change": "plate",
+   "inputs": {
+    "t": 25.0
+   },
+   "status": "GEOMETRY_OK",
+   "declared_failures": [],
+   "spatial_failures": [],
+   "only_in_3d": [],
+   "parts": 8,
+   "bolts": 8
+  },
+  {
+   "connector": "peta_on_sloped_beam",
+   "change": "type",
+   "inputs": {
+    "member": "HEA160"
+   },
+   "status": "GEOMETRY_OK",
+   "declared_failures": [],
+   "spatial_failures": [],
+   "only_in_3d": [],
+   "parts": 7,
+   "bolts": 4
+  },
+  {
+   "connector": "peta_on_sloped_beam",
+   "change": "type",
+   "inputs": {
+    "host": "HEA300"
+   },
+   "status": "GEOMETRY_OK",
+   "declared_failures": [],
+   "spatial_failures": [],
+   "only_in_3d": [],
+   "parts": 7,
+   "bolts": 4
+  },
+  {
+   "connector": "peta_on_sloped_beam",
+   "change": "dims",
+   "inputs": {
+    "member": "IPE160"
+   },
+   "status": "FAIL",
+   "declared_failures": [
+    "BOLT_IN_PURLIN_FLANGE"
+   ],
+   "spatial_failures": [],
+   "only_in_3d": [],
+   "parts": 7,
+   "bolts": 4
+  },
+  {
+   "connector": "peta_on_sloped_beam",
+   "change": "dims",
+   "inputs": {
+    "member": "IPE240",
+    "host": "IPE400"
+   },
+   "status": "GEOMETRY_OK",
+   "declared_failures": [],
+   "spatial_failures": [],
+   "only_in_3d": [],
+   "parts": 7,
+   "bolts": 4
+  },
+  {
+   "connector": "peta_on_sloped_beam",
+   "change": "angle",
+   "inputs": {
+    "ang": 5.0
+   },
+   "status": "GEOMETRY_OK",
+   "declared_failures": [],
+   "spatial_failures": [],
+   "only_in_3d": [],
+   "parts": 7,
+   "bolts": 4
+  },
+  {
+   "connector": "peta_on_sloped_beam",
+   "change": "angle",
+   "inputs": {
+    "ang": 20.0
+   },
+   "status": "GEOMETRY_OK",
+   "declared_failures": [],
+   "spatial_failures": [],
+   "only_in_3d": [],
+   "parts": 7,
+   "bolts": 4
+  },
+  {
+   "connector": "peta_on_sloped_beam",
+   "change": "bolts",
+   "inputs": {
+    "n": 1
+   },
+   "status": "GEOMETRY_OK",
+   "declared_failures": [],
+   "spatial_failures": [],
+   "only_in_3d": [],
+   "parts": 7,
+   "bolts": 4
+  },
+  {
+   "connector": "peta_on_sloped_beam",
+   "change": "bolts",
+   "inputs": {
+    "n": 3
+   },
+   "status": "GEOMETRY_OK",
+   "declared_failures": [],
+   "spatial_failures": [],
+   "only_in_3d": [],
+   "parts": 7,
+   "bolts": 12
+  },
+  {
+   "connector": "peta_on_sloped_beam",
+   "change": "plate",
+   "inputs": {
+    "t": 8.0
+   },
+   "status": "GEOMETRY_OK",
+   "declared_failures": [],
+   "spatial_failures": [],
+   "only_in_3d": [],
+   "parts": 7,
+   "bolts": 4
+  },
+  {
+   "connector": "peta_on_sloped_beam",
+   "change": "plate",
+   "inputs": {
+    "t": 12.0
+   },
+   "status": "GEOMETRY_OK",
+   "declared_failures": [],
+   "spatial_failures": [],
+   "only_in_3d": [],
+   "parts": 7,
+   "bolts": 4
+  },
+  {
+   "connector": "beam_continuation",
+   "change": "type",
+   "inputs": {
+    "member": "HEA300"
+   },
+   "status": "GEOMETRY_OK",
+   "declared_failures": [],
+   "spatial_failures": [],
+   "only_in_3d": [],
+   "parts": 10,
+   "bolts": 24
+  },
+  {
+   "connector": "beam_continuation",
+   "change": "type",
+   "inputs": {
+    "member": "HEB240"
+   },
+   "status": "GEOMETRY_OK",
+   "declared_failures": [],
+   "spatial_failures": [],
+   "only_in_3d": [],
+   "parts": 10,
+   "bolts": 24
+  },
+  {
+   "connector": "beam_continuation",
+   "change": "dims",
+   "inputs": {
+    "member": "IPE240"
+   },
+   "status": "GEOMETRY_OK",
+   "declared_failures": [],
+   "spatial_failures": [],
+   "only_in_3d": [],
+   "parts": 10,
+   "bolts": 24
+  },
+  {
+   "connector": "beam_continuation",
+   "change": "dims",
+   "inputs": {
+    "member": "IPE400"
+   },
+   "status": "GEOMETRY_OK",
+   "declared_failures": [],
+   "spatial_failures": [],
+   "only_in_3d": [],
+   "parts": 10,
+   "bolts": 24
+  },
+  {
+   "connector": "beam_continuation",
+   "change": "angle",
+   "inputs": {
+    "ang": 5.0
+   },
+   "status": "GEOMETRY_OK",
+   "declared_failures": [],
+   "spatial_failures": [],
+   "only_in_3d": [],
+   "parts": 10,
+   "bolts": 24
+  },
+  {
+   "connector": "beam_continuation",
+   "change": "angle",
+   "inputs": {
+    "ang": 20.0
+   },
+   "status": "GEOMETRY_OK",
+   "declared_failures": [],
+   "spatial_failures": [],
+   "only_in_3d": [],
+   "parts": 10,
+   "bolts": 24
+  },
+  {
+   "connector": "beam_continuation",
+   "change": "bolts",
+   "inputs": {
+    "nb": 2
+   },
+   "status": "GEOMETRY_OK",
+   "declared_failures": [],
+   "spatial_failures": [],
+   "only_in_3d": [],
+   "parts": 10,
+   "bolts": 24
+  },
+  {
+   "connector": "beam_continuation",
+   "change": "bolts",
+   "inputs": {
+    "nb": 4
+   },
+   "status": "GEOMETRY_OK",
+   "declared_failures": [],
+   "spatial_failures": [],
+   "only_in_3d": [],
+   "parts": 10,
+   "bolts": 40
+  },
+  {
+   "connector": "beam_continuation",
+   "change": "plate",
+   "inputs": {
+    "t": 10.0
+   },
+   "status": "GEOMETRY_OK",
+   "declared_failures": [],
+   "spatial_failures": [],
+   "only_in_3d": [],
+   "parts": 10,
+   "bolts": 24
+  },
+  {
+   "connector": "beam_continuation",
+   "change": "plate",
+   "inputs": {
+    "t": 16.0
+   },
+   "status": "GEOMETRY_OK",
+   "declared_failures": [],
+   "spatial_failures": [],
+   "only_in_3d": [],
+   "parts": 10,
+   "bolts": 24
+  }
+ ]
+}

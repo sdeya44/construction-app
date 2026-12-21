@@ -42,8 +42,20 @@ M = [
  ('strength.py', "sx += -Mw * (y - cy) / Jw", "sx += 0", 'weld group ignores the moment'),
  ('strength.py', "fx += -M * (y - cy) / J", "fx += 0", 'bolt group ignores the moment'),
  ('cdl.py', "'d0-d == if(d<=14,1,if(d<=24,2,3))', ref='EN 1090-2 Table 11'),\n                _con('K5'", "'1', ref='EN 1090-2 Table 11'),\n                _con('K5'", 'hole clearance rule removed'),
+ ('world3d.py', "            if dd > tol:\n                out.append(_issue('error', 'HOLE_MISALIGNED'", "            if dd > 1e9:\n                out.append(_issue('error', 'HOLE_MISALIGNED'", 'W1 hole misalignment not detected (60 mm plate shift)'),
+ ('world3d.py', "def check(W, tol=1.0, step=6.0, access=True):", "def check(W, tol=1.0, step=1e9, access=True):", 'W2 volumetric clash sampling disabled'),
+ ('world3d.py', "        w['effective_length'] = both", "        w['effective_length'] = L", 'W3 weld length after cuts ignored'),
+ ('shed_core.py', "        if k in (locked or {}) and v != locked[k]:", "        if False:", 'W4 locked variable can be changed by a given value'),
+ ('invent.py', "tested = u is not None and dsg.get('status') == 'PASS_CHECKED_ONLY'", "tested = True", 'W5 unchecked connector ranked with util 0 (defect 3)'),
+ ('invent.py', "add('diag_rhs_heb', mk == 'rhs' and hk == 'i'", "add('diag_rhs_heb', False and hk == 'i'", 'W6 SHS diagonal to HEB gets no proposal (defect 1)'),
+ ('calc.py', "weld_Rd = guard(weld_Rd, a=('range', 3.0, 20.0),", "weld_Rd = guard(weld_Rd, a=('range', 0.0, 20.0),", 'W7 weld throat below validity limit accepted'),
+ ('calc.py', "def _need_grade_b(name, v):\n    if v not in R['bolts']['grades']:", "def _need_grade_b(name, v):\n    if False:", 'W8 unknown bolt grade accepted'),
+ ('anchors.py', "            if math.hypot(points[i][0] - points[j][0], points[i][1] - points[j][1]) < min_sep:", "            if False:", 'W9 duplicate anchors accepted'),
+ ('strength_world.py', "    if any(list(b['plies']) != list(bolts[0]['plies']) for b in bolts):", "    if False:", 'W10 group with bolts through different plies accepted'),
 ]
 M = [m for m in M if m[3]]
+NEW = {'world3d.py', 'shed_core.py', 'shed.py', 'shed_strength.py', 'strength_world.py', 'invent.py', 'calc.py', 'anchors.py', 'ec3_checks.py'}
+NEW_MARK = ('W1 ', 'W2 ', 'W3 ', 'W4 ', 'W5 ', 'W6 ', 'W7 ', 'W8 ', 'W9 ', 'W10 ')
 killed, surv = 0, []
 for f, old, new, why in M:
     tmp = tempfile.mkdtemp()
@@ -54,7 +66,7 @@ for f, old, new, why in M:
         surv.append((why, 'PATTERN NOT FOUND - mutation not applied')); shutil.rmtree(tmp); continue
     open(p, 'w', encoding='utf-8').write(s.replace(old, new, 1))
     fail = False
-    for tf in ('test_unified.py', 'test_upgrade.py', 'test_references.py'):
+    for tf in (('test_shed.py',) if f in NEW else ()) + ('test_unified.py', 'test_upgrade.py', 'test_references.py'):
         r = subprocess.run([sys.executable, '-B', tf], cwd=os.path.join(dst, 'scripts'), capture_output=True, text=True)
         if r.returncode != 0:
             fail = True

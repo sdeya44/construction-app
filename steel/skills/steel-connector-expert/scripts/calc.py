@@ -166,3 +166,69 @@ if __name__ == '__main__':
     fn = globals()[sys.argv[1]]; names = list(inspect.signature(fn).parameters); STR = {'g', 's', 'mu_class', 'cat', 'kind'}
     args = [a if names[k] in STR else json.loads(a) for k, a in enumerate(sys.argv[2:])]
     print(fn(*args))
+
+
+# ---------------------------------------------------------------------------------------------------------------------------------
+# Input guards (audit A17): every public function rejects NaN/inf/None/bool/negative/zero values, unknown bolt grades and steel
+# grades, bolt sizes without a tabulated stress area, welds outside the validity range - also when called directly.
+import functools as _ft, inspect as _insp
+
+
+def _need_grade_b(name, v):
+    if v not in R['bolts']['grades']:
+        raise ValueError(f'{name}={v!r}: unknown bolt grade (known: {sorted(R["bolts"]["grades"])})')
+
+
+def _need_grade_s(name, v):
+    if v not in R['steel']['grades']:
+        raise ValueError(f'{name}={v!r}: unknown steel grade (known: {sorted(R["steel"]["grades"])})')
+
+
+def _need_d(name, v):
+    need(name, v, positive=True)
+    if str(int(v)) not in R['boltAs']['values'] or int(v) != v:
+        raise ValueError(f'{name}={v!r}: no tabulated bolt size (known: {sorted(int(k) for k in R["boltAs"]["values"])})')
+
+
+def guard(fn, **kinds):
+    """kinds: parameter -> 'pos' | 'nonneg' | 'bgrade' | 'sgrade' | 'bolt_d' | ('range', lo, hi) | ('choices', iterable) | 'optpos'."""
+    sig = _insp.signature(fn)
+
+    @_ft.wraps(fn)
+    def w(*a, **k):
+        bound = sig.bind(*a, **k)
+        bound.apply_defaults()
+        for n, kind in kinds.items():
+            v = bound.arguments[n]
+            if kind == 'optpos' and v is None:
+                continue
+            if kind in ('pos', 'optpos'):
+                need(n, v, positive=True)
+            elif kind == 'nonneg':
+                need(n, v, nonneg=True)
+            elif kind == 'bgrade':
+                _need_grade_b(n, v)
+            elif kind == 'sgrade':
+                _need_grade_s(n, v)
+            elif kind == 'bolt_d':
+                _need_d(n, v)
+                bound.arguments[n] = int(v)
+            elif isinstance(kind, tuple) and kind[0] == 'range':
+                need(n, v, lo=kind[1], hi=kind[2])
+            elif isinstance(kind, tuple) and kind[0] == 'choices':
+                need(n, v, choices=kind[1])
+        return fn(*bound.args, **bound.kwargs)
+    return w
+
+
+Fv_Rd = guard(Fv_Rd, d='bolt_d', g='bgrade')
+Ft_Rd = guard(Ft_Rd, d='bolt_d', g='bgrade')
+Fp_C = guard(Fp_C, d='bolt_d', g='bgrade')
+Bp_Rd = guard(Bp_Rd, d='bolt_d', tp='pos', s='sgrade')
+weld_fvwd = guard(weld_fvwd, s='sgrade')
+weld_Rd = guard(weld_Rd, a=('range', 3.0, 20.0), L='pos', s='sgrade')       # throat < 3 mm or > 20 mm is outside the practice range of 4.5
+spacing = guard(spacing, d0='pos', t='optpos')
+hole_clearance = guard(hole_clearance, d='pos', kind=('choices', tuple(R['holeClearance'])))
+fjd = guard(fjd, fck=('range', 12.0, 90.0), kj=('range', 0.1, 2.0))
+block_tearing = guard(block_tearing, Ant='pos', Anv='pos', s='sgrade')
+beta_Lf = guard(beta_Lf, Lj='pos', d='pos')
