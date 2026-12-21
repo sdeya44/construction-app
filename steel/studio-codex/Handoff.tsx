@@ -26,6 +26,11 @@ export function Handoff({ api, jointId, doc }: { api: StudioApi; jointId: string
         {['A', 'B', 'C', 'D'].map(s => <option key={s}>{s}</option>)}</select></label>}
       <label>EXC <select value={inp.exc ?? 2} aria-label="קטגוריית ביצוע" onChange={e => { setInp({ ...inp, exc: +e.target.value as 1 | 2 | 3 | 4 }); setRes(null) }}>{[1, 2, 3, 4].map(x => <option key={x} value={x}>EXC{x}</option>)}</select></label>
       <label>Mj עמוד (kN·m) <input type="number" min={0} step="any" value={inp.Mj ?? 0} aria-label="מומנט קורה בחיבור לעמוד בקילוניוטון-מטר" onChange={e => { setInp({ ...inp, Mj: Math.max(0, +e.target.value || 0) }); setRes(null) }}/></label>
+      <label>fck בטון (MPa) <input type="number" min={0} step="any" value={inp.fck ?? 0} aria-label="חוזק בטון fck במגפסקל" onChange={e => { setInp({ ...inp, fck: Math.max(0, +e.target.value || 0) }); setRes(null) }}/></label>
+      <label>N בסיס (kN, מתיחה +) <input type="number" step="any" value={inp.Nb ?? 0} aria-label="כוח צירי בסיס בקילוניוטון" onChange={e => { setInp({ ...inp, Nb: +e.target.value || 0 }); setRes(null) }}/></label>
+      <label>hef עוגנים (מ"מ) <input type="number" min={0} step="any" value={inp.hef ?? 0} aria-label="עומק קבורת עוגנים במילימטר" onChange={e => { setInp({ ...inp, hef: Math.max(0, +e.target.value || 0) }); setRes(null) }}/></label>
+      <label>מרחק לקצה בטון (מ"מ) <input type="number" min={0} step="any" value={inp.cEdge ?? 0} aria-label="מרחק לקצה בטון במילימטר" onChange={e => { setInp({ ...inp, cEdge: Math.max(0, +e.target.value || 0) }); setRes(null) }}/></label>
+      <label><input type="checkbox" checked={inp.cracked ?? true} onChange={e => { setInp({ ...inp, cracked: e.target.checked }); setRes(null) }}/> בטון סדוק</label>
       <button onClick={run}>בדוק והפק דוח</button>
     </div>
     {err && <p role="alert" className="error">{err}</p>}

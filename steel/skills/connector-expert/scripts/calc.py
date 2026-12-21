@@ -51,6 +51,34 @@ def column_web(A, b, tf, tw, r, h, s, Mj_kNm, z, tfb, a, beta=1.0, conn='welded'
     return V, Fc, Ft, F
 def Fp_C_table(d, g): return R['execution']['FpC_kN'][g][str(d)]
 def weld_quality(exc): return R['execution']['weldQuality']['EXC%d' % exc]
+def base_moment_Rd(N, M, FT, FC, zT, zC):
+    """טבלה 6.7, צדדים סימטריים. N>0 מתיחה (N), M (N·mm). מחזיר (MRd, שורה)"""
+    e = math.inf if N == 0 else M / N; inv = lambda z: 0.0 if math.isinf(e) else z / e
+    if N == 0: row = 1 if M >= 0 else 3
+    elif N > 0: row = 1 if e > zT else 3 if e <= -zT else 2
+    else: row = 1 if e <= -zC else 3 if e > zC else 4
+    if row == 1: z = zT + zC; return min(FT * z / (inv(zC) + 1), -FC * z / (inv(zT) - 1)), 1
+    if row == 2: z = 2 * zT; return min(FT * z / (inv(zT) + 1), FT * z / (inv(zT) - 1)), 2
+    if row == 3: z = zC + zT; return min(-FC * z / (inv(zT) + 1), FT * z / (inv(zC) - 1)), 3
+    z = 2 * zC; return min(-FC * z / (inv(zC) + 1), -FC * z / (inv(zC) - 1)), 4
+def fjd(fck, kj=1.0): return 2 / 3 * kj * fck / 1.5   # αcc=1.0, γc=1.5 מומלצים (EN 1992-1-1 לא בקבצים)
+def column_flange_bending(b, tw, tf, r, s, w, Ft_bolt):
+    m = (w - tw) / 2 - .8 * r; e = (b - w) / 2; cp = 2 * math.pi * m; nc = 4 * m + 1.25 * e
+    return t_stub(min(cp, nc), nc, m, e, tf, s, 2 * Ft_bolt)
+def _union(xs, ccr, c):
+    lo, hi = min(xs) - c, max(xs) + c; iv = sorted((max(x - ccr, lo), min(x + ccr, hi)) for x in xs); L = 0.0; cur, end = iv[0]
+    for a, b in iv[1:]:
+        if a > end: L += end - cur; cur = a
+        end = max(end, b)
+    return L + end - cur
+def anchor_tension(d, g, pos, hef, c_edge, cracked, fck, dh=None):
+    """EN 1992-4: פלדה, חרוט בטון, שליפה (אם dh). pos=[(a,p)...]. מחזיר dict ב-N"""
+    As_ = As(d); fyk, fuk = R['bolts']['grades'][g]; gMs = max(1.2 * fuk / fyk, 1.4); gMc = 1.5
+    scr, ccr = 3 * hef, 1.5 * hef; Ac = _union([q[0] for q in pos], ccr, c_edge) * _union([q[1] for q in pos], ccr, c_edge)
+    psi_s = min(1, .7 + .3 * min(c_edge, ccr) / ccr); psi_re = min(1, .5 + hef / 200) if hef < 100 else 1
+    Nc = (8.9 if cracked else 12.7) * math.sqrt(fck) * hef ** 1.5 * Ac / scr ** 2 * psi_s * psi_re / gMc
+    Np = None if not dh else (7.5 if cracked else 10.5) * math.pi / 4 * (dh * dh - d * d) * fck / gMc * len(pos)
+    return {'steel': As_ * fuk / gMs * len(pos), 'cone': Nc, 'pullout': Np}
 if __name__ == '__main__':
     if len(sys.argv) < 2 or sys.argv[1] not in globals(): print('פונקציות:', [k for k, v in globals().items() if callable(v) and not k.startswith('_') and k[0].isupper() or k in ('spacing', 'beta_Lf', 'block_tearing', 't_stub', 'weld_Rd', 'hole_clearance')]); sys.exit(1)
     import inspect

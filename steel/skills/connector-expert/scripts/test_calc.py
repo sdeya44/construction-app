@@ -11,3 +11,14 @@ assert abs(c.Avc_I(5380, 200, 10, 6.5, 18, 190) - 1805) < 1e-9
 V, Fc, Ft, F = c.column_web(5380, 200, 10, 6.5, 18, 190, 'S355', 20, 191.5, 8.5, 5)
 assert abs(V - .9 * 355 * 1805 / math.sqrt(3)) < 1e-6 and Ft is not None and Fc > 0
 assert c.Fp_C_table(16, '8.8') == 88 and c.weld_quality(3) == 'B'
+
+FT, FC, zT, zC = 100e3, 200e3, 150, 95
+assert abs(c.base_moment_Rd(0, 1e6, FT, FC, zT, zC)[0] - 100e3 * 245) < 1e-6
+MR, row = c.base_moment_Rd(50e3, 20e6, FT, FC, zT, zC); assert row == 1 and abs(MR - min(FT * 245 / (95 / 400 + 1), FC * 245 / (1 - 150 / 400))) < 1e-6
+assert c.base_moment_Rd(50e3, 5e6, FT, FC, zT, zC)[1] == 2 and c.base_moment_Rd(-300e3, 20e6, FT, FC, zT, zC)[1] == 4
+assert abs(c.fjd(25) - 2 / 3 * 25 / 1.5) < 1e-12
+mode, F, _ = c.column_flange_bending(200, 6.5, 10, 18, 'S355', 100, c.Ft_Rd(20, '8.8')); assert mode in (1, 2, 3) and F > 0
+
+r = c.anchor_tension(20, '8.8', [(0, 0)], 200, 1e6, True, 25)
+assert abs(r['cone'] - 8.9 * 5 * 200 ** 1.5 / 1.5) < 1e-3 and abs(r['steel'] - 245 * 800 / 1.5) < 1e-3
+assert abs(c.anchor_tension(20, '8.8', [(0, 0), (0, 200)], 150, 1e6, True, 25)['cone'] - 8.9 * 5 * 150 ** 1.5 * (450 + 200) * 450 / 450 ** 2 / 1.5) < 1e-3

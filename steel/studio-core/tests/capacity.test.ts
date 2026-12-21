@@ -122,3 +122,72 @@ describe('EXE דרישות ביצוע EN 1090-2', () => {
   });
 });
 import rules from '../../knowledge/rules.json';
+
+import { baseMomentRd, basePlateChecks, baseFromBuild, fjdOf } from '../basePlate';
+import { buildHandoff } from '../handoff';
+describe('BASE פלטת בסיס §6.2.8', () => {
+  it('BASE-01 טבלה 6.7 ידני: כיפוף טהור ⇒ min(FT,FC)·z; מתיחה+מומנט e>zT ⇒ שורה 1', () => {
+    const FT = 100e3, FC = 200e3, zT = 150, zC = 95;
+    expect(baseMomentRd(0, 1e6, FT, FC, zT, zC).MRd).toBeCloseTo(Math.min(FT, FC) * 245, 3);
+    const r = baseMomentRd(50e3, 20e6, FT, FC, zT, zC); expect(r.row).toBe(1);
+    expect(r.MRd).toBeCloseTo(Math.min(FT * 245 / (95 / 400 + 1), FC * 245 / (1 - 150 / 400)), 3);
+    const r2 = baseMomentRd(50e3, 5e6, FT, FC, zT, zC); expect(r2.row).toBe(2); expect(r2.MRd).toBeCloseTo(FT * 300 / (150 / 100 + 1), 3);
+    const r4 = baseMomentRd(-300e3, 20e6, FT, FC, zT, zC); expect(r4.row).toBe(4); expect(r4.MRd).toBeGreaterThan(0);
+  });
+  it('BASE-02 fjd = (2/3)·kj·fck/1.5; בדיקת בסיס מחזירה 4 שורות וחסם ל-Mj', () => {
+    expect(fjdOf(25)).toBeCloseTo(2 / 3 * 25 / 1.5, 9); expect(fjdOf(25, 2)).toBeCloseTo(2 * fjdOf(25), 9);
+    const col = { h: 190, b: 200, tw: 6.5, tf: 10, r: 18, A: 5380, Wel: 388600 };
+    const r = basePlateChecks({ col, steel: 'S355', tp: 25, bp: 300, hp: 300, fck: 25, anchors: { d: 20, grade: '8.8', nPerSide: 2, zT: 120, m: 30, e: 40 }, weldA: 6, N: -100, M: 10 });
+    expect(r.rows.map((x) => x.id)).toEqual(['base-conc', 'base-flange', 'base-tension', 'base-moment']); for (const x of r.rows) expect(Number.isFinite(x.util)).toBe(true);
+  });
+  it('BASE-03 על מחברי בסיס אמיתיים: חילוץ עוגנים/עמוד או הסבר ברור; הדוח כולל סעיף בסיס כשיש fck', () => {
+    const a = createEngineStudio(memoryStorage()); let tried = 0, ok = 0;
+    for (const j of a.listJoints()) for (const c of a.listConnectors(j.id).filter((x) => x.fits && /base/.test(x.id))) {
+      const d = a.getConnector(c.id)!, h = a.handoff(j.id, d, { steel: 'S355', V: 5, N: 0, category: 'A', fck: 25, Nb: -150, Mj: 10 }); tried++;
+      if (h.markdown.includes('### פלטת בסיס')) ok++; else expect(h.blockers.some((x) => x.includes('פלטת בסיס'))).toBe(true);
+      expect(a.handoff(j.id, d, { steel: 'S355', V: 5, N: 0, category: 'A' }).blockers.some((x) => x.includes('fck'))).toBe(true);
+    }
+    expect(tried).toBeGreaterThan(0); expect(ok).toBeGreaterThan(0); void baseFromBuild; void buildHandoff;
+  });
+});
+
+import { columnFlangeBending, beamFlangeCompression } from '../column';
+describe('FLG כיפוף אגף עמוד §6.2.6.4', () => {
+  it('FLG-01 ידני HEA200: w=100,m=(100-6.5)/2-14.4=32.35,e=50; T-stub מצב/F לפי טבלה 6.2', () => {
+    const col = { h: 190, b: 200, tw: 6.5, tf: 10, r: 18, A: 5380 }, Ft = boltFt(20, '8.8'), r = columnFlangeBending(col, 'S355', 100, Ft, 50e3);
+    expect(typeof r).toBe('object'); if (typeof r === 'string') return;
+    const m = 32.35, e = 50, nc = 4 * m + 1.25 * e, cp = 2 * Math.PI * m, M1 = 0.25 * Math.min(nc, cp) * 100 * 355, M2 = 0.25 * nc * 100 * 355, n = Math.min(e, 1.25 * m);
+    const F = Math.min(4 * M1 / m, (2 * M2 + n * 2 * Ft) / (m + n), 2 * Ft); expect(r.capacity).toBeCloseTo(F / 1000, 1);
+    expect(typeof columnFlangeBending(col, 'S355', 400, Ft, 1)).toBe('string'); // e<0
+  });
+  it('FLG-02 אגף קורה: Wel·fy/(h-tf); דוח עם Mj מכיל כיפוף אגף עמוד ודחיסת אגף קורה', () => {
+    expect(beamFlangeCompression(200, 8.5, 194100, 'S355', 1000).capacity).toBeCloseTo(194100 * 355 / (200 - 8.5) / 1000, 1);
+    const a = createEngineStudio(memoryStorage()); let seen = false;
+    for (const j of a.listJoints()) { if (!j.host || !/^HE/.test(j.host.profile)) continue; const c = a.listConnectors(j.id).find((x) => x.fits && x.id === 'lib-flush-end'); if (!c) continue;
+      const h = a.handoff(j.id, a.getConnector(c.id)!, { steel: 'S355', V: 5, N: 0, category: 'A', Mj: 20 });
+      expect(h.markdown).toContain('אגף עמוד בכיפוף'); expect(h.markdown).toContain('אגף וווב קורה בדחיסה'); seen = true; break; }
+    expect(seen).toBe(true);
+  });
+});
+
+import { anchorTensionRd } from '../basePlate';
+describe('ANC עוגנים EN 1992-4', () => {
+  it('ANC-01 עוגן בודד ללא קצה, cracked: NRd,c = 8.9·√25·200^1.5/1.5; פלדה 8.8: As·fuk/1.5 (γMs=1.2·800/640=1.5)', () => {
+    const r = anchorTensionRd({ d: 20, grade: '8.8', pos: [{ a: 0, p: 0 }], hef: 200, cEdge: 1e6, cracked: true, fck: 25 });
+    expect(r.Ncone).toBeCloseTo(8.9 * 5 * 200 ** 1.5 / 1.5, 3); expect(r.Nsteel).toBeCloseTo(245 * 800 / 1.5, 3); expect(r.gMs).toBeCloseTo(1.5, 9); expect(r.Ac / r.Ac0).toBeCloseTo(1, 9);
+  });
+  it('ANC-02 קבוצה של 2 עוגנים במרווח s≤scr: Ac = (scr+s)·scr; קצה c<ccr מקטין ψs; hef<100 מפעיל ψre', () => {
+    const hef = 150, scr = 450, s = 200, r = anchorTensionRd({ d: 20, grade: '8.8', pos: [{ a: 0, p: 0 }, { a: 0, p: s }], hef, cEdge: 1e6, cracked: true, fck: 25 });
+    expect(r.Ac).toBeCloseTo((scr + s) * scr, 6);
+    const e = anchorTensionRd({ d: 20, grade: '8.8', pos: [{ a: 0, p: 0 }], hef, cEdge: 100, cracked: true, fck: 25 }); expect(e.psi.s).toBeCloseTo(0.7 + 0.3 * 100 / 225, 9); expect(e.Ac).toBeCloseTo(200 * 200, 6); // cEdge אחיד מכל ארבעת הצדדים: [-100,100] בכל ציר
+    expect(anchorTensionRd({ d: 20, grade: '8.8', pos: [{ a: 0, p: 0 }], hef: 80, cEdge: 1e6, cracked: true, fck: 25 }).psi.re).toBeCloseTo(0.9, 9);
+    expect(anchorTensionRd({ d: 20, grade: '8.8', pos: [{ a: 0, p: 0 }], hef: 200, cEdge: 1e6, cracked: true, fck: 25, dh: 40 }).Npull).toBeCloseTo(7.5 * Math.PI / 4 * (40 * 40 - 400) * 25 / 1.5, 3);
+  });
+  it('ANC-03 בדוח בסיס עם hef ו-cEdge: שורות עוגנים; בלעדיהם הערת "לא נבדק"', () => {
+    const a = createEngineStudio(memoryStorage()); let seen = false;
+    for (const j of a.listJoints()) { const c = a.listConnectors(j.id).find((x) => x.fits && x.id === 'lib-base-plate'); if (!c) continue; const d = a.getConnector(c.id)!;
+      const w = a.handoff(j.id, d, { steel: 'S355', V: 5, N: 0, category: 'A', fck: 25, Nb: -50, Mj: 20, hef: 250, cEdge: 150, cracked: true }), n = a.handoff(j.id, d, { steel: 'S355', V: 5, N: 0, category: 'A', fck: 25, Nb: -50, Mj: 20 });
+      expect(w.markdown).toContain('חרוט בטון'); expect(w.markdown).toContain('כשל פלדה'); expect(n.markdown).not.toContain('חרוט בטון'); expect(n.markdown).toContain('לא הוזנו hef'); seen = true; break; }
+    expect(seen).toBe(true);
+  });
+});

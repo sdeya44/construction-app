@@ -3,7 +3,7 @@
  * קלט: מומנט מחבר ומידות. טרום-תכן; הנחות מפורטות ב-rules.json (columnWeb.toolSimplifications).
  */
 import rules from '../knowledge/rules.json';
-import type { SteelName } from './capacity';
+import { tStubRd, type SteelName } from './capacity';
 
 const R = rules as any;
 export interface IDims { h: number; b: number; tw: number; tf: number; r: number; A: number }
@@ -33,4 +33,17 @@ export function columnChecks(i: ColInput): { rows: ColRow[]; notes: string[] } {
     rows.push({ id: 'col-web-tens', label: 'ווב עמוד במתיחה רוחבית (מרותך)', ref: 'EN 1993-1-8 §6.2.6.3 (6.15)–(6.16)', demand: kN(F), capacity: kN(Ft), util: F / Ft, note: `beff,t=${bT.toFixed(1)}, ω=${omT.toFixed(3)}` });
   } else notes.push('מתיחת ווב/כיפוף אגף עמוד במחבר ברגים נבדקים דרך T-stub של אגף העמוד (§6.2.6.4) — לא חושב אוטומטית כאן');
   return { rows, notes };
+}
+
+/** כיפוף אגף עמוד מכורס לא מוקשח, חיבור ברגים (EN 1993-1-8 §6.2.6.4.1): שורת 2 ברגים פנימית, T-stub לפי טבלאות 6.2 ו-6.4 */
+export function columnFlangeBending(c: IDims, steel: SteelName, w: number, boltFt: number, Fd: number): ColRow | string {
+  const m = (w - c.tw) / 2 - 0.8 * c.r, e = (c.b - w) / 2;
+  if (!(m > 0) || !(e > 0)) return `גאומטריית אגף לא תקפה (m=${m.toFixed(1)}, e=${e.toFixed(1)}) — מכוון ברגים רחב/צר מדי לעמוד`;
+  const cp = 2 * Math.PI * m, nc = 4 * m + 1.25 * e, T = tStubRd(Math.min(cp, nc), nc, m, e, c.tf, steel, 2 * boltFt);
+  return { id: 'col-flange-bend', label: `אגף עמוד בכיפוף (T-stub, מצב ${T.mode})`, ref: 'EN 1993-1-8 §6.2.6.4.1, טבלאות 6.2 ו-6.4', demand: Math.round(Fd / 10) / 100, capacity: Math.round(T.F / 10) / 100, util: Fd / T.F, note: `w=${w.toFixed(0)}, m=${m.toFixed(1)}, e=${e.toFixed(1)}, leff1=${Math.min(cp, nc).toFixed(0)}, leff2=${nc.toFixed(0)} (שורה פנימית, 2 ברגים)` };
+}
+/** אגף קורה ווב בדחיסה (§6.2.6.7): Fc,fb,Rd = Mc,Rd/(h-tfb), Mc,Rd=Wel·fy/γM0 (שמרני) */
+export function beamFlangeCompression(h: number, tfb: number, Wel: number, steel: SteelName, Fd: number): ColRow {
+  const F = Wel * R.steel.grades[steel].fy / R.gamma.gM0 / (h - tfb);
+  return { id: 'beam-flange-comp', label: 'אגף וווב קורה בדחיסה', ref: 'EN 1993-1-8 §6.2.6.7', demand: Math.round(Fd / 10) / 100, capacity: Math.round(F / 10) / 100, util: Fd / F, note: 'Wel (שמרני)' };
 }
