@@ -28,3 +28,4 @@ V0 = 1.7 * 20 ** .1 * 200 ** (.1 * .1 ** .2) * 5 * 200 ** 1.5; assert abs(r['edg
 assert abs(c.anchor_interaction(.6, .8, .5, .5)['steel'] - 1) < 1e-9 and abs(c.anchor_interaction(0, 0, .9, .3)['conc'] - min(.9 ** 1.5 + .3 ** 1.5, 1)) < 1e-9
 _b = c.base_shear(1e5, 20, '8.8', 4, True); assert abs(_b['Ff'] - 2e4) < 1e-9 and abs(_b['total'] - (2e4 + 4 * min(.6 * 800 * 245 / 1.25, (.44 - .0003 * 640) * 800 * 245 / 1.25))) < 1e-6
 assert c.anchor_blowout(20, 40, [0], 200, 120, 25, True) is None and abs(c.anchor_blowout(20, 40, [0], 200, 80, 25, True) - 8.7 * 80 * math.sqrt(math.pi / 4 * 1200) * 5 / 1.5) < 1e-3
+assert abs(c.fatigue('bolt_shear', 50) - 50 / (100 / 1.15)) < 1e-9 and abs(c.fatigue('weld_root', 18, gMf=1.0) - .5) < 1e-9 and abs(c.fatigue('bolt_tension', 25, d=36) - 25 / (50 * (30 / 36) ** .25 / 1.15)) < 1e-9

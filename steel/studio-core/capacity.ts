@@ -13,8 +13,9 @@ export interface CapacityInput {
   /** מומנט בטווח מישור קבוצת הברגים (kN·m); 0 = ללא */ M?: number
   /** הפלטה מתכופפת תחת מתיחת הברגים (פלטת קצה/אגף): מפעיל T-stub */ plateBending?: boolean
   category: 'A' | 'B' | 'C'; frictionClass?: 'A' | 'B' | 'C' | 'D';
+  /** עייפות EN 1993-1-9: טווחי כוח שקולים ל-2·10^6 מחזורים (kN, שיא-לשיא), γMf (טבלה 3.1), γFf */ fatigue?: { dV: number; dN: number; gammaMf?: number; gammaFf?: number };
 }
-export interface CapRow { id: string; label: string; ref: string; demand: number; capacity: number; util: number; unit: 'kN' | 'kN/bolt'; note?: string }
+export interface CapRow { id: string; label: string; ref: string; demand: number; capacity: number; util: number; unit: 'kN' | 'kN/bolt' | 'MPa'; note?: string }
 export interface CapacityResult { rows: CapRow[]; maxUtil: number; ok: boolean; assumptions: string[]; notChecked: string[]; warnings: string[]; verifiedRules: boolean }
 
 const kN = (n: number) => Math.round((n / 1000) * 100) / 100;
@@ -62,8 +63,8 @@ export function capacityCheck(b: BuildDTO, inp: CapacityInput): CapacityResult {
   ];
   const notChecked = [
     'מעיכה בחתכי פרופיל (עמוד/קורה/אלכסון) — מרחקי קצה בפרופיל לא מחושבים',
-    'Block tearing בקבוצות ברגים ביותר משורה אחת; שחיקת שטח נטו של האלמנטים (§3.10)', 'T-stub: אפקט קבוצת שורות, לוחות גיבוי וצלעות, ועומס מומנט (רק N)',
-    'אקסצנטריות וחלוקת עומס בריתוכים (מומנט בריתוך)', 'עייפות (EN 1993-1-9)', 'בדיקות אלמנט: עמוד/קורה (צוואר, ווב, אגף מקומי), ייצוב פלטות',
+    'Block tearing באלמנטי הפרופיל (קורה/עמוד); כיוון הכוח מניח מקביל לציר הארוך של הקבוצה', 'T-stub: אפקט קבוצת שורות, לוחות גיבוי וצלעות, ועומס מומנט (רק N)',
+    'אקסצנטריות וחלוקת עומס בריתוכים (מומנט בריתוך)', 'בדיקות אלמנט: עמוד/קורה (צוואר, ווב, אגף מקומי), ייצוב פלטות',
     'ביטון/עיגון בבסיסי עמודים (EN 1992-4)', 'קטגוריית ביצוע (EXC) ודרישות EN 1090-2', 'הנספח הלאומי ת"י 1225 (לא זמין — נעשה שימוש בערכים המומלצים של EN)',
   ];
   if (!n && !b.welds.length) warnings.push('אין ברגים וריתוכים לבדיקה');
@@ -127,7 +128,23 @@ export function capacityCheck(b: BuildDTO, inp: CapacityInput): CapacityResult {
     if (hs.length < 2 || V <= 0) continue;
     const pl = b.plates.find((x) => x.id === hs[0].plateId)!, t = hs[0].t, d0 = hs[0].d0;
     const us = hs.map((h) => h.u), vs = hs.map((h) => h.v), spanU = Math.max(...us) - Math.min(...us), spanV = Math.max(...vs) - Math.min(...vs);
-    const axis = spanV >= spanU ? 'v' : 'u'; if (Math.min(spanU, spanV) > 0.5) { notChecked.push(`Block tearing בפלטה ${pl.name}: קדחים ביותר משורה אחת — לא נבדק אוטומטית`); continue; }
+    const axis = spanV >= spanU ? 'v' : 'u';
+    if (Math.min(spanU, spanV) > 0.5) { // רב-שורתי: שני גושים אפשריים (מינימום) — §3.10.2 מש' 3.10 (אקסצנטרי, שמרני)
+      const al = hs.map((h) => (axis === 'v' ? h.v : h.u)), pe = hs.map((h) => (axis === 'v' ? h.u : h.v)), pA = pl.poly.map((q) => (axis === 'v' ? q[1] : q[0])), pP = pl.poly.map((q) => (axis === 'v' ? q[0] : q[1]));
+      const aLo = Math.min(...al), aHi = Math.max(...al), pLo = Math.min(...pe), pHi = Math.max(...pe), spanA = aHi - aLo, spanP = pHi - pLo;
+      const cnt = (arr: number[], v: number) => arr.filter((x) => Math.abs(x - v) < 0.5).length, nLo = cnt(pe, pLo), nHi = cnt(pe, pHi);
+      const eLoA = aLo - Math.min(...pA), eHiA = Math.max(...pA) - aHi, ePLo = pLo - Math.min(...pP), ePHi = Math.max(...pP) - pHi, cands: { Rd: number; d: string }[] = [];
+      for (const [end, eEndA, endV] of [['נמוך', eLoA, aLo], ['גבוה', eHiA, aHi]] as const) {
+        const nEnd = cnt(al, endV), Ls = spanA + eEndA, shear = (nL: number) => t * (Ls - (nL - 0.5) * d0);
+        const AntA = t * (spanP - (nEnd - 1) * d0), AnvA = shear(nLo) + shear(nHi); // גוש סימטרי: שני פני גזירה
+        if (AntA > 0 && AnvA > 0) cands.push({ Rd: blockTearingRd(AntA, AnvA, inp.steel, true), d: `קצה ${end}, 2 פני גזירה` });
+        for (const [nL, eP, side] of [[nLo, ePHi, 'נמוך'], [nHi, ePLo, 'גבוה']] as const) { // פן גזירה אחד, מתיחה עד קצה הפלטה
+          const Ant1 = t * (spanP + eP - (nEnd - 0.5) * d0), Anv1 = shear(nL); if (Ant1 > 0 && Anv1 > 0) cands.push({ Rd: blockTearingRd(Ant1, Anv1, inp.steel, true), d: `קצה ${end}, פן גזירה ${side}` });
+        }
+      }
+      if (!cands.length) { warnings.push(`Block tearing ${pl.name}: שטח נטו ≤ 0`); continue; }
+      const m = cands.reduce((a, c) => (c.Rd < a.Rd ? c : a)); rows.push({ id: `block-${pl.id}`, label: `Block tearing רב-שורתי — ${pl.name} (${hs.length} קדחים)`, ref: "EN 1993-1-8 §3.10.2 מש' 3.10", demand: kN(V), capacity: kN(m.Rd), util: V / m.Rd, unit: 'kN', note: `הקובע: ${m.d}; V מקביל לציר הארוך (הנחה), נבדקו שני קצוות וגושים` }); continue;
+    }
     const along = hs.map((h) => (axis === 'v' ? h.v : h.u)), perp = (axis === 'v' ? us[0] : vs[0]);
     const pAll = pl.poly.map((q) => (axis === 'v' ? q[1] : q[0])), pPerp = pl.poly.map((q) => (axis === 'v' ? q[0] : q[1]));
     const eEnd = Math.min(Math.min(...along) - Math.min(...pAll), Math.max(...pAll) - Math.max(...along));
@@ -176,6 +193,23 @@ export function capacityCheck(b: BuildDTO, inp: CapacityInput): CapacityResult {
     const F = Math.hypot(V, N);
     rows.push({ id: 'weld-total', label: `ריתוכי פינה (${b.welds.length}) — ${inp.steel}`, ref: 'EN 1993-1-8 §4.5.3.3, §4.5.1', demand: kN(F), capacity: kN(cap), util: cap > 0 ? F / cap : Infinity, unit: 'kN', note: short ? `${short} תפרים קצרים מ-max(30,6a) לא נספרו` : undefined });
   }
+  // עייפות EN 1993-1-9 (8.2): γFf·Δ/(Δc/γMf) ≤ 1; טווחים שקולים ל-2·10^6 (המשתמש מספק; ספקטרום/ספירת מחזורים לא מחושבים)
+  if (inp.fatigue && (inp.fatigue.dV > 0 || inp.fatigue.dN > 0)) {
+    const { dV, dN } = inp.fatigue, gMf = inp.fatigue.gammaMf ?? 1.15, gFf = inp.fatigue.gammaFf ?? 1, fy = R.steel.grades[inp.steel].fy;
+    const add = (id: string, label: string, ref: string, d: number, dc: number, lim: number, note: string) => rows.push({ id, label, ref, demand: Math.round(d * 10) / 10, capacity: Math.round(dc / gMf * 10) / 10, util: Math.max(gFf * d / (dc / gMf), d > lim ? Infinity : 0), unit: 'MPa', note: `Δ${dc === 100 || dc === 80 ? 'τ' : 'σ'}c=${dc}, γMf=${gMf}, γFf=${gFf}; ${note}` });
+    const fat = R.fatigue; const byD = new Map<number, number>(); for (const x of bolts) byD.set(x.d, (byD.get(x.d) ?? 0) + 1);
+    for (const [d, cnt] of byD) {
+      const As = R.boltAs.values[d]; if (!As) continue;
+      if (dV > 0) add(`fat-bolt-shear-${d}`, `עייפות ברגים בגזירה M${d}`, 'EN 1993-1-9 טבלה 8.1 פרט 15', dV * 1000 / (cnt * Math.PI * d * d / 4), fat.boltShear.dc, 1.5 * fy / Math.sqrt(3), 'שטח שוק, מישור גזירה אחד לכל בורג (שמרני), תבריג מחוץ למישור הגזירה');
+      if (dN > 0) { const ks = d > 30 ? (30 / d) ** 0.25 : 1; add(`fat-bolt-tens-${d}`, `עייפות ברגים במתיחה M${d}`, 'EN 1993-1-9 טבלה 8.1 פרט 14', dN * 1000 / (cnt * As), fat.boltTension.dc * ks, 1.5 * fy, `As; ללא כוחות פריינג/כיפוף (חובה להוסיף); ks=${ks.toFixed(2)}`); }
+    }
+    if (b.welds.length) {
+      let aL = 0; for (const w of b.welds) { const le = w.length - 2 * w.a; if (le > 0) aL += w.a * le; }
+      if (aL > 0 && dV > 0) add('fat-weld-shear', 'עייפות ריתוכי פינה (גזירה בצוואר)', 'EN 1993-1-9 טבלה 8.5 פרטים 8/9', dV * 1000 / aL, fat.weldShear.dc, 1.5 * fy / Math.sqrt(3), 'חלוקה אחידה על כל התפרים (ללא אקסצנטריות/ריכוזי מאמץ בקצות תפר)');
+      if (aL > 0 && dN > 0) add('fat-weld-root', 'עייפות ריתוכי פינה (כשל שורש, מתיחה)', 'EN 1993-1-9 טבלה 8.5 פרט 3 (36*)', dN * 1000 / aL, fat.weldRoot.dc, 1.5 * fy, 'שמרני: כל N כמאמץ צוואר');
+    }
+    notChecked.push('עייפות: פלטות ופרופילים (מאמץ נומינלי בחתך נטו, קטגוריות 8.1/8.4) לא נבדקו; טווחים שקולים 2·10^6 מוזנים ידנית (λ ו-Palmgren-Miner לא מחושבים)');
+  } else notChecked.push('עייפות (EN 1993-1-9) לא נבדקה: לא הוזנו טווחי עומס');
   const maxUtil = rows.reduce((m, r) => Math.max(m, r.util), 0);
   return { rows, maxUtil, ok: rows.length > 0 && maxUtil <= 1 && !warnings.length, assumptions, notChecked, warnings, verifiedRules: true };
 }

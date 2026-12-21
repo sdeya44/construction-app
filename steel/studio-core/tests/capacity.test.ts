@@ -242,4 +242,25 @@ describe('ANC עוגנים EN 1992-4', () => {
       expect(w.markdown).toContain('גזירה בבסיס: חיכוך + עוגנים'); expect(w.markdown).toContain('blow-out'); expect(w.markdown).toContain('גזירה עם זרוע'); seen = true; break; }
     expect(seen).toBe(true);
   });
+  it('FAT-01 עייפות: ברגים בגזירה Δτ=ΔV/(n·πd²/4) מול 100/γMf; מתיחה ΔN/(n·As) מול 50/γMf; ריתוך ΔV/Σ(a·le) מול 80/γMf; בלי קלט — "לא נבדקה"', () => {
+    const a = createEngineStudio(memoryStorage()); let seen = false;
+    for (const j of a.listJoints()) { const c = a.listConnectors(j.id).find((x) => x.fits && x.id === 'lib-fin-web'); if (!c) continue; const b = a.build(j.id, a.getConnector(c.id)!);
+      const bolts = b.bolts.filter((x) => !x.anchor), n = bolts.length, d = bolts[0].d, As = { 12: 84.3, 16: 157, 20: 245, 24: 353 }[d as 12 | 16 | 20 | 24]!;
+      const r = capacityCheck(b, { steel: 'S355', V: 20, N: 0, category: 'A', fatigue: { dV: 30, dN: 10, gammaMf: 1.15 } }), sh = r.rows.find((x) => x.id === `fat-bolt-shear-${d}`)!, te = r.rows.find((x) => x.id === `fat-bolt-tens-${d}`)!, w = r.rows.find((x) => x.id === 'fat-weld-shear')!;
+      expect(sh.demand).toBeCloseTo(Math.round(30000 / (n * Math.PI * d * d / 4) * 10) / 10, 6); expect(sh.capacity).toBeCloseTo(Math.round(100 / 1.15 * 10) / 10, 6); expect(sh.util).toBeCloseTo(30000 / (n * Math.PI * d * d / 4) / (100 / 1.15), 6);
+      expect(te.util).toBeCloseTo(10000 / (n * As) / (50 / 1.15), 6);
+      const aL = b.welds.reduce((s2, x) => s2 + (x.length - 2 * x.a > 0 ? x.a * (x.length - 2 * x.a) : 0), 0); expect(w.util).toBeCloseTo(30000 / aL / (80 / 1.15), 6);
+      expect(capacityCheck(b, { steel: 'S355', V: 20, N: 0, category: 'A' }).notChecked.some((x) => x.includes('עייפות (EN 1993-1-9) לא נבדקה'))).toBe(true); seen = true; break; }
+    expect(seen).toBe(true);
+  });
+  it('BLK-01 block tearing רב-שורתי: נבדק במחבר עם קבוצת ברגים דו-ממדית; הקיבולת חיובית וקטנה או שווה לגוש סימטרי בקצה אחד לפי חישוב ידני מהגיאומטריה', async () => {
+    const { holeGeometry } = await import('../audit'); const a = createEngineStudio(memoryStorage()); let seen = 0;
+    for (const j of a.listJoints()) for (const c of a.listConnectors(j.id).filter((x) => x.fits)) { const b = a.build(j.id, a.getConnector(c.id)!), r = capacityCheck(b, { steel: 'S355', V: 50, N: 0, category: 'A' }), row = r.rows.find((x) => x.id.startsWith('block-') && x.label.includes('רב-שורתי')); if (!row) continue;
+      const g = holeGeometry(b), pid = row.id.slice(6), hs = g.filter((x) => x.plateId === pid), pl = b.plates.find((x) => x.id === pid)!, t = hs[0].t, d0 = hs[0].d0;
+      const us = hs.map((h) => h.u), vs = hs.map((h) => h.v), axisV = Math.max(...vs) - Math.min(...vs) >= Math.max(...us) - Math.min(...us), al = hs.map((h) => (axisV ? h.v : h.u)), pe = hs.map((h) => (axisV ? h.u : h.v));
+      const pA = pl.poly.map((q) => (axisV ? q[1] : q[0])), cnt = (arr: number[], v: number) => arr.filter((x) => Math.abs(x - v) < 0.5).length, pLo = Math.min(...pe), pHi = Math.max(...pe), aLo = Math.min(...al), aHi = Math.max(...al);
+      const sym = (endV: number, eEnd: number) => { const Ls = aHi - aLo + eEnd, sh = (nL: number) => t * (Ls - (nL - 0.5) * d0); return blockTearingRd(t * (pHi - pLo - (cnt(al, endV) - 1) * d0), sh(cnt(pe, pLo)) + sh(cnt(pe, pHi)), 'S355', true); };
+      const lo = sym(aLo, aLo - Math.min(...pA)), hi = sym(aHi, Math.max(...pA) - aHi); expect(row.capacity).toBeGreaterThan(0); expect(row.capacity * 1000).toBeLessThanOrEqual(Math.min(lo, hi) + 20); seen++; }
+    expect(seen).toBeGreaterThan(0);
+  });
 });

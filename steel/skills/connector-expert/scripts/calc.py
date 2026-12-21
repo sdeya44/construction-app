@@ -110,6 +110,10 @@ def base_shear(Nc, d, g, n_tot, fits):
     fyb, fub = R['bolts']['grades'][g]; A = As(d); F1 = Fv_Rd(d, g)
     F2 = (.44 - .0003 * min(max(fyb, 235), 640)) * fub * A / 1.25; Fvb = min(F1, F2); Ff = .2 * max(0, Nc)
     return {'Ff': Ff, 'Fvb': Fvb, 'total': Ff + (n_tot * Fvb if fits else 0)}
+def fatigue(kind, delta, gMf=1.15, gFf=1.0, d=None):
+    """EN 1993-1-9 (8.2): kind bolt_shear|bolt_tension|weld_shear|weld_root; delta = טווח מאמץ שקול 2e6 (MPa). מחזיר ניצולת"""
+    F = R['fatigue']; dc = {'bolt_shear': F['boltShear']['dc'], 'bolt_tension': F['boltTension']['dc'] * (min(1, (30 / d) ** .25) if d else 1), 'weld_shear': F['weldShear']['dc'], 'weld_root': F['weldRoot']['dc']}[kind]
+    return gFf * delta / (dc / gMf)
 if __name__ == '__main__':
     if len(sys.argv) < 2 or sys.argv[1] not in globals(): print('פונקציות:', [k for k, v in globals().items() if callable(v) and not k.startswith('_') and k[0].isupper() or k in ('spacing', 'beta_Lf', 'block_tearing', 't_stub', 'weld_Rd', 'hole_clearance')]); sys.exit(1)
     import inspect
