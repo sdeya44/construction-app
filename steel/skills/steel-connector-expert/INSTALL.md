@@ -1,4 +1,4 @@
-# התקנה ושימוש — STEEL CONNECTOR EXPERT v4
+# התקנה ושימוש — STEEL CONNECTOR EXPERT V4.1
 
 ## 1. דרישות
 | רכיב | חובה? | מה קורה בלעדיו |
@@ -11,8 +11,10 @@
 
 ## 2. הפעלה
 ```bash
-unzip STEEL-CONNECTOR-EXPERT-V4.zip && cd steel-connector-expert/scripts
-python3 -B run_all_tests.py            # 16 סוויטות; ~5 דקות; "ALL PASS" רק אם כולן עברו
+unzip STEEL-CONNECTOR-EXPERT-V4.1.zip && cd steel-connector-expert/scripts
+python3 -B envcheck.py                 # קודם: FULL / LIMITED_NO_KERNEL / KERNEL_FAULTY (קוד יציאה 0/1/2)
+python3 -B run_all_tests.py            # 21 סוויטות; "ALL PASS" רק אם כולן עברו
+python3 -B v41_differential.py <V4_scripts> .   # הוכחת לפני/אחרי מול V4 (דורש עותק של V4)
 python3 -B mutation_check.py           # בדיקת חוזק הבדיקות (הזרקת פגמים); ~30 דקות. ארגומנט: V = רק מוטציות v4
 python3 -B new_connectors.py           # מחברים חדשים -> ../references/new_connectors/*.json
 ```
@@ -42,8 +44,16 @@ res = C.solve(problem); C.repair(problem); C.change(problem, 'd', 20)
 ```
 סטטוסים: `GEOMETRY_OK` (גאומטריה נקייה), `PASS_CHECKED_ONLY` (גם חוזק של מה שנבדק עבר), `FAIL`, `BLOCKED`. **אין "אושר".**
 
-## 4. בדיקת שיחה נקייה (קבוצה G — לא בוצעה, יש להריץ ידנית)
+## 4. בדיקת שיחה נקייה (קבוצה G — `PENDING_EXTERNAL_TEST`, לא בוצעה; התסריט ב-`G_ACCEPTANCE_TEST.md`, הקריטריונים ב-`G_ACCEPTANCE_CRITERIA.md`)
 1. פתח שיחה חדשה ללא היסטוריה; טען את הסקיל מ-ZIP.
 2. בקש: "תכנן מחבר בין שני אלכסוני FL80x10 לכנף עליונה של HEB300, זוויות 30° ו-50° במרחב, ואמת אותו."
 3. קריטריונים: המודל בונה בלי תבנית; מציין `volume_exact`; מציג `not_checked`; מזכיר את ת"י 1225; לא כותב "אושר".
 4. שנה זווית ובקש תיקון; ודא שערך נעול לא משתנה; הכנס בעיה סותרת (a=14, t=6 נעולים) וודא "אין פתרון" ולא מחבר שגוי.
+
+## 5. מצבי סביבה (V4.1)
+| מצב `envcheck` | משמעות |
+|---|---|
+| FULL | גרעין Open CASCADE עבר את בדיקת הידועים: אימות נפח מדויק זמין |
+| LIMITED_NO_KERNEL | אין `cadquery-ocp`: דגימה בלבד (`volume_exact=False`), `exact=True` נחסם |
+| KERNEL_FAULTY | הגרעין קיים אך נכשל בבדיקה: מטופל כבלתי זמין, לא סומכים על תוצאותיו |
+| BROKEN | חסר רכיב חובה |

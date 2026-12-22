@@ -367,8 +367,12 @@ class SlotAndKernel(unittest.TestCase):
         P = v['world'].parts['P1']
         self.assertTrue(all(h.get('sl') for h in P.holes))
         h0 = P.holes[0]
-        self.assertTrue(P.in_hole(h0['u'] + (h0['sl'] - h0['d']) / 2, h0['v']))              # inside the slot end
-        self.assertFalse(P.in_hole(h0['u'] + h0['sl'] / 2 + 1.0, h0['v']))                    # just outside
+        e = (h0['sl'] - h0['d']) / 2
+        self.assertTrue(e > 1.0)
+        self.assertTrue(P.in_hole(h0['u'] + e + h0['d'] / 2 - 0.5, h0['v']))                  # inside the slot end, but OUTSIDE a round hole of the same diameter
+        self.assertTrue(P.in_hole(h0['u'] - e - h0['d'] / 2 + 0.5, h0['v']))
+        self.assertFalse(P.in_hole(h0['u'] + h0['sl'] / 2 + 1.0, h0['v']))                    # just outside the slot
+        self.assertFalse(P.in_hole(h0['u'], h0['v'] + h0['d'] / 2 + 1.0))                     # slot is not wider than d
         self.assertEqual(v['errors'], [])
 
     def test_exact_kernel_and_sampled_agree_on_the_valid_cases(self):

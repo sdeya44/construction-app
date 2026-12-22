@@ -56,14 +56,32 @@ M = [
  ('world3d.py', "        if b['length'] - last < need - 0.5:", "        if False:", 'V2 no shank room for washer/nut/thread (defect 1)'),
  ('world3d.py', "dd > clr + 1e-6:", "dd > clr + 1e6:", 'V3 hole clearance vs axis offset not checked (defect 2)'),
  ('world3d.py', "            if any(P.in_void(q) or P.clipped(q) for q in rim):", "            if False:", 'V4 cut removing hole material not detected (defect 3)'),
- ('shed_core.py', "            if (k in INTEGER_PARAMS or k.startswith('n:')) and abs(v - round(v)) > 1e-9:", "            if False:", 'V5 non-integer bolt count accepted by builders (defect 5)'),
+ ('shed_core.py', "                if abs(v - round(v)) > 1e-9:\n                    raise ParamError(f'{k}={v} must be a whole number (a count of bolts/rows)')\n", "                pass\n", 'V5 non-integer bolt count accepted by builders (defect 5)'),
  ('cdl.py', "'code': 'NOT_INTEGER'", "'code': 'NOT_INTEGER_DISABLED_' if False else 'X'", 'V6 NOT_INTEGER code renamed (cdl integer check)'),
  ('occ_engine.py', "            if v > vol_tol:\n                issues.append({'severity': 'error', 'code': 'EXACT_CLASH'", "            if v > 1e12:\n                issues.append({'severity': 'error', 'code': 'EXACT_CLASH'", 'V7 exact clash threshold disabled (defect 7)'),
  ('world3d.py', "        if abs(det - 1.0) > 1e-6 or any(", "        if False and any(", 'V8 transform accepts a reflection / non-rotation'),
  ('profiles.py', "'c'", "'cc'", 'V9 C profile family broken (defect 6)'),
  ('constraints.py', "    if v.get('locked') is not None and v['locked'] != value:", "    if False:", 'V10 a locked value can be changed by change()'),
- ('constraints.py', "    core = [c['id'] for c in cons]\n    for cid in list(core):\n        rest = [x for x in core if x != cid]\n        if not feasible(rest):\n            core = rest", "    core = [c['id'] for c in cons]", 'V11 conflict core not minimised'),
+ ('constraints.py', "    for cid in list(core):\n        rest = [x for x in core if x != cid]\n        if not feasible(rest):\n            core = rest", "    pass", 'V11 conflict core not minimised'),
  ('repair3d.py', "    names = [k for k in cur if k not in locked and (free is None or k in free)]", "    names = [k for k in cur if (free is None or k in free)]", 'V12 repair moves locked parameters'),
+ # ---- V4.1 (U*): each one re-introduces a defect that V4.1 fixed; the V4.1 suites must fail
+ ('constraints.py', "    n = int(math.floor((hi - lo) / st + 1e-9))", "    n = int(round((hi - lo) / st)); hi = lo + st * n", 'UC1 stepped grid may exceed hi again (V4 defect)'),
+ ('constraints.py', "            elif not in_domain(v, sol[v['name']]):", "            elif False:", 'UC2 solution verification ignores the domain'),
+ ('constraints.py', "            if st == 'F':\n                continue", "            if st == 'F' and False:\n                continue", 'UC3 interval refutation of boxes switched off'),
+ ('constraints.py', "R['proven_infeasible'] = (not R['sols']) and (not R['incomplete']) and R['eval_errors'] == 0 and R['unresolved'] == 0", "R['proven_infeasible'] = (not R['sols'])", 'UC4 infeasibility claimed without proof'),
+ ('loadmatch.py', "    rep['blocked'] = any(i['severity'] == 'error' for i in rep['issues'])", "    rep['blocked'] = False", 'UL1 load matching never blocks'),
+ ('loadmatch.py', "        if key not in req:\n            h = _hint(key, req)\n            rep['unknown'].append(key)", "        if key not in req:\n            continue\n            h = _hint(key, req)\n            rep['unknown'].append(key)", 'UL2 unknown load id silently ignored (D01 defect)'),
+ ('loadmatch.py', "        if key not in loads:\n            rep['missing'].append(key)", "        if key not in loads:\n            continue\n            rep['missing'].append(key)", 'UL3 missing load silently treated as no load'),
+ ('loadmatch.py', "    return bool(b) and b.get('signature') == signature(res)", "    return bool(b)", 'UL4 stale strength result accepted as current'),
+ ('inputcheck.py', "    if v != int(v):\n        raise InputError('NOT_INTEGER'", "    if False:\n        raise InputError('NOT_INTEGER'", 'UI1 fractional count silently truncated (rows=1.7 defect)'),
+ ('world3d.py', "'volume_exact': level == 'EXACT_SOLIDS'", "'volume_exact': bool(kernel)", 'UK1 volume_exact claimed whenever a kernel exists'),
+ ('world3d.py', "    if exact is True and not kernel_ok:", "    if False:", 'UK2 exact verification not blocked without a working kernel'),
+ ('world3d.py', "    kernel_ok = bool(kernel and st.get('ok'))", "    kernel_ok = bool(kernel)", 'UK3 kernel self-test result ignored'),
+ ('cdl_world.py', "c.axial(pid, F, 0.0, float(ref['across']), float(ref['along']), role='fin')\n    c.bolts('B1', F.ey, extra=['beam.web'])\n    for pid in ('P1', 'P2'):\n        pl, ref", "c.axial(pid, F, 0.0, float(ref['across']), 0.0, role='fin')\n    c.bolts('B1', F.ey, extra=['beam.web'])\n    for pid in ('P1', 'P2'):\n        pl, ref", 'UT1 double_fin ignores ref.along (the displaced plate is not placed)'),
+ ('cdl_world.py', "                if drill_extra:", "                if False:", 'UT2 member/host plies get no hole at the bolt'),
+ ('adapt.py', "    if spatial and member is not None:", "    if False:", 'UT3 adapt.verify does not use the central geometric check'),
+ ('cdl_world.py', "out['geometry_verified'] = chk['status'] == 'PASS_SCOPED' and pl['status'] == 'PLACED'", "out['geometry_verified'] = chk['status'] == 'PASS_SCOPED'", 'UT4 a partial placement claimed as verified'),
+ ('world3d.py', "    e = (sl - h['d']) / 2.0", "    e = 0.0", 'UT5 slotted holes treated as round holes')
 ]
 M = [m for m in M if m[3]]
 NEW = {'occ_engine.py', 'profiles.py', 'constraints.py', 'repair3d.py', 'node3d.py', 'world3d.py', 'shed_core.py', 'shed.py', 'shed_strength.py', 'strength_world.py', 'invent.py', 'calc.py', 'anchors.py', 'ec3_checks.py'}
@@ -81,7 +99,8 @@ for f, old, new, why in M:
     open(p, 'w', encoding='utf-8').write(s.replace(old, new, 1))
     fail = False
     v4 = why.startswith('V')
-    tests = ('test_v4_geometry.py', 'test_v4_defects.py', 'test_v4_constraints.py', 'test_v4_param.py', 'test_v4_nodes.py') if v4 else \
+    UT = {'UC': ('test_v41_constraints.py',), 'UL': ('test_v41_loads.py',), 'UI': ('test_v41_inputs.py',), 'UK': ('test_v41_kernel.py',), 'UT': ('test_v41_topologies.py',)}
+    tests = UT[why[:2]] if why.startswith('U') else ('test_v4_geometry.py', 'test_v4_defects.py', 'test_v4_constraints.py', 'test_v4_param.py', 'test_v4_nodes.py') if v4 else \
             (('test_shed.py',) if f in NEW else ()) + ('test_unified.py', 'test_upgrade.py', 'test_references.py')
     for tf in tests:
         r = subprocess.run([sys.executable, '-B', tf], cwd=os.path.join(dst, 'scripts'), capture_output=True, text=True)
