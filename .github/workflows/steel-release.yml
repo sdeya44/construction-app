@@ -1,0 +1,35 @@
+# בונה את KAYAN STEEL PRO כקובץ HTML יחיד ומצרף אותו להרצה כ-artifact
+# (Actions → run → Artifacts → KAYAN-STEEL-PRO-<גרסה>). הקובץ עצמו לא נשמר ב-git.
+name: KAYAN STEEL PRO — release build
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'steel/**'
+      - '.github/workflows/steel-release.yml'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: steel
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: steel/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npx tsc --noEmit
+      - run: npm run test:smoke
+      - run: npm run release
+      - id: ver
+        run: echo "v=$(grep -oP 'desk-only">\K[0-9.]+' src/ui/App.tsx | head -1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: KAYAN-STEEL-PRO-${{ steps.ver.outputs.v }}
+          path: steel/release/KAYAN-STEEL-PRO.html
+          retention-days: 90
