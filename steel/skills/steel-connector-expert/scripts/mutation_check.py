@@ -43,7 +43,7 @@ M = [
  ('strength.py', "fx += -M * (y - cy) / J", "fx += 0", 'bolt group ignores the moment'),
  ('cdl.py', "'d0-d == if(d<=14,1,if(d<=24,2,3))', ref='EN 1090-2 Table 11'),\n                _con('K5'", "'1', ref='EN 1090-2 Table 11'),\n                _con('K5'", 'hole clearance rule removed'),
  ('world3d.py', "            if dd > tol:\n                out.append(_issue('error', 'HOLE_MISALIGNED'", "            if dd > 1e9:\n                out.append(_issue('error', 'HOLE_MISALIGNED'", 'W1 hole misalignment not detected (60 mm plate shift)'),
- ('world3d.py', "def check(W, tol=1.0, step=6.0, access=True):", "def check(W, tol=1.0, step=1e9, access=True):", 'W2 volumetric clash sampling disabled'),
+ ('world3d.py', "        iss += check_volumes(W, step)\n        iss += check_bolt_clash(W)", "        pass", 'W2 sampled volumetric/bolt clash fallback removed'),
  ('world3d.py', "        w['effective_length'] = both", "        w['effective_length'] = L", 'W3 weld length after cuts ignored'),
  ('shed_core.py', "        if k in (locked or {}) and v != locked[k]:", "        if False:", 'W4 locked variable can be changed by a given value'),
  ('invent.py', "tested = u is not None and dsg.get('status') == 'PASS_CHECKED_ONLY'", "tested = True", 'W5 unchecked connector ranked with util 0 (defect 3)'),
@@ -52,10 +52,24 @@ M = [
  ('calc.py', "def _need_grade_b(name, v):\n    if v not in R['bolts']['grades']:", "def _need_grade_b(name, v):\n    if False:", 'W8 unknown bolt grade accepted'),
  ('anchors.py', "            if math.hypot(points[i][0] - points[j][0], points[i][1] - points[j][1]) < min_sep:", "            if False:", 'W9 duplicate anchors accepted'),
  ('strength_world.py', "    if any(list(b['plies']) != list(bolts[0]['plies']) for b in bolts):", "    if False:", 'W10 group with bolts through different plies accepted'),
+ ('world3d.py', "            if min(s0_, s1_) < -0.5 or max(s0_, s1_) > b['length'] + 0.5:", "            if False:", 'V1 bolt that does not pass the whole ply thickness accepted (defect 1)'),
+ ('world3d.py', "        if b['length'] - last < need - 0.5:", "        if False:", 'V2 no shank room for washer/nut/thread (defect 1)'),
+ ('world3d.py', "dd > clr + 1e-6:", "dd > clr + 1e6:", 'V3 hole clearance vs axis offset not checked (defect 2)'),
+ ('world3d.py', "            if any(P.in_void(q) or P.clipped(q) for q in rim):", "            if False:", 'V4 cut removing hole material not detected (defect 3)'),
+ ('shed_core.py', "            if (k in INTEGER_PARAMS or k.startswith('n:')) and abs(v - round(v)) > 1e-9:", "            if False:", 'V5 non-integer bolt count accepted by builders (defect 5)'),
+ ('cdl.py', "'code': 'NOT_INTEGER'", "'code': 'NOT_INTEGER_DISABLED_' if False else 'X'", 'V6 NOT_INTEGER code renamed (cdl integer check)'),
+ ('occ_engine.py', "            if v > vol_tol:\n                issues.append({'severity': 'error', 'code': 'EXACT_CLASH'", "            if v > 1e12:\n                issues.append({'severity': 'error', 'code': 'EXACT_CLASH'", 'V7 exact clash threshold disabled (defect 7)'),
+ ('world3d.py', "        if abs(det - 1.0) > 1e-6 or any(", "        if False and any(", 'V8 transform accepts a reflection / non-rotation'),
+ ('profiles.py', "'c'", "'cc'", 'V9 C profile family broken (defect 6)'),
+ ('constraints.py', "    if v.get('locked') is not None and v['locked'] != value:", "    if False:", 'V10 a locked value can be changed by change()'),
+ ('constraints.py', "    core = [c['id'] for c in cons]\n    for cid in list(core):\n        rest = [x for x in core if x != cid]\n        if not feasible(rest):\n            core = rest", "    core = [c['id'] for c in cons]", 'V11 conflict core not minimised'),
+ ('repair3d.py', "    names = [k for k in cur if k not in locked and (free is None or k in free)]", "    names = [k for k in cur if (free is None or k in free)]", 'V12 repair moves locked parameters'),
 ]
 M = [m for m in M if m[3]]
-NEW = {'world3d.py', 'shed_core.py', 'shed.py', 'shed_strength.py', 'strength_world.py', 'invent.py', 'calc.py', 'anchors.py', 'ec3_checks.py'}
+NEW = {'occ_engine.py', 'profiles.py', 'constraints.py', 'repair3d.py', 'node3d.py', 'world3d.py', 'shed_core.py', 'shed.py', 'shed_strength.py', 'strength_world.py', 'invent.py', 'calc.py', 'anchors.py', 'ec3_checks.py'}
 NEW_MARK = ('W1 ', 'W2 ', 'W3 ', 'W4 ', 'W5 ', 'W6 ', 'W7 ', 'W8 ', 'W9 ', 'W10 ')
+only = sys.argv[1] if len(sys.argv) > 1 else ''
+M = [m for m in M if m[3].startswith(only)]
 killed, surv = 0, []
 for f, old, new, why in M:
     tmp = tempfile.mkdtemp()
@@ -66,7 +80,10 @@ for f, old, new, why in M:
         surv.append((why, 'PATTERN NOT FOUND - mutation not applied')); shutil.rmtree(tmp); continue
     open(p, 'w', encoding='utf-8').write(s.replace(old, new, 1))
     fail = False
-    for tf in (('test_shed.py',) if f in NEW else ()) + ('test_unified.py', 'test_upgrade.py', 'test_references.py'):
+    v4 = why.startswith('V')
+    tests = ('test_v4_geometry.py', 'test_v4_defects.py', 'test_v4_constraints.py', 'test_v4_param.py', 'test_v4_nodes.py') if v4 else \
+            (('test_shed.py',) if f in NEW else ()) + ('test_unified.py', 'test_upgrade.py', 'test_references.py')
+    for tf in tests:
         r = subprocess.run([sys.executable, '-B', tf], cwd=os.path.join(dst, 'scripts'), capture_output=True, text=True)
         if r.returncode != 0:
             fail = True

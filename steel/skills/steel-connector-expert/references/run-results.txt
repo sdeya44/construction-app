@@ -1,0 +1,18 @@
+test_all                 PASS  tests: 25+logic
+test_geometry_tools      PASS  tests: 27
+test_reasoning           PASS  tests: 14
+test_v3_guards           PASS  tests: 11
+test_novel_cases         PASS  tests: 4
+test_calc                PASS  tests: -
+test_unified             PASS  tests: 37
+test_references          PASS  tests: 5
+test_upgrade             PASS  tests: 27
+test_shed                PASS  tests: 53
+test_v4_geometry         PASS  tests: 13
+test_v4_param            PASS  tests: 11
+test_v4_constraints      PASS  tests: 10
+test_v4_nodes            PASS  tests: 35
+test_v4_reference        PASS  tests: 8
+test_v4_defects          PASS  tests: 4
+ALL PASS
+mutations: 57  killed: 57  survived/not-applied: 0

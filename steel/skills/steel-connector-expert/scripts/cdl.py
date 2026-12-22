@@ -73,6 +73,10 @@ def parse_section(spec) -> dict:
         if not all(math.isfinite(x) and x > 0 for x in v) or 2 * t >= min(h, b):
             raise ValueError(f'hollow section {spec!r}: dimensions must be positive and 2t < min(h,b)')
         return dict(SD.hollow_rect(h, b, t), kind='rhs')
+    import profiles
+    ex = profiles.parse(spec)
+    if ex is not None:
+        return ex
     raise ValueError(f'unknown section {spec}')
 
 
@@ -245,6 +249,21 @@ def check_inputs(det, scope, overrides=None, locked=None):
     return iss
 
 
+INTEGER_NAMES = {'rows', 'cols', 'n', 'nb', 'nw', 'rw', 'nc', 'count', 'bolts'}
+
+
+def _integer_issues(det, vals):
+    """A number of bolts / rows / columns is a whole number: 2.7 is a defect of the INPUT, never rounded silently."""
+    out = []
+    pmap = {p['name']: p for p in det.get('params', [])}
+    for k, v in vals.items():
+        p = pmap.get(k, {})
+        is_int = k in INTEGER_NAMES or (isinstance(p.get('step'), int) and p.get('step') == 1 and isinstance(p.get('min', 0.5), int)) or (p.get('options') and all(isinstance(o, int) for o in p['options']))
+        if is_int and isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) and abs(v - round(v)) > 1e-9:
+            out.append({'severity': 'error', 'code': 'NOT_INTEGER', 'message': f'{k}={v} must be a whole number (count / discrete option)'})
+    return out
+
+
 def solve(det, scope, overrides=None, locked=None) -> dict:
     """Close the dependency graph, evaluate ops to numbers, evaluate constraints.
     overrides: {param_name: value} replaces that var's formula (a param value beats its default formula).
@@ -255,6 +274,9 @@ def solve(det, scope, overrides=None, locked=None) -> dict:
         return {'status': 'BLOCKED', 'issues': iss}
     overrides = {**(overrides or {}), **(locked or {})}
     pn = {p['name'] for p in det.get('params', [])} | set(locked or {})
+    iss += _integer_issues(det, overrides)
+    if has_errors(iss):
+        return {'status': 'BLOCKED', 'issues': iss}
     bad = [k for k in overrides if k not in pn]
     if bad:
         return {'status': 'BLOCKED', 'issues': iss + [{'severity': 'error', 'code': 'OVERRIDE', 'message': f'not a param: {bad}'}]}
@@ -285,7 +307,10 @@ def solve(det, scope, overrides=None, locked=None) -> dict:
                     pts = [(_num(DC.ev(q['u'], vals), 'u'), _num(DC.ev(q['v'], vals), 'v')) for q in o['points']]
                     rows = cols = None
                 else:
-                    rows, cols = int(round(ev('rows'))), int(round(ev('cols')))
+                    rows_f, cols_f = ev('rows'), ev('cols')
+                    if abs(rows_f - round(rows_f)) > 1e-9 or abs(cols_f - round(cols_f)) > 1e-9:
+                        raise ValueError(f"{o['id']}: rows/cols must be whole numbers of bolts (got rows={rows_f:g}, cols={cols_f:g})")
+                    rows, cols = int(round(rows_f)), int(round(cols_f))
                     if rows < 1 or cols < 1 or rows > 50 or cols > 50:
                         raise ValueError(f"{o['id']}: rows/cols out of range")
                     u0, v0, px, py = ev('u0'), ev('v0'), ev('px'), ev('py')

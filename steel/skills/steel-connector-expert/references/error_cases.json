@@ -1,0 +1,585 @@
+{
+ "cases": 27,
+ "by_outcome": {
+  "DIAGNOSED": 1,
+  "DIAGNOSED+GUIDED_REPAIR": 2,
+  "FAIL": 1,
+  "INVALID_MODEL": 1,
+  "NO_SOLUTION": 7,
+  "REFUSED": 3,
+  "REJECTED_INPUT": 1,
+  "REPAIRED": 11
+ },
+ "log": [
+  {
+   "id": "E01",
+   "family": "world",
+   "fault": "second plate moved 60 mm along x",
+   "detected_as": [
+    "HOLE_MISALIGNED"
+   ],
+   "explanation": [
+    "bolt b: axis misses the nearest hole of B by 60.0 mm (tolerance 1.0 mm)"
+   ],
+   "outcome": "REPAIRED",
+   "detail": [
+    {
+     "action": "shift_part",
+     "part": "B",
+     "delta_local_uv": [
+      -60.0,
+      0.0
+     ],
+     "delta_world": [
+      -60.0,
+      0.0,
+      0.0
+     ],
+     "inliers": 1
+    }
+   ],
+   "pass": true
+  },
+  {
+   "id": "E02",
+   "family": "world",
+   "fault": "second plate moved (36, 36) mm",
+   "detected_as": [
+    "EXACT_BOLT_INTERFERENCE",
+    "HOLE_MISALIGNED"
+   ],
+   "explanation": [
+    "bolt b: axis misses the nearest hole of B by 50.9 mm (tolerance 1.0 mm)",
+    "bolt b (d=20) cuts 3141.6 mm3 of the material of its own ply B: hole too small, off-centre or cut away"
+   ],
+   "outcome": "REPAIRED",
+   "detail": [
+    {
+     "action": "shift_part",
+     "part": "B",
+     "delta_local_uv": [
+      -36.0,
+      -36.0
+     ],
+     "delta_world": [
+      -36.0,
+      -36.0,
+      -0.0
+     ],
+     "inliers": 1
+    }
+   ],
+   "pass": true
+  },
+  {
+   "id": "E03",
+   "family": "world",
+   "fault": "second ply has no hole",
+   "detected_as": [
+    "EXACT_BOLT_INTERFERENCE",
+    "HOLE_MISALIGNED"
+   ],
+   "explanation": [
+    "bolt b: ply B has no hole at all (axis at u=50.0, v=50.0)",
+    "bolt b (d=20) cuts 3141.6 mm3 of the material of its own ply B: hole too small, off-centre or cut away"
+   ],
+   "outcome": "REPAIRED",
+   "detail": [
+    {
+     "action": "drill_hole",
+     "part": "B",
+     "at_uv": [
+      50.0,
+      50.0
+     ],
+     "d0": 22.0
+    }
+   ],
+   "pass": true
+  },
+  {
+   "id": "E04",
+   "family": "world",
+   "fault": "hole 19 for M20",
+   "detected_as": [
+    "EXACT_BOLT_INTERFERENCE",
+    "HOLE_SMALLER_THAN_BOLT"
+   ],
+   "explanation": [
+    "bolt b: hole 19.0 < bolt 20.0 in A",
+    "bolt b: hole 19.0 < bolt 20.0 in B"
+   ],
+   "outcome": "REPAIRED",
+   "detail": [
+    {
+     "action": "ream_hole",
+     "part": "A",
+     "from": 19.0,
+     "to": 22.0
+    },
+    {
+     "action": "ream_hole",
+     "part": "B",
+     "from": 19.0,
+     "to": 22.0
+    }
+   ],
+   "pass": true
+  },
+  {
+   "id": "E05",
+   "family": "world",
+   "fault": "bolt length 45 over a 20 mm grip",
+   "detected_as": [
+    "BOLT_SHORT"
+   ],
+   "explanation": [
+    "bolt b does not pass through the whole thickness of B (ply spans s=40.0..50.0, bolt 0..45)",
+    "bolt b: only -5.0 mm of shank beyond the last ply, washer + nut + thread need 23.0 mm"
+   ],
+   "outcome": "REPAIRED",
+   "detail": [
+    {
+     "action": "select_longer_bolt",
+     "bolts": []
+    }
+   ],
+   "pass": true
+  },
+  {
+   "id": "E06",
+   "family": "world",
+   "fault": "a cut removes material at the hole",
+   "detected_as": [
+    "HOLE_CUT"
+   ],
+   "explanation": [
+    "bolt b: a cut (void/oblique cut) removes material from the hole in A"
+   ],
+   "outcome": "NO_SOLUTION",
+   "detail": "not repaired automatically: HOLE_CUT - these need a design decision (a cut through a hole, a clash, a weld without a partner)",
+   "pass": true
+  },
+  {
+   "id": "E07",
+   "family": "world",
+   "fault": "two plates overlap by 5 mm",
+   "detected_as": [
+    "EXACT_CLASH"
+   ],
+   "explanation": [
+    "A and C overlap by 50000.0 mm3 (exact boolean)"
+   ],
+   "outcome": "NO_SOLUTION",
+   "detail": "not repaired automatically: EXACT_CLASH - these need a design decision (a cut through a hole, a clash, a weld without a partner)",
+   "pass": true
+  },
+  {
+   "id": "E08",
+   "family": "world",
+   "fault": "weld seam touches only one of its two parts",
+   "detected_as": [
+    "WELD_PATH"
+   ],
+   "explanation": [
+    "weld w: only 0 of 100 mm lie on both parts (a P:100, b Q:0)"
+   ],
+   "outcome": "NO_SOLUTION",
+   "detail": "not repaired automatically: WELD_PATH - these need a design decision (a cut through a hole, a clash, a weld without a partner)",
+   "pass": true
+  },
+  {
+   "id": "E09",
+   "family": "free_node",
+   "fault": "weld throat 10 on a 6 mm gusset",
+   "detected_as": [
+    "WELD_A_MAX"
+   ],
+   "explanation": "verified again with the same checks after t 6->10, t 10->15",
+   "outcome": "REPAIRED",
+   "detail": {
+    "changes": [
+     {
+      "t": [
+       6.0,
+       10.0
+      ]
+     },
+     {
+      "t": [
+       10.0,
+       15.0
+      ]
+     }
+    ]
+   },
+   "pass": true
+  },
+  {
+   "id": "E10",
+   "family": "free_node",
+   "fault": "weld chord 300 on an IPE500 flange",
+   "detected_as": [
+    "CHORD_ON_HOST"
+   ],
+   "explanation": "verified again with the same checks after wb 300->240, wb 240->200, wb 200->180, wb 180->160, wb 160->140",
+   "outcome": "REPAIRED",
+   "detail": {
+    "changes": [
+     {
+      "wb": [
+       300.0,
+       240.0
+      ]
+     },
+     {
+      "wb": [
+       240.0,
+       200.0
+      ]
+     },
+     {
+      "wb": [
+       200.0,
+       180.0
+      ]
+     },
+     {
+      "wb": [
+       180.0,
+       160.0
+      ]
+     },
+     {
+      "wb": [
+       160.0,
+       140.0
+      ]
+     }
+    ]
+   },
+   "pass": true
+  },
+  {
+   "id": "E11",
+   "family": "free_node",
+   "fault": "thin gusset + big weld + wide chord together",
+   "detected_as": [
+    "WELD_A_MAX",
+    "CHORD_ON_HOST"
+   ],
+   "explanation": "verified again with the same checks after t 6->10, t 10->15, wb 300->240, wb 240->200, wb 200->180, wb 180->160, wb 160->140",
+   "outcome": "REPAIRED",
+   "detail": {
+    "changes": [
+     {
+      "t": [
+       6.0,
+       10.0
+      ]
+     },
+     {
+      "t": [
+       10.0,
+       15.0
+      ]
+     },
+     {
+      "wb": [
+       300.0,
+       240.0
+      ]
+     },
+     {
+      "wb": [
+       240.0,
+       200.0
+      ]
+     },
+     {
+      "wb": [
+       200.0,
+       180.0
+      ]
+     },
+     {
+      "wb": [
+       180.0,
+       160.0
+      ]
+     },
+     {
+      "wb": [
+       160.0,
+       140.0
+      ]
+     }
+    ]
+   },
+   "pass": true
+  },
+  {
+   "id": "E12",
+   "family": "free_node",
+   "fault": "one M12 bolt for 150 kN",
+   "detected_as": [
+    "D1:bolt_shear",
+    "D1:shear_tension",
+    "D1:bearing:gusset",
+    "D1:bearing:D1"
+   ],
+   "explanation": "verified again with the same checks after d 12->20, n:D1 1->2, wb 140->160",
+   "outcome": "REPAIRED",
+   "detail": {
+    "changes": [
+     {
+      "d": [
+       12.0,
+       20.0
+      ]
+     },
+     {
+      "n:D1": [
+       1,
+       2
+      ]
+     },
+     {
+      "wb": [
+       140.0,
+       160.0
+      ]
+     }
+    ]
+   },
+   "pass": true
+  },
+  {
+   "id": "E13",
+   "family": "free_node",
+   "fault": "M12 x 1 locked, 150 kN",
+   "detected_as": [
+    "D1:bolt_shear",
+    "D1:shear_tension",
+    "D1:bearing:gusset",
+    "D1:bearing:D1"
+   ],
+   "explanation": "no single-parameter move of the free parameters ['t', 'a', 'wb'] improves the result (47 variants examined); remaining: ['D1:bolt_shear', 'D1:shear_tension', 'D1:bearing:D1']",
+   "outcome": "NO_SOLUTION",
+   "detail": {
+    "changes": [
+     {
+      "t": [
+       12.0,
+       20.0
+      ]
+     },
+     {
+      "t": [
+       20.0,
+       30.0
+      ]
+     },
+     {
+      "wb": [
+       140.0,
+       160.0
+      ]
+     }
+    ]
+   },
+   "pass": true
+  },
+  {
+   "id": "E14",
+   "family": "free_node",
+   "fault": "weld 14 locked on a 6 mm gusset locked",
+   "detected_as": [
+    "WELD_A_MAX"
+   ],
+   "explanation": "every parameter that acts on WELD_A_MAX is locked",
+   "outcome": "NO_SOLUTION",
+   "detail": {
+    "changes": []
+   },
+   "pass": true
+  },
+  {
+   "id": "E15",
+   "family": "free_node",
+   "fault": "input contradicts its own lock (t=12 vs locked 10)",
+   "detected_as": [
+    "LOCK"
+   ],
+   "explanation": "t is locked at 10.0 but the faulty input asks 12.0: a locked value is never changed",
+   "outcome": "REJECTED_INPUT",
+   "detail": {},
+   "pass": true
+  },
+  {
+   "id": "E16",
+   "family": "free_node",
+   "fault": "n = 2.7 bolts",
+   "detected_as": [
+    "NOT_INTEGER"
+   ],
+   "explanation": "a bolt count must be a whole number",
+   "outcome": "REFUSED",
+   "detail": {},
+   "pass": true
+  },
+  {
+   "id": "E17",
+   "family": "free_node",
+   "fault": "unknown section FOO100x5",
+   "detected_as": [
+    "UNKNOWN_SECTION"
+   ],
+   "explanation": "no section is invented",
+   "outcome": "REFUSED",
+   "detail": {},
+   "pass": true
+  },
+  {
+   "id": "E18",
+   "family": "free_node",
+   "fault": "bolt d = 8 mm (below the supported range)",
+   "detected_as": [
+    "OVERRIDE_RANGE"
+   ],
+   "explanation": "value outside [12, 30] is refused, never silently clamped",
+   "outcome": "REFUSED",
+   "detail": {},
+   "pass": true
+  },
+  {
+   "id": "E19",
+   "family": "free_node",
+   "fault": "M16 hole wider than the 15 mm facet of CHS114.3",
+   "detected_as": [
+    "EXACT_BOLT_CLASH",
+    "HOLE_CUT_EDGE"
+   ],
+   "explanation": "tessellated tube: the hole would leave its facet",
+   "outcome": "REPAIRED",
+   "detail": {
+    "changes": [
+     {
+      "d": [
+       16.0,
+       12.0
+      ]
+     }
+    ]
+   },
+   "pass": true
+  },
+  {
+   "id": "E20",
+   "family": "node3d",
+   "fault": "diagonal leaves the flange downwards (into the host)",
+   "detected_as": [
+    "A_POINTS_INTO_HOST"
+   ],
+   "explanation": "axis.N <= 0.05",
+   "outcome": "DIAGNOSED",
+   "detail": "the direction is a user decision: not rotated automatically",
+   "pass": true
+  },
+  {
+   "id": "E21",
+   "family": "node3d",
+   "fault": "two gussets in perpendicular planes at one position",
+   "detected_as": [
+    "EXACT_CLASH"
+   ],
+   "explanation": "the gussets intersect in space",
+   "outcome": "DIAGNOSED+GUIDED_REPAIR",
+   "detail": "at=(-120,0),(60,0) verified GEOMETRY_OK with the same checks",
+   "pass": true
+  },
+  {
+   "id": "E22",
+   "family": "node3d",
+   "fault": "C and Z members penetrate each other near the node",
+   "detected_as": [
+    "EXACT_CLASH"
+   ],
+   "explanation": "members overlap in volume (exact boolean)",
+   "outcome": "DIAGNOSED+GUIDED_REPAIR",
+   "detail": "at=+-200 verified",
+   "pass": true
+  },
+  {
+   "id": "E23",
+   "family": "node3d",
+   "fault": "weld chord 300 on a 100 mm flange",
+   "detected_as": [
+    "L1_CHORD_ON_FACE",
+    "L1_CHORD_ON_FACE"
+   ],
+   "explanation": "chord must stay inside the face",
+   "outcome": "FAIL",
+   "detail": {},
+   "pass": true
+  },
+  {
+   "id": "E24",
+   "family": "constraints",
+   "fault": "t>=28 and t<=10",
+   "detected_as": [
+    "NO_SOLUTION"
+   ],
+   "explanation": "no combination of the free variables satisfies T_HI, T_LO",
+   "outcome": "NO_SOLUTION",
+   "detail": [
+    "T_HI",
+    "T_LO"
+   ],
+   "pass": true
+  },
+  {
+   "id": "E25",
+   "family": "constraints",
+   "fault": "a = b+1, b = 2a",
+   "detected_as": [
+    "CIRCULAR"
+   ],
+   "explanation": "CIRCULAR: a -> b -> a",
+   "outcome": "INVALID_MODEL",
+   "detail": {},
+   "pass": true
+  },
+  {
+   "id": "E26",
+   "family": "constraints",
+   "fault": "M24 x 4 rows locked in 200 mm height",
+   "detected_as": [
+    "HEIGHT"
+   ],
+   "explanation": "no combination of the free variables satisfies HEIGHT; locked values involved: d, n",
+   "outcome": "NO_SOLUTION",
+   "detail": [
+    "HEIGHT"
+   ],
+   "pass": true
+  },
+  {
+   "id": "E27",
+   "family": "constraints",
+   "fault": "edge distance 20 < 1.2 d0 with d locked at 20",
+   "detected_as": [
+    "EDGE"
+   ],
+   "explanation": "closest feasible grid value chosen",
+   "outcome": "REPAIRED",
+   "detail": {
+    "e1": [
+     20,
+     30
+    ]
+   },
+   "pass": true
+  }
+ ]
+}

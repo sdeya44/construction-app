@@ -3,7 +3,7 @@
 python3 -B run_all_tests.py [--mutation]"""
 import os, re, subprocess, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
-SUITES = ['test_all', 'test_geometry_tools', 'test_reasoning', 'test_v3_guards', 'test_novel_cases', 'test_calc', 'test_unified', 'test_references', 'test_upgrade', 'test_shed']
+SUITES = ['test_all', 'test_geometry_tools', 'test_reasoning', 'test_v3_guards', 'test_novel_cases', 'test_calc', 'test_unified', 'test_references', 'test_upgrade', 'test_shed', 'test_v4_geometry', 'test_v4_param', 'test_v4_constraints', 'test_v4_nodes', 'test_v4_reference', 'test_v4_defects']
 rows, ok = [], True
 for s in SUITES:
     r = subprocess.run([sys.executable, '-B', s + '.py'], cwd=HERE, capture_output=True, text=True)

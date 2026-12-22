@@ -27,6 +27,12 @@ def _chord_width(poly, a, np_, N, s):
     return (max(qs) - min(qs)) if qs else 0.0
 
 
+def _lap_t(ie):
+    import profiles
+    s = sec(ie['section'])
+    return s['t'] if s['kind'] == 'flat' else profiles.lap_info(s)['t']
+
+
 def _gusset(name, res, loads):
     """Elements bolted to a gusset welded to a host face: F per element id along its axis (tension +)."""
     W, info, P, V = res['world'], res['info'], res['params'], res['values']
@@ -43,15 +49,26 @@ def _gusset(name, res, loads):
         a3 = (ie['a'][0], 0.0, ie['a'][1])
         Fv = mul(a3, F)
         ysd = 0.0
-        if ie['kind'] == 'flat':
-            tb = sec(ie['section'])['t']
+        lapped = ie['kind'] in ('flat', 'c', 'z', 'upn', 'l', 'i')
+        if lapped:
+            tb = _lap_t(ie)
             ysd = (P['t'] / 2 + tb / 2) * (1 if ie['side'] == '+' else -1)
         Pf = (node[0], ysd, node[1])
         ids = W.bolts and [b for b in W.bolts if b['group'] == eid][0]['plies']
-        parts.append(SW.bolt_group_check(W, eid, Fv, Pf, (0, 1, 0), ie['planes'], _grades(loads, ids), bolt_grade=loads.get('bolt_grade', '8.8'), id=eid, support_ply='gusset' if ie['kind'] == 'flat' else None))
+        parts.append(SW.bolt_group_check(W, eid, Fv, Pf, (0, 1, 0), ie['planes'], _grades(loads, ids), bolt_grade=loads.get('bolt_grade', '8.8'), id=eid, support_ply='gusset' if lapped else None, skip_bearing=tuple(p for p in ids if ie['kind'] == 'chs' and p != 'gusset')))
+        if ie['kind'] == 'chs':
+            nc.append(f'{eid}: bearing on the CHS wall NOT examined - the tube is tessellated in the 3D model, edge distances measured on a facet are not those of the curved wall')
         sc = sec(ie['section'])
         if F > 0:
-            parts.append({'checks': [SW.net_section('flat' if ie['kind'] == 'flat' else 'rhs', sc, ie['rows'], d0, F, grade, id=eid + ':net')]})
+            if ie['kind'] in ('flat', 'rhs'):
+                parts.append({'checks': [SW.net_section('flat' if ie['kind'] == 'flat' else 'rhs', sc, ie['rows'], d0, F, grade, id=eid + ':net')]})
+            elif lapped:
+                import profiles
+                li = profiles.lap_info(sc)
+                parts.append({'checks': [SW.net_section('flat', {'b': li['width'], 't': li['t'], 'h': li['t'], 'kind': 'flat'}, ie['rows'], d0, F, grade, id=eid + ':net-lapped-wall')]})
+                nc.append(f"{eid}: net section of the LAPPED WALL only ({ie['kind']}); the other walls are ignored (conservative) and shear lag / thin-wall effects are not examined")
+            else:
+                nc.append(f"{eid}: net section of a {ie['kind']} element NOT examined")
             Lw = ie['ss'][-1] - ie['ss'][0]
             cw = _chord_width(info['polygon'], ie['a'], ie['np'], node, ie['ss'][0])
             parts.append({'checks': [SW.whitmore(P['t'], ie['gv'], ie['rows'], Lw, cw, d0, F, grade, id=eid + ':whitmore', e_edge=math.ceil(1.5 * d0 / 5.0) * 5.0)]})
@@ -65,6 +82,62 @@ def _gusset(name, res, loads):
     wids = [w['id'] for w in W.welds if w['id'].startswith('gusset-w') or w['id'].startswith('slot')]
     if wids:
         parts.append(SW.weld_group_check(W, wids, Ftot, (node[0], 0.0, node[1]), grade, M_extra=Mx, n_hint=(1, 0, 0) if abs(node[1]) < 1e-9 or True else None, id='host-weld'))
+    return SW.combine(parts, nc, load_note=tload)
+
+
+def _node3d(name, res, loads):
+    """Spatial node: every element's bolt group is checked at its own world position and direction; every lug's weld group carries the vector sum of
+    the forces of its elements (moment about the lug node point)."""
+    W, info, P, V = res['world'], res['info'], res['params'], res['values']
+    d0, grade = V['d0'], loads.get('grade', 'S275')
+    parts, nc, tload = [], list(NC_COMMON), ''
+    per_group = {}
+    for eid, ie in info['elements'].items():
+        F = float(loads.get(eid, 0.0))
+        if F == 0.0:
+            continue
+        g = info['groups'][ie['group']]
+        Rm, pt, Nn = g['R'], g['origin'], g['N']
+        a3 = ie['axis3']
+        Fv = mul(a3, F)
+        lapped = ie['kind'] in ('flat', 'c', 'z', 'upn', 'l', 'i')
+        ysd = 0.0
+        if lapped:
+            ysd = (P['t'] / 2 + _lap_t(ie) / 2) * (1 if ie['side'] == '+' else -1)
+        Yw = tuple(Rm[i][1] for i in range(3))
+        Pf = add(pt, mul(Yw, ysd))
+        ids = [b for b in W.bolts if b['group'] == eid][0]['plies']
+        gus = f"{ie['group']}.gusset"
+        parts.append(SW.bolt_group_check(W, eid, Fv, Pf, Yw, ie['planes'], _grades(loads, ids), bolt_grade=loads.get('bolt_grade', '8.8'), id=eid,
+                                         support_ply=gus if lapped else None, skip_bearing=tuple(p for p in ids if ie['kind'] == 'chs' and p != gus)))
+        if ie['kind'] == 'chs':
+            nc.append(f'{eid}: bearing on the CHS wall NOT examined (tessellated tube)')
+        sc = sec(ie['section'])
+        if F > 0:
+            if ie['kind'] in ('flat', 'rhs'):
+                parts.append({'checks': [SW.net_section('flat' if ie['kind'] == 'flat' else 'rhs', sc, ie['rows'], d0, F, grade, id=eid + ':net')]})
+            elif lapped:
+                import profiles
+                li = profiles.lap_info(sc)
+                parts.append({'checks': [SW.net_section('flat', {'b': li['width'], 't': li['t'], 'h': li['t'], 'kind': 'flat'}, ie['rows'], d0, F, grade, id=eid + ':net-lapped-wall')]})
+                nc.append(f"{eid}: net section of the LAPPED WALL only ({ie['kind']}); other walls ignored (conservative); thin-wall effects not examined")
+            else:
+                nc.append(f"{eid}: net section of a {ie['kind']} element NOT examined")
+            Lw = ie['ss'][-1] - ie['ss'][0]
+            cw = _chord_width(g['polygon'], ie['a'], ie['np'], (0.0, 0.0), ie['ss'][0])
+            parts.append({'checks': [SW.whitmore(P['t'], ie['gv'], ie['rows'], Lw, cw, d0, F, grade, id=eid + ':whitmore', e_edge=math.ceil(1.5 * d0 / 5.0) * 5.0)]})
+        else:
+            nc.append(f'{eid}: compression - buckling of the element and the lug NOT examined')
+        pg = per_group.setdefault(ie['group'], {'F': (0.0, 0.0, 0.0), 'M': (0.0, 0.0, 0.0), 'pt': pt, 'N': Nn})
+        pg['F'] = add(pg['F'], Fv)
+        pg['M'] = add(pg['M'], cross(sub(Pf, pt), Fv))
+        tload += f'{eid}:{F:g} N '
+    if not parts:
+        raise ValueError('loads: give a non-zero force for at least one element id ' + str(list(info['elements'])))
+    for gid, pg in per_group.items():
+        wids = [w['id'] for w in W.welds if w['id'].startswith(f'{gid}.gusset-w')]
+        if wids:
+            parts.append(SW.weld_group_check(W, wids, pg['F'], pg['pt'], grade, M_extra=pg['M'], n_hint=pg['N'], id=f'{gid}-host-weld'))
     return SW.combine(parts, nc, load_note=tload)
 
 
@@ -186,7 +259,7 @@ def _splice(name, res, loads):
                       load_note=f'M={Mm:g} N*mm, V={Vs:g} N, N={Nx:g} N')
 
 
-RUN = {'free_node': _gusset, 'diag_rhs_rhs': _gusset, 'diag_knife_slot': _gusset, 'b_bracing': _gusset, 'node_multi': _gusset,
+RUN = {'node3d': _node3d, 'free_node': _gusset, 'diag_rhs_rhs': _gusset, 'diag_knife_slot': _gusset, 'b_bracing': _gusset, 'node_multi': _gusset,
        'diag_rhs_heb': _diag_endplate, 'diag_two_hplates': _hplates, 'sloped_beam_column': lambda n, r, l: _moment_end(n, r, l, False),
        'ridge_unequal': lambda n, r, l: _moment_end(n, r, l, True), 'peta_on_sloped_beam': _peta, 'beam_continuation': _splice}
 

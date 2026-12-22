@@ -668,22 +668,28 @@ def build_free_node(elements, host, d=16.0, t=10.0, a=5.0, wb=100.0, locked=None
     for e in els:
         ie = info['elements'][e['id']]
         sc = sec(e['section'])
-        if sc['kind'] == 'rhs':
-            ih, iw = sc['h'] - 2 * sc['t'], sc['b'] - 2 * sc['t']
+        if sc['kind'] in ('rhs', 'chs'):
+            if sc['kind'] == 'rhs':
+                ih, iw = sc['h'] - 2 * sc['t'], sc['b'] - 2 * sc['t']
+                e2 = (sc['h'] - 3 * sc['t']) / 2 - max(abs(q) for q in ie['qs'])
+            else:
+                ih = iw = 2 * (sc['ro'] * math.cos(math.pi / 24) - sc['t'])
+                e2 = (ih / 2 - max(abs(q) for q in ie['qs']))
             rules += [R(f"{e['id']}_IN_TUBE_H", 'gusset fits the tube inner height (2 mm)', 2 * ie['qmax'] <= ih - 2, 2 * ie['qmax'], ih - 2, deps=['wb', 'd', f"n:{e['id']}"]),
                       R(f"{e['id']}_IN_TUBE_W", 'gusset thickness fits the tube inner width', P['t'] <= iw - 2, P['t'], iw - 2, deps=['t'])]
-            e2 = (sc['h'] - 3 * sc['t']) / 2 - max(abs(q) for q in ie['qs'])
         else:
-            e2 = sc['b'] / 2
-            rules.append(R(f"{e['id']}_NET", 'flat bar wider than 2 d0 + 10', sc['b'] >= 2 * d0 + 10, sc['b'], 2 * d0 + 10, deps=['d']))
+            width = sc['b'] if sc['kind'] == 'flat' else (sc['h'] - 2 * sc.get('tf', sc.get('t', 0.0))) if sc['kind'] in ('c', 'upn', 'i') else sc['h']
+            e2 = width / 2 - max(abs(q) for q in ie['qs'])
+            rules.append(R(f"{e['id']}_NET", 'lapped wall wide enough for the bolt row (edge >= 1.2 d0)', e2 >= 1.2 * d0 - 1e-9, e2, 1.2 * d0, deps=['d']))
         rules += rules_bolt_pattern(e['id'], d0, ie['e1t'], e2, ie['p1'] if ie['n'] > 1 else None, ie['gv'] if ie['rows'] > 1 else None, deps=['d', f"n:{e['id']}"])
     ch = info['chord']
     L = abs(math.dist(ch[0], ch[1])) if len(ch) == 2 else 0.0
     V['weld_len'] = L
+    _chord_limit = (hs['b'] - 2 * hs.get('r', 0.0) if hk == 'beam' else hs['b'] - 3 * hs.get('t', 0.0) if hs['kind'] == 'rhs' else hs['h'])
     rules += [R('WELD_A_MIN', 'weld throat >= 3', P['a'] >= 3, P['a'], 3, deps=['a']),
               R('WELD_A_MAX', 'weld throat <= 0.7 t gusset', P['a'] <= 0.7 * P['t'] + 1e-9, P['a'], 0.7 * P['t'], deps=['a', 't']),
               R('WELD_LEN', 'chord length >= max(30, 6a)', L >= max(30.0, 6 * P['a']), L, max(30.0, 6 * P['a']), deps=['wb', 'a']),
-              R('CHORD_ON_HOST', 'chord within the host flat/flange width', L <= (hs['b'] - 2 * hs.get('r', 0.0) if hk == 'beam' else hs['b'] - 3 * hs.get('t', 0.0) if hs['kind'] == 'rhs' else hs['h']), L, None, deps=['wb'])]
+              R('CHORD_ON_HOST', 'chord within the host flat/flange width', L <= _chord_limit, L, _chord_limit, deps=['wb'])]
     sfn = None
     if loads is not None:
         import shed_strength as SS

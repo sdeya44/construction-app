@@ -1,0 +1,1043 @@
+{
+ "id": "D09",
+ "title": "IPE500 underside free node (2D), UPN200 + L100x75x8 + FL80x10, three families on one beam",
+ "status": "PASS_CHECKED_ONLY",
+ "engine": "Open CASCADE (OCP)",
+ "exact_volume": true,
+ "geometric_model": {
+  "host": {
+   "face": "beam_bottom",
+   "section": "IPE500"
+  },
+  "elements": [
+   {
+    "id": "A",
+    "section": "UPN200x75x8.5x11.5",
+    "dir": -45,
+    "n": 2,
+    "side": "+"
+   },
+   {
+    "id": "B",
+    "section": "L100x75x8",
+    "dir": -90,
+    "n": 2,
+    "side": "-"
+   },
+   {
+    "id": "C",
+    "section": "FL80x10",
+    "dir": -135,
+    "n": 2,
+    "side": "+"
+   }
+  ],
+  "frame": "world coordinates, mm; part frame o,x,y with z=x*y, material in 0<=z<=t",
+  "parts": {
+   "beam.web": {
+    "kind": "member",
+    "origin": [
+     -1500.0,
+     -5.1,
+     -234.0
+    ],
+    "x": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "y": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "t": 10.2,
+    "polygon": [
+     [
+      0,
+      0
+     ],
+     [
+      468.0,
+      0
+     ],
+     [
+      468.0,
+      3000.0
+     ],
+     [
+      0,
+      3000.0
+     ]
+    ]
+   },
+   "beam.fl+": {
+    "kind": "member",
+    "origin": [
+     -1500.0,
+     -100.0,
+     234.0
+    ],
+    "x": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "y": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "t": 16.0,
+    "polygon": [
+     [
+      0,
+      0
+     ],
+     [
+      3000.0,
+      0
+     ],
+     [
+      3000.0,
+      200.0
+     ],
+     [
+      0,
+      200.0
+     ]
+    ]
+   },
+   "beam.fl-": {
+    "kind": "member",
+    "origin": [
+     -1500.0,
+     -100.0,
+     -250.0
+    ],
+    "x": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "y": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "t": 16.0,
+    "polygon": [
+     [
+      0,
+      0
+     ],
+     [
+      3000.0,
+      0
+     ],
+     [
+      3000.0,
+      200.0
+     ],
+     [
+      0,
+      200.0
+     ]
+    ]
+   },
+   "gusset": {
+    "kind": "plate",
+    "origin": [
+     0.0,
+     6.0,
+     0.0
+    ],
+    "x": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "y": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "t": 12.0,
+    "polygon": [
+     [
+      -125.46,
+      -357.89
+     ],
+     [
+      -30.0,
+      -532.43
+     ],
+     [
+      -12.43,
+      -550.0
+     ],
+     [
+      12.43,
+      -550.0
+     ],
+     [
+      150.31,
+      -417.89
+     ],
+     [
+      167.89,
+      -400.31
+     ],
+     [
+      167.89,
+      -375.46
+     ],
+     [
+      73.75,
+      -250.0
+     ],
+     [
+      -73.15,
+      -250.0
+     ],
+     [
+      -125.46,
+      -333.03
+     ]
+    ]
+   },
+   "A.web": {
+    "kind": "member",
+    "origin": [
+     22.274,
+     6.0,
+     -397.432
+    ],
+    "x": [
+     0.7071,
+     -0.0,
+     0.7071
+    ],
+    "y": [
+     0.7071,
+     0.0,
+     -0.7071
+    ],
+    "t": 8.5,
+    "polygon": [
+     [
+      0,
+      0
+     ],
+     [
+      177.0,
+      0
+     ],
+     [
+      177.0,
+      500.0
+     ],
+     [
+      0,
+      500.0
+     ]
+    ]
+   },
+   "A.fl+": {
+    "kind": "member",
+    "origin": [
+     147.432,
+     6.0,
+     -272.274
+    ],
+    "x": [
+     0.7071,
+     0.0,
+     -0.7071
+    ],
+    "y": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "t": 11.5,
+    "polygon": [
+     [
+      0,
+      0
+     ],
+     [
+      500.0,
+      0
+     ],
+     [
+      500.0,
+      75.0
+     ],
+     [
+      0,
+      75.0
+     ]
+    ]
+   },
+   "A.fl-": {
+    "kind": "member",
+    "origin": [
+     14.142,
+     6.0,
+     -405.563
+    ],
+    "x": [
+     0.7071,
+     0.0,
+     -0.7071
+    ],
+    "y": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "t": 11.5,
+    "polygon": [
+     [
+      0,
+      0
+     ],
+     [
+      500.0,
+      0
+     ],
+     [
+      500.0,
+      75.0
+     ],
+     [
+      0,
+      75.0
+     ]
+    ]
+   },
+   "B.leg1": {
+    "kind": "member",
+    "origin": [
+     42.0,
+     -6.0,
+     -445.0
+    ],
+    "x": [
+     -1.0,
+     -0.0,
+     -0.0
+    ],
+    "y": [
+     0.0,
+     0.0,
+     -1.0
+    ],
+    "t": 8.0,
+    "polygon": [
+     [
+      0,
+      0
+     ],
+     [
+      92.0,
+      0
+     ],
+     [
+      92.0,
+      500.0
+     ],
+     [
+      0,
+      500.0
+     ]
+    ]
+   },
+   "B.leg2": {
+    "kind": "member",
+    "origin": [
+     50.0,
+     -6.0,
+     -445.0
+    ],
+    "x": [
+     0.0,
+     0.0,
+     -1.0
+    ],
+    "y": [
+     0.0,
+     -1.0,
+     0.0
+    ],
+    "t": 8.0,
+    "polygon": [
+     [
+      0,
+      0
+     ],
+     [
+      500.0,
+      0
+     ],
+     [
+      500.0,
+      75.0
+     ],
+     [
+      0,
+      75.0
+     ]
+    ]
+   },
+   "C": {
+    "kind": "member",
+    "origin": [
+     0.0,
+     16.0,
+     -250.0
+    ],
+    "x": [
+     -0.7071,
+     0.0,
+     -0.7071
+    ],
+    "y": [
+     0.7071,
+     0.0,
+     -0.7071
+    ],
+    "t": 10.0,
+    "polygon": [
+     [
+      60.0,
+      -40.0
+     ],
+     [
+      560.0,
+      -40.0
+     ],
+     [
+      560.0,
+      40.0
+     ],
+     [
+      60.0,
+      40.0
+     ]
+    ]
+   }
+  }
+ },
+ "variables": {
+  "inputs": {
+   "d": 16.0,
+   "t": 12.0,
+   "a": 5.0,
+   "wb": 140.0
+  },
+  "resolved": {
+   "d": 16.0,
+   "t": 12.0,
+   "a": 5.0,
+   "wb": 140.0,
+   "n:A": 2.0,
+   "n:B": 2.0,
+   "n:C": 2.0
+  },
+  "derived": {
+   "d0": 18.0,
+   "weld_len": 146.901503
+  },
+  "locked": {}
+ },
+ "constraints": [
+  {
+   "id": "A_NET",
+   "text": "lapped wall wide enough for the bolt row (edge >= 1.2 d0)",
+   "ok": true,
+   "value": 88.5,
+   "limit": 21.599999999999998,
+   "severity": "error",
+   "depends_on": [
+    "d"
+   ]
+  },
+  {
+   "id": "A_e1",
+   "text": "end distance >= 1.2 d0",
+   "ok": true,
+   "value": 30.0,
+   "limit": 21.599999999999998,
+   "severity": "error",
+   "depends_on": [
+    "d",
+    "n:A"
+   ]
+  },
+  {
+   "id": "A_e2",
+   "text": "edge distance >= 1.2 d0",
+   "ok": true,
+   "value": 88.5,
+   "limit": 21.599999999999998,
+   "severity": "error",
+   "depends_on": [
+    "d",
+    "n:A"
+   ]
+  },
+  {
+   "id": "A_p1",
+   "text": "pitch >= 2.2 d0",
+   "ok": true,
+   "value": 45.0,
+   "limit": 39.6,
+   "severity": "error",
+   "depends_on": [
+    "d",
+    "n:A"
+   ]
+  },
+  {
+   "id": "B_NET",
+   "text": "lapped wall wide enough for the bolt row (edge >= 1.2 d0)",
+   "ok": true,
+   "value": 50.0,
+   "limit": 21.599999999999998,
+   "severity": "error",
+   "depends_on": [
+    "d"
+   ]
+  },
+  {
+   "id": "B_e1",
+   "text": "end distance >= 1.2 d0",
+   "ok": true,
+   "value": 30.0,
+   "limit": 21.599999999999998,
+   "severity": "error",
+   "depends_on": [
+    "d",
+    "n:B"
+   ]
+  },
+  {
+   "id": "B_e2",
+   "text": "edge distance >= 1.2 d0",
+   "ok": true,
+   "value": 50.0,
+   "limit": 21.599999999999998,
+   "severity": "error",
+   "depends_on": [
+    "d",
+    "n:B"
+   ]
+  },
+  {
+   "id": "B_p1",
+   "text": "pitch >= 2.2 d0",
+   "ok": true,
+   "value": 45.0,
+   "limit": 39.6,
+   "severity": "error",
+   "depends_on": [
+    "d",
+    "n:B"
+   ]
+  },
+  {
+   "id": "C_NET",
+   "text": "lapped wall wide enough for the bolt row (edge >= 1.2 d0)",
+   "ok": true,
+   "value": 40.0,
+   "limit": 21.599999999999998,
+   "severity": "error",
+   "depends_on": [
+    "d"
+   ]
+  },
+  {
+   "id": "C_e1",
+   "text": "end distance >= 1.2 d0",
+   "ok": true,
+   "value": 30.0,
+   "limit": 21.599999999999998,
+   "severity": "error",
+   "depends_on": [
+    "d",
+    "n:C"
+   ]
+  },
+  {
+   "id": "C_e2",
+   "text": "edge distance >= 1.2 d0",
+   "ok": true,
+   "value": 40.0,
+   "limit": 21.599999999999998,
+   "severity": "error",
+   "depends_on": [
+    "d",
+    "n:C"
+   ]
+  },
+  {
+   "id": "C_p1",
+   "text": "pitch >= 2.2 d0",
+   "ok": true,
+   "value": 45.0,
+   "limit": 39.6,
+   "severity": "error",
+   "depends_on": [
+    "d",
+    "n:C"
+   ]
+  },
+  {
+   "id": "WELD_A_MIN",
+   "text": "weld throat >= 3",
+   "ok": true,
+   "value": 5.0,
+   "limit": 3,
+   "severity": "error",
+   "depends_on": [
+    "a"
+   ]
+  },
+  {
+   "id": "WELD_A_MAX",
+   "text": "weld throat <= 0.7 t gusset",
+   "ok": true,
+   "value": 5.0,
+   "limit": 8.399999999999999,
+   "severity": "error",
+   "depends_on": [
+    "a",
+    "t"
+   ]
+  },
+  {
+   "id": "WELD_LEN",
+   "text": "chord length >= max(30, 6a)",
+   "ok": true,
+   "value": 146.901503,
+   "limit": 30.0,
+   "severity": "error",
+   "depends_on": [
+    "wb",
+    "a"
+   ]
+  },
+  {
+   "id": "CHORD_ON_HOST",
+   "text": "chord within the host flat/flange width",
+   "ok": true,
+   "value": 146.901503,
+   "limit": 158,
+   "severity": "error",
+   "depends_on": [
+    "wb"
+   ]
+  }
+ ],
+ "parts_list": [
+  {
+   "id": "beam.web",
+   "kind": "member",
+   "thickness": 10.2,
+   "holes": 0,
+   "notches": 0,
+   "voids": 0,
+   "clips": 0
+  },
+  {
+   "id": "beam.fl+",
+   "kind": "member",
+   "thickness": 16.0,
+   "holes": 0,
+   "notches": 0,
+   "voids": 0,
+   "clips": 0
+  },
+  {
+   "id": "beam.fl-",
+   "kind": "member",
+   "thickness": 16.0,
+   "holes": 0,
+   "notches": 0,
+   "voids": 0,
+   "clips": 0
+  },
+  {
+   "id": "gusset",
+   "kind": "plate",
+   "thickness": 12.0,
+   "holes": 6,
+   "notches": 0,
+   "voids": 0,
+   "clips": 0
+  },
+  {
+   "id": "A.web",
+   "kind": "member",
+   "thickness": 8.5,
+   "holes": 2,
+   "notches": 0,
+   "voids": 0,
+   "clips": 0
+  },
+  {
+   "id": "A.fl+",
+   "kind": "member",
+   "thickness": 11.5,
+   "holes": 0,
+   "notches": 0,
+   "voids": 0,
+   "clips": 0
+  },
+  {
+   "id": "A.fl-",
+   "kind": "member",
+   "thickness": 11.5,
+   "holes": 0,
+   "notches": 0,
+   "voids": 0,
+   "clips": 0
+  },
+  {
+   "id": "B.leg1",
+   "kind": "member",
+   "thickness": 8.0,
+   "holes": 2,
+   "notches": 0,
+   "voids": 0,
+   "clips": 0
+  },
+  {
+   "id": "B.leg2",
+   "kind": "member",
+   "thickness": 8.0,
+   "holes": 0,
+   "notches": 0,
+   "voids": 0,
+   "clips": 0
+  },
+  {
+   "id": "C",
+   "kind": "member",
+   "thickness": 10.0,
+   "holes": 2,
+   "notches": 0,
+   "voids": 0,
+   "clips": 0
+  }
+ ],
+ "holes_and_cuts": {
+  "gusset": {
+   "holes": [
+    {
+     "u": 106.07,
+     "v": -356.07,
+     "d": 18.0
+    },
+    {
+     "u": 137.89,
+     "v": -387.89,
+     "d": 18.0
+    },
+    {
+     "u": 0.0,
+     "v": -475.0,
+     "d": 18.0
+    },
+    {
+     "u": 0.0,
+     "v": -520.0,
+     "d": 18.0
+    },
+    {
+     "u": -63.64,
+     "v": -313.64,
+     "d": 18.0
+    },
+    {
+     "u": -95.46,
+     "v": -345.46,
+     "d": 18.0
+    }
+   ],
+   "notches": [],
+   "voids": 0,
+   "clips": 0
+  },
+  "A.web": {
+   "holes": [
+    {
+     "u": 88.5,
+     "v": 30.0,
+     "d": 18.0
+    },
+    {
+     "u": 88.5,
+     "v": 75.0,
+     "d": 18.0
+    }
+   ],
+   "notches": [],
+   "voids": 0,
+   "clips": 0
+  },
+  "B.leg1": {
+   "holes": [
+    {
+     "u": 42.0,
+     "v": 30.0,
+     "d": 18.0
+    },
+    {
+     "u": 42.0,
+     "v": 75.0,
+     "d": 18.0
+    }
+   ],
+   "notches": [],
+   "voids": 0,
+   "clips": 0
+  },
+  "C": {
+   "holes": [
+    {
+     "u": 90.0,
+     "v": 0.0,
+     "d": 18.0
+    },
+    {
+     "u": 135.0,
+     "v": 0.0,
+     "d": 18.0
+    }
+   ],
+   "notches": [],
+   "voids": 0,
+   "clips": 0
+  }
+ },
+ "bolts": [
+  {
+   "id": "A-b1",
+   "d": 16.0,
+   "grade": "8.8",
+   "length": 45.0,
+   "grip": 20.5,
+   "plies": [
+    "gusset",
+    "A.web"
+   ],
+   "start": [
+    106.07,
+    -6.0,
+    -356.07
+   ],
+   "direction": [
+    0.0,
+    1.0,
+    0.0
+   ]
+  },
+  {
+   "id": "A-b2",
+   "d": 16.0,
+   "grade": "8.8",
+   "length": 45.0,
+   "grip": 20.5,
+   "plies": [
+    "gusset",
+    "A.web"
+   ],
+   "start": [
+    137.89,
+    -6.0,
+    -387.89
+   ],
+   "direction": [
+    0.0,
+    1.0,
+    0.0
+   ]
+  },
+  {
+   "id": "B-b3",
+   "d": 16.0,
+   "grade": "8.8",
+   "length": 40.0,
+   "grip": 20.0,
+   "plies": [
+    "B.leg1",
+    "gusset"
+   ],
+   "start": [
+    0.0,
+    -14.0,
+    -475.0
+   ],
+   "direction": [
+    0.0,
+    1.0,
+    0.0
+   ]
+  },
+  {
+   "id": "B-b4",
+   "d": 16.0,
+   "grade": "8.8",
+   "length": 40.0,
+   "grip": 20.0,
+   "plies": [
+    "B.leg1",
+    "gusset"
+   ],
+   "start": [
+    0.0,
+    -14.0,
+    -520.0
+   ],
+   "direction": [
+    0.0,
+    1.0,
+    0.0
+   ]
+  },
+  {
+   "id": "C-b5",
+   "d": 16.0,
+   "grade": "8.8",
+   "length": 45.0,
+   "grip": 22.0,
+   "plies": [
+    "gusset",
+    "C"
+   ],
+   "start": [
+    -63.64,
+    -6.0,
+    -313.64
+   ],
+   "direction": [
+    0.0,
+    1.0,
+    0.0
+   ]
+  },
+  {
+   "id": "C-b6",
+   "d": 16.0,
+   "grade": "8.8",
+   "length": 45.0,
+   "grip": 22.0,
+   "plies": [
+    "gusset",
+    "C"
+   ],
+   "start": [
+    -95.46,
+    -6.0,
+    -345.46
+   ],
+   "direction": [
+    0.0,
+    1.0,
+    0.0
+   ]
+  }
+ ],
+ "welds": [
+  {
+   "id": "gusset-w1",
+   "between": [
+    "gusset",
+    "beam.fl-"
+   ],
+   "throat": 5.0,
+   "length": 146.9,
+   "effective_length": 146.9
+  },
+  {
+   "id": "gusset-w-1",
+   "between": [
+    "gusset",
+    "beam.fl-"
+   ],
+   "throat": 5.0,
+   "length": 146.9,
+   "effective_length": 146.9
+  }
+ ],
+ "load_path": [
+  {
+   "element": "A",
+   "axial_force_N": 40000.0,
+   "path": [
+    "element A",
+    "bolt group (2 bolts: A-b1, A-b2) in shear/tension by the inclination",
+    "gusset A.web, gusset",
+    "weld(s) gusset-w1, gusset-w-1 to the host face",
+    "host member (NOT checked)"
+   ]
+  },
+  {
+   "element": "B",
+   "axial_force_N": 30000.0,
+   "path": [
+    "element B",
+    "bolt group (2 bolts: B-b3, B-b4) in shear/tension by the inclination",
+    "gusset B.leg1, gusset",
+    "weld(s) gusset-w1, gusset-w-1 to the host face",
+    "host member (NOT checked)"
+   ]
+  },
+  {
+   "element": "C",
+   "axial_force_N": -35000.0,
+   "path": [
+    "element C",
+    "bolt group (2 bolts: C-b5, C-b6) in shear/tension by the inclination",
+    "gusset gusset",
+    "weld(s) gusset-w1, gusset-w-1 to the host face",
+    "host member (NOT checked)"
+   ]
+  }
+ ],
+ "verification": {
+  "geometry_errors": [],
+  "spatial_issues_warning": [],
+  "strength": "PASS_CHECKED_ONLY",
+  "max_util": 0.404,
+  "strength_checks": 20
+ },
+ "not_verified": [
+  "true fillets of rolled sections (section corners are sharp prisms)",
+  "weld solids / preparation / welder access",
+  "washers, bolt heads, nuts as solids (generic tool envelope only)",
+  "tolerances and erection sequence",
+  "contacts and weld paths are sampled (0.5 mm), not exact face intersections",
+  "prying and bending of the connected plates (T-stub modes)",
+  "supporting member local effects (wall/flange bending, web crushing, punching)",
+  "buckling of members and plates in compression",
+  "block tearing of plies",
+  "fatigue",
+  "weld fabrication access and sequence",
+  "slip resistance / preloading",
+  "combined stiffness and rotation capacity",
+  "erection stability",
+  "A: net section of the LAPPED WALL only (upn); the other walls are ignored (conservative) and shear lag / thin-wall effects are not examined",
+  "B: net section of the LAPPED WALL only (l); the other walls are ignored (conservative) and shear lag / thin-wall effects are not examined",
+  "C: compression - buckling of the element and of the gusset (Whitmore) NOT examined",
+  "angle: sharp corner, only the lapped leg is checked; eccentric load path / shear lag NOT checked",
+  "UPN idealised with PARALLEL flanges (tapered flanges, root radii ignored); only the lapped wall is checked in net section",
+  "standard: EN 1993-1-8 recommended values (NOT the Israeli annex to ת\"י 1225): the engineer must verify against the Israeli annex",
+  "host member (local web/flange/face resistance, punching) not checked",
+  "fatigue, fire, stability of the elements, erection sequence, tolerances: not checked",
+  "result is PRELIMINARY DESIGN - to be approved by an engineer; it is never an approval"
+ ]
+}

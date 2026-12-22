@@ -78,7 +78,7 @@ def _spacings(P, point, d, d0):
     return p1, p2
 
 
-def bolt_group_check(W, group, F, Pf, n_s, planes, grades, bolt_grade='8.8', M_extra=(0.0, 0.0, 0.0), pivot=None, lever_dir=None, threads=True, id=None, support_ply=None):
+def bolt_group_check(W, group, F, Pf, n_s, planes, grades, bolt_grade='8.8', M_extra=(0.0, 0.0, 0.0), pivot=None, lever_dir=None, threads=True, id=None, support_ply=None, skip_bearing=()):
     """F (N) world force on the loaded side, applied at Pf. n_s: unit vector from the support to the loaded side (pull-out direction).
     planes: number of shear planes per bolt. grades: {ply part id: steel grade}. pivot/lever_dir: end-plate style rotation about a compression centre."""
     F, Pf, M_extra, n_s = _vec('F', F), _vec('Pf', Pf), _vec('M_extra', M_extra), unit(_vec('n_s', n_s))
@@ -170,6 +170,8 @@ def bolt_group_check(W, group, F, Pf, n_s, planes, grades, bolt_grade='8.8', M_e
     if any(list(b['plies']) != list(bolts[0]['plies']) for b in bolts):
         raise ValueError(f'group {group!r}: bolts do not pass through the same plies - split them into separate groups')
     for pid in bolts[0]['plies']:
+        if pid in skip_bearing:
+            continue
         P = W.parts[pid]
         g = grades.get(pid, 'S275')
         wst = (0.0, None)

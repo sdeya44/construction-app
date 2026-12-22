@@ -1,0 +1,701 @@
+{
+ "changes": 114,
+ "valid": 83,
+ "refused_or_flagged": 31,
+ "log": [
+  {
+   "id": "C_contradiction_{'a': 8.0, 't': 8.0}",
+   "outcome": "CONTRADICTION",
+   "why": "CONTRADICTION: every parameter this rule depends on is locked"
+  },
+  {
+   "id": "C_contradiction_{'a': 14.0, 't': 6.0}",
+   "outcome": "CONTRADICTION",
+   "why": "CONTRADICTION: every parameter this rule depends on is locked"
+  },
+  {
+   "id": "C_elements_1",
+   "outcome": "FAIL",
+   "why": [
+    "CHORD_ON_HOST"
+   ],
+   "traceability": "consistent"
+  },
+  {
+   "id": "C_elements_2",
+   "outcome": "FAIL",
+   "why": [
+    "CHORD_ON_HOST"
+   ],
+   "traceability": "consistent"
+  },
+  {
+   "id": "C_elements_3",
+   "outcome": "FAIL",
+   "why": [
+    "CHORD_ON_HOST"
+   ],
+   "traceability": "consistent"
+  },
+  {
+   "id": "C_elements_4",
+   "outcome": "FAIL",
+   "why": [
+    "CHORD_ON_HOST"
+   ],
+   "traceability": "consistent"
+  },
+  {
+   "id": "C_elements_5",
+   "outcome": "FAIL",
+   "why": [
+    "CHORD_ON_HOST"
+   ],
+   "traceability": "consistent"
+  },
+  {
+   "id": "C_x_d_below_range",
+   "outcome": "REFUSED",
+   "why": "d=6.0 outside [12, 30]"
+  },
+  {
+   "id": "C_x_d_above_range",
+   "outcome": "REFUSED",
+   "why": "d=60.0 outside [12, 30]"
+  },
+  {
+   "id": "C_x_t_zero",
+   "outcome": "REFUSED",
+   "why": "t=0.0 outside [6, 30]"
+  },
+  {
+   "id": "C_x_a_2",
+   "outcome": "REFUSED",
+   "why": "a=2.0 outside [3, 14]"
+  },
+  {
+   "id": "C_x_wb_10",
+   "outcome": "REFUSED",
+   "why": "wb=10.0 outside [30, 400]"
+  },
+  {
+   "id": "C_x_nan",
+   "outcome": "REFUSED",
+   "why": "d=nan is not a finite number"
+  },
+  {
+   "id": "C_x_inf",
+   "outcome": "REFUSED",
+   "why": "wb=inf is not a finite number"
+  },
+  {
+   "id": "C_x_ang_0",
+   "outcome": "FAIL",
+   "why": [
+    "POINTS_INTO_HOST"
+   ],
+   "traceability": "consistent"
+  },
+  {
+   "id": "C_x_ang_5",
+   "outcome": "FAIL",
+   "why": [
+    "CHORD_ON_HOST"
+   ],
+   "traceability": "consistent"
+  },
+  {
+   "id": "C_x_ang_89",
+   "outcome": "GEOMETRY_OK",
+   "why": [],
+   "traceability": "consistent"
+  },
+  {
+   "id": "C_x_ang_90",
+   "outcome": "GEOMETRY_OK",
+   "why": [],
+   "traceability": "consistent"
+  },
+  {
+   "id": "C_x_ang_91",
+   "outcome": "GEOMETRY_OK",
+   "why": [],
+   "traceability": "consistent"
+  },
+  {
+   "id": "C_x_ang_into_host",
+   "outcome": "FAIL",
+   "why": [
+    "POINTS_INTO_HOST"
+   ],
+   "traceability": "consistent"
+  },
+  {
+   "id": "C_x_angle_into_host_is_explained",
+   "outcome": "FAIL",
+   "why": [
+    "POINTS_INTO_HOST"
+   ],
+   "traceability": "consistent"
+  },
+  {
+   "id": "C_fam_FL80x10_ang30",
+   "outcome": "GEOMETRY_OK",
+   "why": [],
+   "traceability": "consistent"
+  },
+  {
+   "id": "C_fam_FL80x10_ang45",
+   "outcome": "GEOMETRY_OK",
+   "why": [],
+   "traceability": "consistent"
+  },
+  {
+   "id": "C_fam_FL80x10_ang60",
+   "outcome": "GEOMETRY_OK",
+   "why": [],
+   "traceability": "consistent"
+  },
+  {
+   "id": "C_fam_FL80x10_ang75",
+   "outcome": "GEOMETRY_OK",
+   "why": [],
+   "traceability": "consistent"
+  },
+  {
+   "id": "C_fam_C150x65x20x2.5_ang30",
+   "outcome": "GEOMETRY_OK",
+   "why": [],
+   "traceability": "consistent"
+  },
+  {
+   "id": "C_fam_C150x65x20x2.5_ang45",
+   "outcome": "GEOMETRY_OK",
+   "why": [],
+   "traceability": "consistent"
+  },
+  {
+   "id": "C_fam_C150x65x20x2.5_ang60",
+   "outcome": "GEOMETRY_OK",
+   "why": [],
+   "traceability": "consistent"
+  },
+  {
+   "id": "C_fam_C150x65x20x2.5_ang75",
+   "outcome": "GEOMETRY_OK",
+   "why": [],
+   "traceability": "consistent"
+  },
+  {
+   "id": "C_fam_Z200x70x20x2.0_ang30",
+   "outcome": "GEOMETRY_OK",
+   "why": [],
+   "traceability": "consistent"
+  },
+  {
+   "id": "C_fam_Z200x70x20x2.0_ang45",
+   "outcome": "GEOMETRY_OK",
+   "why": [],
+   "traceability": "consistent"
+  },
+  {
+   "id": "C_fam_Z200x70x20x2.0_ang60",
+   "outcome": "GEOMETRY_OK",
+   "why": [],
+   "traceability": "consistent"
+  },
+  {
+   "id": "C_fam_Z200x70x20x2.0_ang75",
+   "outcome": "GEOMETRY_OK",
+   "why": [],
+   "traceability": "consistent"
+  },
+  {
+   "id": "C_fam_UPN200x75x8.5x11.5_ang30",
+   "outcome": "GEOMETRY_OK",
+   "why": [],
+   "traceability": "consistent"
+  },
+  {
+   "id": "C_fam_UPN200x75x8.5x11.5_ang45",
+   "outcome": "GEOMETRY_OK",
+   "why": [],
+   "traceability": "consistent"
+  },
+  {
+   "id": "C_fam_UPN200x75x8.5x11.5_ang60",
+   "outcome": "GEOMETRY_OK",
+   "why": [],
+   "traceability": "consistent"
+  },
+  {
+   "id": "C_fam_UPN200x75x8.5x11.5_ang75",
+   "outcome": "GEOMETRY_OK",
+   "why": [],
+   "traceability": "consistent"
+  },
+  {
+   "id": "C_fam_L100x75x8_ang30",
+   "outcome": "GEOMETRY_OK",
+   "why": [],
+   "traceability": "consistent"
+  },
+  {
+   "id": "C_fam_L100x75x8_ang45",
+   "outcome": "GEOMETRY_OK",
+   "why": [],
+   "traceability": "consistent"
+  },
+  {
+   "id": "C_fam_L100x75x8_ang60",
+   "outcome": "GEOMETRY_OK",
+   "why": [],
+   "traceability": "consistent"
+  },
+  {
+   "id": "C_fam_L100x75x8_ang75",
+   "outcome": "GEOMETRY_OK",
+   "why": [],
+   "traceability": "consistent"
+  },
+  {
+   "id": "C_fam_IPE200_ang30",
+   "outcome": "GEOMETRY_OK",
+   "why": [],
+   "traceability": "consistent"
+  },
+  {
+   "id": "C_fam_IPE200_ang45",
+   "outcome": "GEOMETRY_OK",
+   "why": [],
+   "traceability": "consistent"
+  },
+  {
+   "id": "C_fam_IPE200_ang60",
+   "outcome": "GEOMETRY_OK",
+   "why": [],
+   "traceability": "consistent"
+  },
+  {
+   "id": "C_fam_IPE200_ang75",
+   "outcome": "GEOMETRY_OK",
+   "why": [],
+   "traceability": "consistent"
+  },
+  {
+   "id": "C_fam_RHS100x100x6_ang30",
+   "outcome": "GEOMETRY_OK",
+   "why": [],
+   "traceability": "consistent"
+  },
+  {
+   "id": "C_fam_RHS100x100x6_ang45",
+   "outcome": "GEOMETRY_OK",
+   "why": [],
+   "traceability": "consistent"
+  },
+  {
+   "id": "C_fam_RHS100x100x6_ang60",
+   "outcome": "GEOMETRY_OK",
+   "why": [],
+   "traceability": "consistent"
+  },
+  {
+   "id": "C_fam_RHS100x100x6_ang75",
+   "outcome": "GEOMETRY_OK",
+   "why": [],
+   "traceability": "consistent"
+  },
+  {
+   "id": "C_fam_CHS139.7x5_ang30",
+   "outcome": "GEOMETRY_OK",
+   "why": [],
+   "traceability": "consistent"
+  },
+  {
+   "id": "C_fam_CHS139.7x5_ang45",
+   "outcome": "GEOMETRY_OK",
+   "why": [],
+   "traceability": "consistent"
+  },
+  {
+   "id": "C_fam_CHS139.7x5_ang60",
+   "outcome": "GEOMETRY_OK",
+   "why": [],
+   "traceability": "consistent"
+  },
+  {
+   "id": "C_fam_CHS139.7x5_ang75",
+   "outcome": "GEOMETRY_OK",
+   "why": [],
+   "traceability": "consistent"
+  },
+  {
+   "id": "C_host_IPE240",
+   "outcome": "FAIL",
+   "why": [
+    "CHORD_ON_HOST"
+   ],
+   "traceability": "consistent"
+  },
+  {
+   "id": "C_host_IPE300",
+   "outcome": "GEOMETRY_OK",
+   "why": [],
+   "traceability": "consistent"
+  },
+  {
+   "id": "C_host_IPE400",
+   "outcome": "GEOMETRY_OK",
+   "why": [],
+   "traceability": "consistent"
+  },
+  {
+   "id": "C_host_IPE500",
+   "outcome": "GEOMETRY_OK",
+   "why": [],
+   "traceability": "consistent"
+  },
+  {
+   "id": "C_host_IPE600",
+   "outcome": "GEOMETRY_OK",
+   "why": [],
+   "traceability": "consistent"
+  },
+  {
+   "id": "C_host_HEA200",
+   "outcome": "GEOMETRY_OK",
+   "why": [],
+   "traceability": "consistent"
+  },
+  {
+   "id": "C_host_HEA300",
+   "outcome": "GEOMETRY_OK",
+   "why": [],
+   "traceability": "consistent"
+  },
+  {
+   "id": "C_host_HEB200",
+   "outcome": "GEOMETRY_OK",
+   "why": [],
+   "traceability": "consistent"
+  },
+  {
+   "id": "C_host_HEB300",
+   "outcome": "GEOMETRY_OK",
+   "why": [],
+   "traceability": "consistent"
+  },
+  {
+   "id": "C_host_HEB400",
+   "outcome": "GEOMETRY_OK",
+   "why": [],
+   "traceability": "consistent"
+  },
+  {
+   "id": "C_d_12",
+   "outcome": "GEOMETRY_OK",
+   "why": [],
+   "traceability": "consistent"
+  },
+  {
+   "id": "C_d_16",
+   "outcome": "GEOMETRY_OK",
+   "why": [],
+   "traceability": "consistent"
+  },
+  {
+   "id": "C_d_20",
+   "outcome": "GEOMETRY_OK",
+   "why": [],
+   "traceability": "consistent"
+  },
+  {
+   "id": "C_d_24",
+   "outcome": "GEOMETRY_OK",
+   "why": [],
+   "traceability": "consistent"
+  },
+  {
+   "id": "C_d_27",
+   "outcome": "GEOMETRY_OK",
+   "why": [],
+   "traceability": "consistent"
+  },
+  {
+   "id": "C_d_30",
+   "outcome": "GEOMETRY_OK",
+   "why": [],
+   "traceability": "consistent"
+  },
+  {
+   "id": "C_t_6",
+   "outcome": "GEOMETRY_OK",
+   "why": [],
+   "traceability": "consistent"
+  },
+  {
+   "id": "C_t_8",
+   "outcome": "GEOMETRY_OK",
+   "why": [],
+   "traceability": "consistent"
+  },
+  {
+   "id": "C_t_10",
+   "outcome": "GEOMETRY_OK",
+   "why": [],
+   "traceability": "consistent"
+  },
+  {
+   "id": "C_t_12",
+   "outcome": "GEOMETRY_OK",
+   "why": [],
+   "traceability": "consistent"
+  },
+  {
+   "id": "C_t_15",
+   "outcome": "GEOMETRY_OK",
+   "why": [],
+   "traceability": "consistent"
+  },
+  {
+   "id": "C_t_20",
+   "outcome": "GEOMETRY_OK",
+   "why": [],
+   "traceability": "consistent"
+  },
+  {
+   "id": "C_t_25",
+   "outcome": "GEOMETRY_OK",
+   "why": [],
+   "traceability": "consistent"
+  },
+  {
+   "id": "C_t_30",
+   "outcome": "GEOMETRY_OK",
+   "why": [],
+   "traceability": "consistent"
+  },
+  {
+   "id": "C_n_1",
+   "outcome": "GEOMETRY_OK",
+   "why": [],
+   "traceability": "consistent"
+  },
+  {
+   "id": "C_n_2",
+   "outcome": "GEOMETRY_OK",
+   "why": [],
+   "traceability": "consistent"
+  },
+  {
+   "id": "C_n_3",
+   "outcome": "GEOMETRY_OK",
+   "why": [],
+   "traceability": "consistent"
+  },
+  {
+   "id": "C_n_4",
+   "outcome": "GEOMETRY_OK",
+   "why": [],
+   "traceability": "consistent"
+  },
+  {
+   "id": "C_n_5",
+   "outcome": "GEOMETRY_OK",
+   "why": [],
+   "traceability": "consistent"
+  },
+  {
+   "id": "C_n_6",
+   "outcome": "GEOMETRY_OK",
+   "why": [],
+   "traceability": "consistent"
+  },
+  {
+   "id": "C_wb_30",
+   "outcome": "GEOMETRY_OK",
+   "why": [],
+   "traceability": "consistent"
+  },
+  {
+   "id": "C_wb_60",
+   "outcome": "GEOMETRY_OK",
+   "why": [],
+   "traceability": "consistent"
+  },
+  {
+   "id": "C_wb_100",
+   "outcome": "GEOMETRY_OK",
+   "why": [],
+   "traceability": "consistent"
+  },
+  {
+   "id": "C_wb_150",
+   "outcome": "GEOMETRY_OK",
+   "why": [],
+   "traceability": "consistent"
+  },
+  {
+   "id": "C_wb_200",
+   "outcome": "FAIL",
+   "why": [
+    "CHORD_ON_HOST"
+   ],
+   "traceability": "consistent"
+  },
+  {
+   "id": "C_wb_300",
+   "outcome": "FAIL",
+   "why": [
+    "CHORD_ON_HOST"
+   ],
+   "traceability": "consistent"
+  },
+  {
+   "id": "C_wb_400",
+   "outcome": "FAIL",
+   "why": [
+    "CHORD_ON_HOST"
+   ],
+   "traceability": "consistent"
+  },
+  {
+   "id": "C_a_3",
+   "outcome": "GEOMETRY_OK",
+   "why": [],
+   "traceability": "consistent"
+  },
+  {
+   "id": "C_a_4",
+   "outcome": "GEOMETRY_OK",
+   "why": [],
+   "traceability": "consistent"
+  },
+  {
+   "id": "C_a_5",
+   "outcome": "GEOMETRY_OK",
+   "why": [],
+   "traceability": "consistent"
+  },
+  {
+   "id": "C_a_6",
+   "outcome": "GEOMETRY_OK",
+   "why": [],
+   "traceability": "consistent"
+  },
+  {
+   "id": "C_a_8",
+   "outcome": "GEOMETRY_OK",
+   "why": [],
+   "traceability": "consistent"
+  },
+  {
+   "id": "C_a_10",
+   "outcome": "FAIL",
+   "why": [
+    "WELD_A_MAX"
+   ],
+   "traceability": "consistent"
+  },
+  {
+   "id": "C_lock_{'d': 20.0}",
+   "outcome": "GEOMETRY_OK",
+   "why": [],
+   "traceability": "consistent"
+  },
+  {
+   "id": "C_lock_{'t': 15.0}",
+   "outcome": "GEOMETRY_OK",
+   "why": [],
+   "traceability": "consistent"
+  },
+  {
+   "id": "C_lock_{'a': 6.0}",
+   "outcome": "FAIL",
+   "why": [
+    "WELD_A_MAX"
+   ],
+   "traceability": "consistent"
+  },
+  {
+   "id": "C_lock_{'wb': 100.0}",
+   "outcome": "GEOMETRY_OK",
+   "why": [],
+   "traceability": "consistent"
+  },
+  {
+   "id": "C_lock_{'n:A': 3.0}",
+   "outcome": "GEOMETRY_OK",
+   "why": [],
+   "traceability": "consistent"
+  },
+  {
+   "id": "C_lock_{'d': 20.0, 't': 15.0}",
+   "outcome": "GEOMETRY_OK",
+   "why": [],
+   "traceability": "consistent"
+  },
+  {
+   "id": "C_lock_dependents",
+   "outcome": "GEOMETRY_OK",
+   "why": [],
+   "traceability": "consistent"
+  },
+  {
+   "id": "C_swap_face_fl+z",
+   "outcome": "GEOMETRY_OK",
+   "why": []
+  },
+  {
+   "id": "C_swap_face_fl-z",
+   "outcome": "GEOMETRY_OK",
+   "why": []
+  },
+  {
+   "id": "C_swap_face_web+y",
+   "outcome": "GEOMETRY_OK",
+   "why": []
+  },
+  {
+   "id": "C_swap_face_web-y",
+   "outcome": "GEOMETRY_OK",
+   "why": []
+  },
+  {
+   "id": "C_n_2.7_refused",
+   "outcome": "REFUSED",
+   "why": "n:A=2.7 must be a whole number (a count of bolts/rows)"
+  },
+  {
+   "id": "C_n_0_refused",
+   "outcome": "REFUSED",
+   "why": "n:A=0.0 outside [1, 10]"
+  },
+  {
+   "id": "C_int_diag_rhs_rhs_n=2.7",
+   "outcome": "REFUSED",
+   "why": "not a whole number"
+  },
+  {
+   "id": "C_int_diag_rhs_rhs_rows=3.5",
+   "outcome": "REFUSED",
+   "why": "not a whole number"
+  },
+  {
+   "id": "C_int_b_bracing_n=2.7",
+   "outcome": "REFUSED",
+   "why": "not a whole number"
+  },
+  {
+   "id": "C_int_sloped_beam_column_rows=3.5",
+   "outcome": "REFUSED",
+   "why": "not a whole number"
+  },
+  {
+   "id": "C_int_beam_continuation_nb=2.2",
+   "outcome": "REFUSED",
+   "why": "not a whole number"
+  }
+ ]
+}

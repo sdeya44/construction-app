@@ -56,7 +56,7 @@ class Part:
             raise ValueError(f'{pid}: invalid thickness/polygon')
         self.holes = [dict(h) for h in (holes or [])]
         self.notches = [tuple(n) for n in (notches or [])]
-        self.voids = [tuple(v) for v in (voids or [])]       # world axis-aligned boxes (x0,y0,z0,x1,y1,z1)
+        self.voids = [dict(v) if isinstance(v, dict) else tuple(v) for v in (voids or [])]   # world boxes: AABB (x0,y0,z0,x1,y1,z1) or oriented {'c','ax','h'}
         self.clips = [(tuple(n), float(c)) for n, c in (clips or [])]   # world half-spaces kept: n.p >= c (oblique cuts)
         self.edges = list(zip(self.poly, self.poly[1:] + self.poly[:1]))
 
@@ -89,7 +89,14 @@ class Part:
         return any(n[0] - 1e-9 < u < n[2] + 1e-9 and n[1] - 1e-9 < v < n[3] + 1e-9 for n in self.notches)
 
     def in_void(self, p):
-        return any(b[0] < p[0] < b[3] and b[1] < p[1] < b[4] and b[2] < p[2] < b[5] for b in self.voids)
+        for b in self.voids:
+            if isinstance(b, dict):                       # oriented box {'c': centre, 'ax': (ex, ey, ez), 'h': (hx, hy, hz)}
+                d = sub(p, b['c'])
+                if all(abs(dot(d, b['ax'][i])) < b['h'][i] for i in range(3)):
+                    return True
+            elif b[0] < p[0] < b[3] and b[1] < p[1] < b[4] and b[2] < p[2] < b[5]:
+                return True
+        return False
 
     def material_at(self, p, tol=0.0):
         """True if the world point is inside the part's material (hole, notch and void excluded)."""
@@ -173,6 +180,89 @@ class World:
         self.contacts.append({'plate': plate, 'part': part, 'face': face})
         return self
 
+    def fit_bolts(self):
+        """Select the bolt length from the placed plies: head bearing on the first ply face, length = grip + washer/nut/thread allowance rounded UP
+        to a standard length (5 mm steps to 100, 10 mm steps above). Sets b['grip'] and b['std_length']."""
+        for b in self.bolts:
+            a = b['direction']
+            spans = []
+            for pid in b['plies']:
+                P = self.parts.get(pid)
+                if P is None or abs(dot(a, P.z)) < 1e-9:
+                    continue
+                ss = [dot(sub(P.to_world(0, 0, w_), b['start']), a) for w_ in (0.0, P.t)]
+                spans.append((min(ss), max(ss)))
+            if not spans:
+                continue
+            s0 = min(s[0] for s in spans)
+            s1 = max(s[1] for s in spans)
+            if b.get('auto_flip', True):
+                # head and nut zones are solids too: choose the orientation (head on the s0 side or on the s1 side) whose head + nut zones are clear
+                hz = 0.7 * b['d'] + 4.0
+                nz = nut_allowance(b['d'])
+                def hits(head_s, dirsign):
+                    n = 0
+                    for zone, (za, zb) in (('head', (head_s - dirsign * hz, head_s)), ('nut', (head_s + dirsign * (s1 - s0), head_s + dirsign * (s1 - s0 + nz)))):
+                        for k in range(7):
+                            sA = za + (zb - za) * k / 6.0
+                            c = add(b['start'], mul(a, sA))
+                            ref = (1.0, 0.0, 0.0) if abs(a[0]) < 0.9 else (0.0, 1.0, 0.0)
+                            e1 = unit(cross(a, ref))
+                            e2 = cross(a, e1)
+                            for ang in (0.0, 1.5708, 3.1416, 4.7124):
+                                p = add(c, add(mul(e1, 0.45 * b['d'] * math.cos(ang)), mul(e2, 0.45 * b['d'] * math.sin(ang))))
+                                for pid, Q in self.parts.items():
+                                    if pid not in b['plies'] and Q.material_at(p):
+                                        n += 1
+                                        break
+                    return n
+                if hits(s0, +1) > hits(s1, -1):
+                    b['start'] = add(b['start'], mul(a, s1))
+                    b['direction'] = mul(a, -1.0)
+                    b['flipped'] = True
+                    a = b['direction']
+                    s0, s1 = 0.0, s1 - s0
+                    need = (s1 - s0) + nut_allowance(b['d'])
+                    step = 5.0 if need <= 100 else 10.0
+                    b['grip'], b['length'], b['std_length'] = s1 - s0, step * math.ceil(need / step - 1e-9), step * math.ceil(need / step - 1e-9)
+                    continue
+            need = (s1 - s0) + nut_allowance(b['d'])
+            step = 5.0 if need <= 100 else 10.0
+            L = step * math.ceil(need / step - 1e-9)
+            b['start'] = add(b['start'], mul(a, s0))
+            b['grip'], b['length'], b['std_length'] = s1 - s0, L, L
+        return self
+
+    def transform(self, Rm, tr=(0.0, 0.0, 0.0)):
+        """Rigid motion of the WHOLE model: p -> Rm p + tr (Rm 3x3 rotation, rows; det must be +1). Every frame, bolt axis, weld, clip plane and
+        void follows, so a connector built in its own frame can be placed anywhere (rotation of a connector in space)."""
+        R_ = [tuple(float(x) for x in r) for r in Rm]
+        if len(R_) != 3 or any(len(r) != 3 for r in R_):
+            raise ValueError('rotation must be 3x3')
+        det = (R_[0][0] * (R_[1][1] * R_[2][2] - R_[1][2] * R_[2][1]) - R_[0][1] * (R_[1][0] * R_[2][2] - R_[1][2] * R_[2][0]) + R_[0][2] * (R_[1][0] * R_[2][1] - R_[1][1] * R_[2][0]))
+        if abs(det - 1.0) > 1e-6 or any(abs(dot(R_[i], R_[j]) - (1.0 if i == j else 0.0)) > 1e-6 for i in range(3) for j in range(3)):
+            raise ValueError('not a proper rotation (orthonormal, det +1)')
+        rv = lambda v: tuple(dot(R_[i], v) for i in range(3))
+        rp = lambda p: add(rv(p), tr)
+        for P in self.parts.values():
+            P.o = rp(P.o)
+            P.x, P.y = rv(P.x), rv(P.y)
+            P.z = cross(P.x, P.y)
+            P.clips = [(rv(n), c + dot(rv(n), tr)) for n, c in P.clips]
+            nv = []
+            for b in P.voids:
+                if isinstance(b, dict):
+                    nv.append({'c': rp(b['c']), 'ax': tuple(rv(a_) for a_ in b['ax']), 'h': b['h']})
+                else:
+                    c = ((b[0] + b[3]) / 2, (b[1] + b[4]) / 2, (b[2] + b[5]) / 2)
+                    nv.append({'c': rp(c), 'ax': (rv((1, 0, 0)), rv((0, 1, 0)), rv((0, 0, 1))), 'h': ((b[3] - b[0]) / 2, (b[4] - b[1]) / 2, (b[5] - b[2]) / 2)})
+            P.voids = nv
+        for b in self.bolts:
+            b['start'], b['direction'] = rp(b['start']), rv(b['direction'])
+        for w in self.welds:
+            w['start'], w['end'] = rp(w['start']), rp(w['end'])
+        return self
+
     def translate_part(self, pid, delta):
         p = self.parts[pid]
         p.o = add(p.o, tuple(delta))
@@ -213,14 +303,21 @@ def check_bolts(W, tol=1.0, tilt_deg=3.0):
             s = dot(sub(mid, b['start']), P.z) / denom
             pt = add(b['start'], mul(a, s))
             u, v, w = P.to_local(pt)
+            s0_, s1_ = [dot(sub(P.to_world(0, 0, w_), b['start']), a) for w_ in (0.0, P.t)]
             if not (0 <= s <= b['length']):
-                out.append(_issue('error', 'HOLE_MISALIGNED', f"bolt {b['id']}: ply {pid} is outside the bolt length (s={s:.1f})", bolt=b['id'], part=pid))
+                out.append(_issue('error', 'BOLT_SHORT', f"bolt {b['id']}: ply {pid} lies outside the bolt (s={s:.1f}, length {b['length']:.0f})", bolt=b['id'], part=pid))
+                continue
+            if min(s0_, s1_) < -0.5 or max(s0_, s1_) > b['length'] + 0.5:
+                out.append(_issue('error', 'BOLT_SHORT', f"bolt {b['id']} does not pass through the whole thickness of {pid} (ply spans s={min(s0_, s1_):.1f}..{max(s0_, s1_):.1f}, bolt 0..{b['length']:.0f})", bolt=b['id'], part=pid))
                 continue
             nh = _nearest_hole(P, u, v)
             if nh is None:
                 out.append(_issue('error', 'HOLE_MISALIGNED', f"bolt {b['id']}: ply {pid} has no hole at all (axis at u={u:.1f}, v={v:.1f})", bolt=b['id'], part=pid))
                 continue
             dd, i, h = nh
+            clr = (h['d'] - b['d']) / 2.0
+            if dd <= tol and h['d'] >= b['d'] - 1e-9 and dd > clr + 1e-6:
+                out.append(_issue('error', 'HOLE_CLEARANCE', f"bolt {b['id']}: axis is {dd:.2f} mm off the centre of the hole in {pid}, but hole {h['d']:g} - bolt {b['d']:g} leaves only {clr:.2f} mm per side", bolt=b['id'], part=pid, offset_mm=dd, available_mm=clr))
             if dd > tol:
                 out.append(_issue('error', 'HOLE_MISALIGNED', f"bolt {b['id']}: axis misses the nearest hole of {pid} by {dd:.1f} mm (tolerance {tol} mm)", bolt=b['id'], part=pid, offset_mm=dd))
                 continue
@@ -229,6 +326,9 @@ def check_bolts(W, tol=1.0, tilt_deg=3.0):
                 out.append(_issue('error', 'HOLE_SMALLER_THAN_BOLT', f"bolt {b['id']}: hole {h['d']} < bolt {b['d']} in {pid}", bolt=b['id'], part=pid))
             if not P.in_polygon(u, v, h['d'] / 2):
                 out.append(_issue('error', 'HOLE_CUT_EDGE', f"bolt {b['id']}: hole in {pid} breaks the plate edge", bolt=b['id'], part=pid))
+            rim = [P.to_world(u + h['d'] / 2 * math.cos(k * math.pi / 4), v + h['d'] / 2 * math.sin(k * math.pi / 4), P.t / 2) for k in range(8)] + [P.to_world(u, v, P.t / 2)]
+            if any(P.in_void(q) or P.clipped(q) for q in rim):
+                out.append(_issue('error', 'HOLE_CUT', f"bolt {b['id']}: a cut (void/oblique cut) removes material from the hole in {pid}", bolt=b['id'], part=pid))
             if P.in_notch(u, v) or any(n[0] - h['d'] / 2 < u < n[2] + h['d'] / 2 and n[1] - h['d'] / 2 < v < n[3] + h['d'] / 2 for n in P.notches):
                 out.append(_issue('error', 'HOLE_IN_CUT', f"bolt {b['id']}: hole in {pid} falls in a notch/cut", bolt=b['id'], part=pid))
     for pid, P in W.parts.items():
@@ -236,6 +336,31 @@ def check_bolts(W, tol=1.0, tilt_deg=3.0):
             for i, h in enumerate(P.holes):
                 if i not in used[pid]:
                     out.append(_issue('warning', 'HOLE_NO_BOLT', f'plate {pid}: hole {i} at ({h["u"]:.0f},{h["v"]:.0f}) has no bolt through it', part=pid))
+    return out
+
+
+def nut_allowance(d):
+    """Shank length needed beyond the last ply: washer 4 + nut 0.8 d + at least one thread pitch beyond the nut (EN 14399/ISO 4032 order of magnitude)."""
+    return 4.0 + 0.8 * d + max(3.0, 0.12 * d)
+
+
+def check_bolt_length(W):
+    """The bolt must be long enough for the grip PLUS washer, nut and thread beyond the nut. Grip = distance between the outer faces of the plies."""
+    out = []
+    for b in W.bolts:
+        spans = []
+        for pid in b['plies']:
+            P = W.parts.get(pid)
+            if P is None or abs(dot(b['direction'], P.z)) < 1e-9:
+                continue
+            ss = [dot(sub(P.to_world(0, 0, w_), b['start']), b['direction']) for w_ in (0.0, P.t)]
+            spans.append((min(ss), max(ss)))
+        if not spans:
+            continue
+        last = max(s[1] for s in spans)
+        need = nut_allowance(b['d'])
+        if b['length'] - last < need - 0.5:
+            out.append(_issue('error', 'BOLT_SHORT', f"bolt {b['id']}: only {b['length'] - last:.1f} mm of shank beyond the last ply, washer + nut + thread need {need:.1f} mm", bolt=b['id'], beyond_mm=b['length'] - last, required_mm=need))
     return out
 
 
@@ -437,20 +562,40 @@ def check_access(W, tool_radius_extra=8.0, head_len=40.0, nut_len=30.0):
     return out
 
 
-def check(W, tol=1.0, step=6.0, access=True):
-    """All spatial checks. Returns {'status','issues','counts','not_checked'}; status FAIL on any error."""
+def check(W, tol=1.0, step=6.0, access=True, exact='auto'):
+    """All spatial checks. exact: 'auto' (use Open CASCADE when importable), True (require it) or False (sampled only).
+    Returns {'status','issues','errors','volume_exact','engine','not_checked'}. status FAIL on any error; PASS_SCOPED otherwise.
+    Without a kernel the volume and bolt-clash checks are SAMPLED (step mm) and the result says volume_exact=False: a clash smaller than
+    about the step can be missed, and this is listed in not_checked - it is never reported as exact."""
+    try:
+        import occ_engine as OCC
+        kernel = OCC.available()
+    except Exception:
+        OCC, kernel = None, False
+    if exact is True and not kernel:
+        raise RuntimeError('exact volume check requested but Open CASCADE (OCP) is not available')
+    use_exact = kernel and exact in ('auto', True)
     iss = []
     iss += check_bolts(W, tol)
-    iss += check_volumes(W, step)
-    iss += check_bolt_clash(W)
+    iss += check_bolt_length(W)
+    stats = {'engine': 'sampled (no kernel)' if not use_exact else None}
+    if use_exact:
+        ex, stats = OCC.exact_checks(W)
+        iss += ex
+    else:
+        iss += check_volumes(W, step)
+        iss += check_bolt_clash(W)
     iss += check_contacts(W)
     iss += check_welds(W)
     if access:
         iss += check_access(W)
     err = [i for i in iss if i['severity'] == 'error']
-    return {'status': 'FAIL' if err else 'PASS_SCOPED', 'issues': iss, 'errors': [i['code'] for i in err],
-            'not_checked': ['true fillets of rolled sections', 'weld solids / preparation / welder access', 'exact boolean volumes (sampled at %.0f mm)' % step,
-                            'washers, bolt heads, nuts as solids (generic tool envelope only)', 'tolerances and erection sequence', 'external CAD kernel needed for the above']}
+    nc = ['true fillets of rolled sections (section corners are sharp prisms)', 'weld solids / preparation / welder access', 'washers, bolt heads, nuts as solids (generic tool envelope only)',
+          'tolerances and erection sequence', 'contacts and weld paths are sampled (0.5 mm), not exact face intersections']
+    if not use_exact:
+        nc.insert(0, 'EXACT volume clash and bolt/hole interference: NOT performed (no CAD kernel); sampled at %.0f mm, clashes smaller than that can be missed' % step)
+    return {'status': 'FAIL' if err else 'PASS_SCOPED', 'issues': iss, 'errors': [i['code'] for i in err], 'volume_exact': bool(use_exact), 'engine': stats.get('engine'),
+            'engine_stats': stats, 'not_checked': nc}
 
 
 def bolt_layers(W, bolt):

@@ -102,6 +102,19 @@ def member_solids(prefix, spec, p: Placement, L, s0=0.0):
         out.append(_box(prefix + '.web', p, -tw / 2, tw / 2, -(h / 2 - tf), h / 2 - tf, s0, s0 + L, 'y'))
         out.append(_box(prefix + '.fl+', p, -b / 2, b / 2, h / 2 - tf, h / 2, s0, s0 + L, 'z'))
         out.append(_box(prefix + '.fl-', p, -b / 2, b / 2, -h / 2, -(h / 2 - tf), s0, s0 + L, 'z'))
+    elif s['kind'] in ('c', 'z', 'upn', 'l'):
+        import profiles
+        for suf, y0, y1, z0, z1, nrm in profiles.walls(s):
+            out.append(_box(prefix + suf, p, y0, y1, z0, z1, s0, s0 + L, nrm))
+    elif s['kind'] == 'chs':
+        import profiles, math as _m
+        for suf, phi, w, rin in profiles.chs_facets(s):
+            rh = (_m.cos(phi), _m.sin(phi))                                   # radial direction in (y, z)
+            th = (_m.sin(phi), -_m.cos(phi))                                  # tangent: es x th = radial (outward)
+            c0 = p.pt(rin * rh[0], rin * rh[1], s0)
+            tv = tuple(p.ey[i] * th[0] + p.ez[i] * th[1] for i in range(3))
+            org = tuple(c0[i] - tv[i] * w / 2 for i in range(3))
+            out.append({'id': prefix + suf, 'origin': list(org), 'x': list(p.es), 'y': list(tv), 'polygon': [[0, 0], [L, 0], [L, w], [0, w]], 't': s['t']})
     else:
         h, b, t = s['h'], s['b'], s['t']
         out.append(_box(prefix + '.w+y', p, b / 2 - t, b / 2, -h / 2 + t, h / 2 - t, s0, s0 + L, 'y'))

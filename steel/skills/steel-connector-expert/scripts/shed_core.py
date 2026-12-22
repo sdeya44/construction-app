@@ -53,6 +53,16 @@ def sec(spec):
 
 
 # ----------------------------------------------------------------------------------------------------------- geometry helpers
+STRADDLE_KINDS = ('rhs', 'chs')                                      # hollow: the gusset enters the open end, two walls carry the bolts
+LAP_KINDS = ('flat', 'c', 'z', 'upn', 'l', 'i')                      # one flat wall is bolted face to face on the gusset
+
+
+def _hq(sc):
+    """Half extent of an element in the plane of the gusset (perpendicular to its axis)."""
+    k = sc['kind']
+    return {'rhs': sc.get('h', 0) / 2, 'chs': sc.get('ro', 0), 'flat': sc.get('b', 0) / 2}.get(k, sc.get('h', 0) / 2)
+
+
 def hull(points):
     pts = sorted(set((round(p[0], 6), round(p[1], 6)) for p in points))
     if len(pts) < 3:
@@ -125,6 +135,9 @@ class ParamError(ValueError):
     pass
 
 
+INTEGER_PARAMS = {'n', 'n3', 'rows', 'nb', 'nw', 'rw', 'nc', 'count'}
+
+
 def merge_params(defaults, ranges, given, locked):
     """defaults <- given <- locked. Returns (params, rejected) where rejected lists attempts to change a locked name."""
     P = dict(defaults)
@@ -143,6 +156,8 @@ def merge_params(defaults, ranges, given, locked):
         if isinstance(defaults[k], (int, float)) and not isinstance(defaults[k], bool):
             if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v):
                 raise ParamError(f'{k}={v!r} is not a finite number')
+            if (k in INTEGER_PARAMS or k.startswith('n:')) and abs(v - round(v)) > 1e-9:
+                raise ParamError(f'{k}={v} must be a whole number (a count of bolts/rows)')
             lo, hi = ranges.get(k, (None, None))
             if (lo is not None and v < lo - 1e-9) or (hi is not None and v > hi + 1e-9):
                 raise ParamError(f'{k}={v} outside [{lo}, {hi}]')
@@ -176,7 +191,7 @@ def compose_gusset(P, V, W, elements, base, t, d, d0, a_weld, tag='G', gusset_id
         qs = [(j - (rows - 1) / 2.0) * gv for j in range(rows)]
         na = nrm[0] * a2[0] + nrm[1] * a2[1]
         # clear end gap so the element end (a square end, in-plane half height hq) clears the host face by cl
-        hq = sc['h'] / 2 if sc['kind'] == 'rhs' else sc['b'] / 2
+        hq = _hq(sc)
         if na <= 0.05:
             info['elements'][el['id']] = {'error': 'POINTS_INTO_HOST', 'na': na}
             continue
@@ -187,22 +202,21 @@ def compose_gusset(P, V, W, elements, base, t, d, d0, a_weld, tag='G', gusset_id
         def foot(sgv, a2=a2, npp=npp, hq=hq, Lel=Lel):
             c = [(sgv, -hq), (sgv + Lel, -hq), (sgv + Lel, hq), (sgv, hq)]
             return [(N[0] + a2[0] * s_ + npp[0] * q_, N[1] + a2[1] * s_ + npp[1] * q_) for s_, q_ in c]
-        sides_ = el.get('side', '+') if sc['kind'] == 'flat' else 'T'
+        sides_ = el.get('side', '+') if sc['kind'] in LAP_KINDS else 'T'
         while sg < 800:
             fa = foot(sg)
             clash = False
             for oid, oe in info['elements'].items():
                 if 'foot' not in oe:
                     continue
-                if oe['sides'] != 'T' and sides_ != 'T' and oe['sides'] != sides_:
-                    continue
+                # elements on OPPOSITE faces are separated as well: the bolt heads / nuts of one face stand on the other face of the gusset
                 if _poly_overlap(fa, oe['foot']):
                     clash = True
                     break
             if not clash:
                 break
             sg += 5.0
-        e1t = ceil5(2.0 * d0) if sc['kind'] == 'rhs' else ceil5(1.5 * d0)
+        e1t = ceil5(2.0 * d0) if sc['kind'] in STRADDLE_KINDS else ceil5(1.5 * d0)
         ss = [sg + e1t + i * p1 for i in range(n)]
         bp = [(N[0] + a2[0] * s + npp[0] * q, N[1] + a2[1] * s + npp[1] * q) for s in ss for q in qs]
         pts += bp
@@ -236,7 +250,7 @@ def compose_gusset(P, V, W, elements, base, t, d, d0, a_weld, tag='G', gusset_id
         a2, npp, sg = ie['a'], ie['np'], ie['sg']
         sc = sec(el['section'])
         yw = y_center
-        if sc['kind'] == 'rhs':
+        if sc['kind'] in STRADDLE_KINDS:
             org = (N[0] + a2[0] * sg, yw, N[1] + a2[1] * sg)
             ax = (a2[0], 0.0, a2[1])
             # section: y = world Y (wall normal across), z = axis x Y = in-plane perpendicular; h = in-plane height, b = across
@@ -244,19 +258,23 @@ def compose_gusset(P, V, W, elements, base, t, d, d0, a_weld, tag='G', gusset_id
             parts = W3.member_parts(el['id'], el['section'], org, ax, (0.0, 1.0, 0.0), Lt)
             for q in parts:
                 W.add(q)
-            # holes in the two Y walls from the element's own coordinates (s along the tube, q across in plane)
-            wm, wp_ = W.parts[el['id'] + '.w-y'], W.parts[el['id'] + '.w+y']
-            wy = sc['b'] / 2
+            if sc['kind'] == 'rhs':
+                wm, wp_ = W.parts[el['id'] + '.w-y'], W.parts[el['id'] + '.w+y']
+                woff, tw_ = sc['b'] / 2 - sc['t'] / 2, sc['t']
+                across = sc['b']
+            else:                                           # CHS: facets centred on +y (c00) and -y (c12) are flat walls normal to Y
+                import math as _m
+                wm, wp_ = W.parts[el['id'] + '.c12'], W.parts[el['id'] + '.c00']
+                woff, tw_ = sc['ro'] * _m.cos(_m.pi / 24) - sc['t'] / 2, sc['t']
+                across = 2 * sc['ro'] * _m.cos(_m.pi / 24)
             for i, s_ in enumerate(ie['ss']):
                 for j, q in enumerate(ie['qs']):
                     for wall, ysign in ((wm, -1), (wp_, 1)):
-                        # world point of this hole centre on the wall mid-plane
-                        pw = (N[0] + a2[0] * s_ + npp[0] * q, yw + ysign * (wy - sc['t'] / 2), N[1] + a2[1] * s_ + npp[1] * q)
+                        pw = (N[0] + a2[0] * s_ + npp[0] * q, yw + ysign * woff, N[1] + a2[1] * s_ + npp[1] * q)
                         _wall_hole(wall, pw, d0)
-            # gusset holes (own coordinates: plane coordinates = world X,Z)
             for (x, z) in ie['bolt_pts']:
                 gp.holes.append({'u': x, 'v': z, 'd': d0})
-                W.bolt(f"{el['id']}-b{len(W.bolts) + 1}", (x, yw - (sc['b'] / 2 + 25), z), (0, 1, 0), sc['b'] + 50, d, [el['id'] + '.w-y', gusset_id, el['id'] + '.w+y'], group=el['id'], d0=d0)
+                W.bolt(f"{el['id']}-b{len(W.bolts) + 1}", (x, yw - (across / 2 + 25), z), (0, 1, 0), across + 50, d, [wm.id, gusset_id, wp_.id], group=el['id'], d0=d0)
             ie['planes'] = 2
         elif sc['kind'] == 'flat':
             tb = sc['t']
@@ -277,8 +295,33 @@ def compose_gusset(P, V, W, elements, base, t, d, d0, a_weld, tag='G', gusset_id
                 gp.holes.append({'u': x, 'v': z, 'd': d0})
                 W.bolt(f"{el['id']}-b{len(W.bolts) + 1}", (x, ystart, z), (0, 1, 0), t + tb + 50, d, plies, group=el['id'], d0=d0)
             ie['planes'] = 1
+        elif sc['kind'] in LAP_KINDS:                     # c, z, upn, l, i : lapped by its web / leg
+            import profiles
+            li = profiles.lap_info(sc)
+            side = el.get('side', '+')
+            tl = li['t']
+            if side == '+':
+                yo, ydir = y_center + t / 2 - li['y_face'], (0.0, 1.0, 0.0)
+                ymid = y_center + t / 2 + tl / 2
+            else:
+                yo, ydir = y_center - t / 2 + li['y_face'], (0.0, -1.0, 0.0)
+                ymid = y_center - t / 2 - tl / 2
+            org = (N[0] + a2[0] * sg, yo, N[1] + a2[1] * sg)
+            Lt = el.get('length', 500.0)
+            for q in W3.member_parts(el['id'], el['section'], org, (a2[0], 0.0, a2[1]), ydir, Lt):
+                W.add(q)
+            lapid = el['id'] + li['part']
+            for (x, z) in ie['bolt_pts']:
+                _wall_hole(W.parts[lapid], (x, ymid, z), d0)
+                gp.holes.append({'u': x, 'v': z, 'd': d0})
+            plies = [gusset_id, lapid] if side == '+' else [lapid, gusset_id]
+            ystart = (y_center - t / 2 - 25) if side == '+' else (y_center - t / 2 - tl - 25)
+            for (x, z) in ie['bolt_pts']:
+                W.bolt(f"{el['id']}-b{len(W.bolts) + 1}", (x, ystart, z), (0, 1, 0), t + tl + 50, d, plies, group=el['id'], d0=d0)
+            ie['planes'] = 1
+            ie['lap_part'] = lapid
         else:
-            raise ValueError('compose_gusset: elements must be hollow (rhs/shs) or flat bars')
+            raise ValueError('compose_gusset: unsupported element family ' + sc['kind'])
     # welds of the gusset to the host: both faces of the gusset along the chord
     if len(chord) == 2 and base.get('host_part'):
         for sy in (+1, -1):
@@ -293,12 +336,17 @@ def finish(name, P, V, rules, world, rej, loads_fn=None, strength_fn=None, locke
     """Common result assembly: rules -> status; spatial check on the world; strength when loads are given."""
     err = [r for r in rules if not r['ok'] and r['severity'] == 'error']
     warn = [r for r in rules if not r['ok'] and r['severity'] != 'error']
+    if world is not None:
+        world.fit_bolts()
     spatial = W3.check(world) if (world is not None and do_world and not defer_spatial) else None
     res = {'name': name, 'params': P, 'values': V, 'rules': rules, 'world': world, 'spatial': spatial, 'rejected_changes': rej,
            'declared': 'VIOLATED' if err else ('WARNINGS' if warn else 'CONSISTENT'),
            'locked': dict(locked or {}), 'info': info}
     sp_err = [i for i in (spatial or {}).get('issues', []) if i['severity'] == 'error']
     res['status'] = 'FAIL' if (err or sp_err) else 'GEOMETRY_OK'
+    if spatial is not None:                                 # never let a sampled check read as an exact one
+        res['geometry_verification'] = ('EXACT (Open CASCADE boolean volumes)' if spatial.get('volume_exact') else
+                                        'SAMPLED - NOT EXACT: clashes smaller than ~6 mm may be missed; install cadquery-ocp for the exact check')
     res['findings_only_in_3d'] = sorted({i['code'] for i in sp_err} if not err else set())
     if strength_fn is not None and not err and not sp_err:
         res['strength'] = strength_fn(res)

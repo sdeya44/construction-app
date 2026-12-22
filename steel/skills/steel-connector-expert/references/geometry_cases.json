@@ -1,0 +1,641 @@
+{
+ "cases": 75,
+ "passed": 75,
+ "results": [
+  {
+   "id": "B52_access_blocked_nut_side",
+   "expected": "ACCESS_NUT or ACCESS_HEAD warning",
+   "got": [
+    "ACCESS_NUT"
+   ],
+   "pass": true,
+   "note": "tool envelope is generic"
+  },
+  {
+   "id": "B53_access_free",
+   "expected": "no access warning",
+   "got": [],
+   "pass": true,
+   "note": ""
+  },
+  {
+   "id": "B54_flip_bolt_to_clear_the_blocked_side",
+   "expected": "flipped (head above is blocked)",
+   "got": [
+    true
+   ],
+   "pass": true,
+   "note": "head/nut zones sampled"
+  },
+  {
+   "id": "B01_clash_depth_0.05",
+   "expected": "any of EXACT_CLASH,VOLUME_CLASH",
+   "got": [
+    "EXACT_CLASH"
+   ],
+   "pass": true,
+   "note": "500 mm3 by arithmetic"
+  },
+  {
+   "id": "B01_clash_depth_0.2",
+   "expected": "any of EXACT_CLASH,VOLUME_CLASH",
+   "got": [
+    "EXACT_CLASH"
+   ],
+   "pass": true,
+   "note": "2000 mm3 by arithmetic"
+  },
+  {
+   "id": "B01_clash_depth_1.0",
+   "expected": "any of EXACT_CLASH,VOLUME_CLASH",
+   "got": [
+    "EXACT_CLASH"
+   ],
+   "pass": true,
+   "note": "10000 mm3 by arithmetic"
+  },
+  {
+   "id": "B01_clash_depth_5.0",
+   "expected": "any of EXACT_CLASH,VOLUME_CLASH",
+   "got": [
+    "EXACT_CLASH"
+   ],
+   "pass": true,
+   "note": "50000 mm3 by arithmetic"
+  },
+  {
+   "id": "B01_clash_depth_9.0",
+   "expected": "any of EXACT_CLASH,VOLUME_CLASH",
+   "got": [
+    "EXACT_CLASH"
+   ],
+   "pass": true,
+   "note": "90000 mm3 by arithmetic"
+  },
+  {
+   "id": "B02_exact_contact_is_not_a_clash",
+   "expected": "none of EXACT_CLASH,VOLUME_CLASH",
+   "got": [],
+   "pass": true,
+   "note": ""
+  },
+  {
+   "id": "B03_small_gap_is_not_a_clash",
+   "expected": "none of EXACT_CLASH,VOLUME_CLASH",
+   "got": [],
+   "pass": true,
+   "note": ""
+  },
+  {
+   "id": "B04_lump_4mm",
+   "expected": "any of EXACT_CLASH,VOLUME_CLASH",
+   "got": [
+    "EXACT_CLASH"
+   ],
+   "pass": true,
+   "note": ""
+  },
+  {
+   "id": "B05_crossing_thin_plate",
+   "expected": "any of EXACT_CLASH,VOLUME_CLASH",
+   "got": [
+    "EXACT_CLASH"
+   ],
+   "pass": true,
+   "note": ""
+  },
+  {
+   "id": "B06_far_apart",
+   "expected": "none of EXACT_CLASH,VOLUME_CLASH",
+   "got": [],
+   "pass": true,
+   "note": ""
+  },
+  {
+   "id": "B55_clearance_rule_without_kernel",
+   "expected": "HOLE_CLEARANCE",
+   "got": [
+    "HOLE_CLEARANCE"
+   ],
+   "pass": true,
+   "note": "sampled fallback"
+  },
+  {
+   "id": "B32_aabb_void_through_hole",
+   "expected": "any of EXACT_BOLT_INTERFERENCE,HOLE_CUT",
+   "got": [
+    "HOLE_CUT"
+   ],
+   "pass": true,
+   "note": ""
+  },
+  {
+   "id": "B33_void_far_from_hole",
+   "expected": "clean",
+   "got": [],
+   "pass": true,
+   "note": ""
+  },
+  {
+   "id": "B34_oriented_void_through_hole",
+   "expected": "any of HOLE_CUT",
+   "got": [
+    "HOLE_CUT"
+   ],
+   "pass": true,
+   "note": ""
+  },
+  {
+   "id": "B35_oblique_cut_through_hole",
+   "expected": "any of HOLE_CUT,HOLE_CUT_EDGE",
+   "got": [
+    "HOLE_CUT"
+   ],
+   "pass": true,
+   "note": ""
+  },
+  {
+   "id": "B36_notch_over_hole",
+   "expected": "any of HOLE_IN_CUT",
+   "got": [
+    "HOLE_IN_CUT"
+   ],
+   "pass": true,
+   "note": ""
+  },
+  {
+   "id": "B37_hole_breaks_plate_edge",
+   "expected": "any of HOLE_CUT_EDGE",
+   "got": [
+    "BOLT_SHORT",
+    "EXACT_BOLT_INTERFERENCE",
+    "HOLE_CUT_EDGE",
+    "HOLE_MISALIGNED"
+   ],
+   "pass": true,
+   "note": ""
+  },
+  {
+   "id": "B07_volume_plate_with_hole",
+   "expected": "96198.7 mm3",
+   "got": [
+    96198.7
+   ],
+   "pass": true,
+   "note": "pi r^2 t"
+  },
+  {
+   "id": "B08_volume_plate_with_notch",
+   "expected": "94000 mm3",
+   "got": [
+    94000.0
+   ],
+   "pass": true,
+   "note": "rectangular notch"
+  },
+  {
+   "id": "B09_volume_oblique_cut_half",
+   "expected": "50000 mm3",
+   "got": [
+    50000.0
+   ],
+   "pass": true,
+   "note": "half-space cut"
+  },
+  {
+   "id": "B10_volume_diagonal_cut",
+   "expected": "50000 mm3",
+   "got": [
+    50000.0
+   ],
+   "pass": true,
+   "note": "diagonal cut: triangle"
+  },
+  {
+   "id": "B20_aligned",
+   "expected": "clean",
+   "got": [],
+   "pass": true,
+   "note": ""
+  },
+  {
+   "id": "B21_offset_0.4_in_22_hole_for_20_bolt",
+   "expected": "none of HOLE_CLEARANCE,HOLE_MISALIGNED",
+   "got": [],
+   "pass": true,
+   "note": ""
+  },
+  {
+   "id": "B22_offset_0.9_in_22_hole_for_20_bolt_fits",
+   "expected": "clean",
+   "got": [],
+   "pass": true,
+   "note": "radial clearance (22-20)/2 = 1.0 mm >= 0.9 mm"
+  },
+  {
+   "id": "B22b_offset_1.2_exceeds_the_1.0_clearance",
+   "expected": "any of EXACT_BOLT_INTERFERENCE,HOLE_CLEARANCE",
+   "got": [
+    "EXACT_BOLT_INTERFERENCE",
+    "HOLE_MISALIGNED"
+   ],
+   "pass": true,
+   "note": ""
+  },
+  {
+   "id": "B23_offset_1.4",
+   "expected": "any of EXACT_BOLT_INTERFERENCE,HOLE_CLEARANCE,HOLE_MISALIGNED",
+   "got": [
+    "EXACT_BOLT_INTERFERENCE",
+    "HOLE_MISALIGNED"
+   ],
+   "pass": true,
+   "note": ""
+  },
+  {
+   "id": "B24_hole13_bolt12_dev_0.9",
+   "expected": "any of EXACT_BOLT_INTERFERENCE,HOLE_CLEARANCE",
+   "got": [
+    "EXACT_BOLT_INTERFERENCE",
+    "HOLE_CLEARANCE"
+   ],
+   "pass": true,
+   "note": ""
+  },
+  {
+   "id": "B25_hole13_bolt12_dev_0.4",
+   "expected": "none of EXACT_BOLT_INTERFERENCE,HOLE_CLEARANCE",
+   "got": [],
+   "pass": true,
+   "note": ""
+  },
+  {
+   "id": "B26_hole_smaller_than_bolt",
+   "expected": "any of EXACT_BOLT_INTERFERENCE,HOLE_SMALLER_THAN_BOLT",
+   "got": [
+    "EXACT_BOLT_INTERFERENCE",
+    "HOLE_SMALLER_THAN_BOLT"
+   ],
+   "pass": true,
+   "note": ""
+  },
+  {
+   "id": "B27_plate_shift_(60, 0, 0)",
+   "expected": "any of HOLE_MISALIGNED",
+   "got": [
+    "HOLE_MISALIGNED"
+   ],
+   "pass": true,
+   "note": ""
+  },
+  {
+   "id": "B27_plate_shift_(0, 60, 0)",
+   "expected": "any of HOLE_MISALIGNED",
+   "got": [
+    "HOLE_MISALIGNED"
+   ],
+   "pass": true,
+   "note": ""
+  },
+  {
+   "id": "B27_plate_shift_(-60, 0, 0)",
+   "expected": "any of HOLE_MISALIGNED",
+   "got": [
+    "EXACT_BOLT_INTERFERENCE",
+    "HOLE_MISALIGNED"
+   ],
+   "pass": true,
+   "note": ""
+  },
+  {
+   "id": "B27_plate_shift_(0, -30, 0)",
+   "expected": "any of HOLE_MISALIGNED",
+   "got": [
+    "EXACT_BOLT_INTERFERENCE",
+    "HOLE_MISALIGNED"
+   ],
+   "pass": true,
+   "note": ""
+  },
+  {
+   "id": "B27_plate_shift_(36, 36, 0)",
+   "expected": "any of HOLE_MISALIGNED",
+   "got": [
+    "EXACT_BOLT_INTERFERENCE",
+    "HOLE_MISALIGNED"
+   ],
+   "pass": true,
+   "note": ""
+  },
+  {
+   "id": "B28_plate_moved_along_bolt_axis_is_a_gap_not_misalignment",
+   "expected": "none of HOLE_MISALIGNED",
+   "got": [],
+   "pass": true,
+   "note": ""
+  },
+  {
+   "id": "B29_missing_hole_in_second_ply",
+   "expected": "any of HOLE_MISALIGNED",
+   "got": [
+    "EXACT_BOLT_INTERFERENCE",
+    "HOLE_MISALIGNED"
+   ],
+   "pass": true,
+   "note": ""
+  },
+  {
+   "id": "B30_bolt_tilted_5_degrees",
+   "expected": "any of BOLT_OBLIQUE",
+   "got": [
+    "BOLT_OBLIQUE",
+    "EXACT_BOLT_INTERFERENCE"
+   ],
+   "pass": true,
+   "note": ""
+  },
+  {
+   "id": "B31_bolt_tilted_1.5_degrees_ok",
+   "expected": "none of BOLT_OBLIQUE",
+   "got": [
+    "EXACT_BOLT_INTERFERENCE",
+    "HOLE_MISALIGNED"
+   ],
+   "pass": true,
+   "note": ""
+  },
+  {
+   "id": "B51_two_plates_2.0_deg_apart",
+   "expected": "none of BOLT_OBLIQUE",
+   "got": [
+    "EXACT_CLASH"
+   ],
+   "pass": true,
+   "note": ""
+  },
+  {
+   "id": "B51_two_plates_10.0_deg_apart",
+   "expected": "any of BOLT_OBLIQUE,BOLT_SHORT,HOLE_MISALIGNED",
+   "got": [
+    "BOLT_OBLIQUE",
+    "EXACT_CLASH"
+   ],
+   "pass": true,
+   "note": ""
+  },
+  {
+   "id": "B51_two_plates_30.0_deg_apart",
+   "expected": "any of BOLT_OBLIQUE,BOLT_SHORT,HOLE_MISALIGNED",
+   "got": [
+    "BOLT_OBLIQUE",
+    "EXACT_BOLT_INTERFERENCE",
+    "EXACT_CLASH"
+   ],
+   "pass": true,
+   "note": ""
+  },
+  {
+   "id": "B51_two_plates_60.0_deg_apart",
+   "expected": "any of BOLT_OBLIQUE,BOLT_SHORT,HOLE_MISALIGNED",
+   "got": [
+    "BOLT_OBLIQUE",
+    "EXACT_CLASH"
+   ],
+   "pass": true,
+   "note": ""
+  },
+  {
+   "id": "B50_rotated_ridge_with_plate_offset",
+   "expected": "any of HOLE_MISALIGNED",
+   "got": [
+    "EXACT_BOLT_INTERFERENCE",
+    "HOLE_MISALIGNED"
+   ],
+   "pass": true,
+   "note": ""
+  },
+  {
+   "id": "B44_rotate_diag_rhs_rhs_0",
+   "expected": "same verdict [] and same volume",
+   "got": [],
+   "pass": true,
+   "note": "volume 26118525 -> 26118525"
+  },
+  {
+   "id": "B44_rotate_diag_rhs_rhs_1",
+   "expected": "same verdict [] and same volume",
+   "got": [],
+   "pass": true,
+   "note": "volume 26118525 -> 26118525"
+  },
+  {
+   "id": "B44_rotate_diag_rhs_rhs_2",
+   "expected": "same verdict [] and same volume",
+   "got": [],
+   "pass": true,
+   "note": "volume 26118525 -> 26118525"
+  },
+  {
+   "id": "B44_rotate_diag_rhs_rhs_3",
+   "expected": "same verdict [] and same volume",
+   "got": [],
+   "pass": true,
+   "note": "volume 26118525 -> 26118525"
+  },
+  {
+   "id": "B44_rotate_diag_rhs_rhs_4",
+   "expected": "same verdict [] and same volume",
+   "got": [],
+   "pass": true,
+   "note": "volume 26118525 -> 26118525"
+  },
+  {
+   "id": "B44_rotate_diag_rhs_heb_0",
+   "expected": "same verdict [] and same volume",
+   "got": [],
+   "pass": true,
+   "note": "volume 59515006 -> 59515006"
+  },
+  {
+   "id": "B44_rotate_diag_rhs_heb_1",
+   "expected": "same verdict [] and same volume",
+   "got": [],
+   "pass": true,
+   "note": "volume 59515006 -> 59515006"
+  },
+  {
+   "id": "B44_rotate_sloped_beam_column_0",
+   "expected": "same verdict [] and same volume",
+   "got": [],
+   "pass": true,
+   "note": "volume 74119314 -> 74119314"
+  },
+  {
+   "id": "B44_rotate_sloped_beam_column_1",
+   "expected": "same verdict [] and same volume",
+   "got": [],
+   "pass": true,
+   "note": "volume 74119314 -> 74119314"
+  },
+  {
+   "id": "B44_rotate_peta_on_sloped_beam_0",
+   "expected": "same verdict [] and same volume",
+   "got": [],
+   "pass": true,
+   "note": "volume 24884129 -> 24884129"
+  },
+  {
+   "id": "B44_rotate_peta_on_sloped_beam_1",
+   "expected": "same verdict [] and same volume",
+   "got": [],
+   "pass": true,
+   "note": "volume 24884129 -> 24884129"
+  },
+  {
+   "id": "B44_rotate_beam_continuation_0",
+   "expected": "same verdict [] and same volume",
+   "got": [],
+   "pass": true,
+   "note": "volume 16749467 -> 16749467"
+  },
+  {
+   "id": "B44_rotate_beam_continuation_1",
+   "expected": "same verdict [] and same volume",
+   "got": [],
+   "pass": true,
+   "note": "volume 16749467 -> 16749467"
+  },
+  {
+   "id": "B11_bolt_exact_length_passes",
+   "expected": "none of BOLT_SHORT",
+   "got": [],
+   "pass": true,
+   "note": ""
+  },
+  {
+   "id": "B12_bolt_one_mm_short",
+   "expected": "any of BOLT_SHORT",
+   "got": [
+    "BOLT_SHORT"
+   ],
+   "pass": true,
+   "note": ""
+  },
+  {
+   "id": "B13_bolt_ends_inside_last_ply",
+   "expected": "any of BOLT_SHORT",
+   "got": [
+    "BOLT_SHORT"
+   ],
+   "pass": true,
+   "note": ""
+  },
+  {
+   "id": "B14_bolt_ends_in_first_ply",
+   "expected": "any of BOLT_SHORT",
+   "got": [
+    "BOLT_SHORT"
+   ],
+   "pass": true,
+   "note": ""
+  },
+  {
+   "id": "B15_bolt_starts_inside_first_ply",
+   "expected": "any of BOLT_SHORT",
+   "got": [
+    "BOLT_SHORT"
+   ],
+   "pass": true,
+   "note": ""
+  },
+  {
+   "id": "B16_bolt_flush_with_last_ply_no_nut_room",
+   "expected": "any of BOLT_SHORT",
+   "got": [
+    "BOLT_SHORT"
+   ],
+   "pass": true,
+   "note": ""
+  },
+  {
+   "id": "B17_bolt_M12_standard_length",
+   "expected": "none of BOLT_SHORT",
+   "got": [],
+   "pass": true,
+   "note": ""
+  },
+  {
+   "id": "B17_bolt_M16_standard_length",
+   "expected": "none of BOLT_SHORT",
+   "got": [],
+   "pass": true,
+   "note": ""
+  },
+  {
+   "id": "B17_bolt_M24_standard_length",
+   "expected": "none of BOLT_SHORT",
+   "got": [],
+   "pass": true,
+   "note": ""
+  },
+  {
+   "id": "B18_fit_bolts_selects_a_sufficient_length",
+   "expected": "none of BOLT_SHORT",
+   "got": [],
+   "pass": true,
+   "note": ""
+  },
+  {
+   "id": "B38_weld_on_both_parts",
+   "expected": "clean",
+   "got": [],
+   "pass": true,
+   "note": ""
+  },
+  {
+   "id": "B39_weld_without_contact_to_second_part",
+   "expected": "any of WELD_PATH",
+   "got": [
+    "WELD_PATH"
+   ],
+   "pass": true,
+   "note": ""
+  },
+  {
+   "id": "B40_weld_to_missing_part",
+   "expected": "any of WELD_TARGET",
+   "got": [
+    "WELD_TARGET"
+   ],
+   "pass": true,
+   "note": ""
+  },
+  {
+   "id": "B41_weld_shortened_by_a_cut",
+   "expected": "effective length 80 mm",
+   "got": [
+    82.0
+   ],
+   "pass": true,
+   "note": "100 - 20 mm notch"
+  },
+  {
+   "id": "B42_weld_entirely_cut_away",
+   "expected": "any of WELD_PATH",
+   "got": [
+    "WELD_PATH"
+   ],
+   "pass": true,
+   "note": ""
+  },
+  {
+   "id": "B43_weld_of_a_part_to_itself",
+   "expected": "any of WELD_TARGET",
+   "got": [
+    "WELD_TARGET"
+   ],
+   "pass": true,
+   "note": ""
+  }
+ ]
+}

@@ -1,0 +1,584 @@
+{
+ "id": "D07",
+ "title": "HEB300 flange, shallow 15 degree diagonal with three bolts (unusual angle)",
+ "status": "PASS_CHECKED_ONLY",
+ "engine": "Open CASCADE (OCP)",
+ "exact_volume": true,
+ "geometric_model": {
+  "host": {
+   "section": "HEB300",
+   "face": "fl+z",
+   "origin": [
+    0,
+    0,
+    0
+   ],
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "y_dir": [
+    0,
+    1,
+    0
+   ],
+   "length": 4000
+  },
+  "elements": [
+   {
+    "id": "A",
+    "section": "FL80x10",
+    "axis": [
+     0.9659035961548896,
+     0.0,
+     0.2589019948456405
+    ],
+    "n": 3
+   }
+  ],
+  "frame": "world coordinates, mm; part frame o,x,y with z=x*y, material in 0<=z<=t",
+  "parts": {
+   "H.web": {
+    "kind": "member",
+    "origin": [
+     -2000.0,
+     -5.5,
+     -131.0
+    ],
+    "x": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "y": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "t": 11.0,
+    "polygon": [
+     [
+      0,
+      0
+     ],
+     [
+      262.0,
+      0
+     ],
+     [
+      262.0,
+      4000.0
+     ],
+     [
+      0,
+      4000.0
+     ]
+    ]
+   },
+   "H.fl+": {
+    "kind": "member",
+    "origin": [
+     -2000.0,
+     -150.0,
+     131.0
+    ],
+    "x": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "y": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "t": 19.0,
+    "polygon": [
+     [
+      0,
+      0
+     ],
+     [
+      4000.0,
+      0
+     ],
+     [
+      4000.0,
+      300.0
+     ],
+     [
+      0,
+      300.0
+     ]
+    ]
+   },
+   "H.fl-": {
+    "kind": "member",
+    "origin": [
+     -2000.0,
+     -150.0,
+     -150.0
+    ],
+    "x": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "y": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "t": 19.0,
+    "polygon": [
+     [
+      0,
+      0
+     ],
+     [
+      4000.0,
+      0
+     ],
+     [
+      4000.0,
+      300.0
+     ],
+     [
+      0,
+      300.0
+     ]
+    ]
+   },
+   "L1.gusset": {
+    "kind": "plate",
+    "origin": [
+     0.0,
+     -6.0,
+     150.0
+    ],
+    "x": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "y": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "t": 12.0,
+    "polygon": [
+     [
+      0.0,
+      -61.78
+     ],
+     [
+      30.0,
+      -12.43
+     ],
+     [
+      101.2,
+      253.2
+     ],
+     [
+      112.85,
+      296.66
+     ],
+     [
+      112.85,
+      321.52
+     ],
+     [
+      95.28,
+      339.09
+     ],
+     [
+      70.42,
+      339.09
+     ],
+     [
+      52.85,
+      321.52
+     ],
+     [
+      0.0,
+      124.35
+     ]
+    ]
+   },
+   "A": {
+    "kind": "member",
+    "origin": [
+     0.0,
+     -16.0,
+     150.0
+    ],
+    "x": [
+     0.9659,
+     0.0,
+     0.2589
+    ],
+    "y": [
+     0.2589,
+     0.0,
+     -0.9659
+    ],
+    "t": 10.0,
+    "polygon": [
+     [
+      200.0,
+      -40.0
+     ],
+     [
+      700.0,
+      -40.0
+     ],
+     [
+      700.0,
+      40.0
+     ],
+     [
+      200.0,
+      40.0
+     ]
+    ]
+   }
+  }
+ },
+ "variables": {
+  "inputs": {
+   "d": 16.0,
+   "t": 12.0,
+   "a": 5.0,
+   "wb": 140.0
+  },
+  "resolved": {
+   "d": 16.0,
+   "t": 12.0,
+   "a": 5.0,
+   "wb": 140.0,
+   "n:A": 3.0
+  },
+  "derived": {
+   "d0": 18.0,
+   "lugs": 1
+  },
+  "locked": {}
+ },
+ "constraints": [
+  {
+   "id": "A_e1",
+   "text": "end distance >= 1.2 d0",
+   "ok": true,
+   "value": 30.0,
+   "limit": 21.599999999999998,
+   "severity": "error",
+   "depends_on": [
+    "d",
+    "n:A"
+   ]
+  },
+  {
+   "id": "A_e2",
+   "text": "edge distance >= 1.2 d0",
+   "ok": true,
+   "value": 40.0,
+   "limit": 21.599999999999998,
+   "severity": "error",
+   "depends_on": [
+    "d",
+    "n:A"
+   ]
+  },
+  {
+   "id": "A_p1",
+   "text": "pitch >= 2.2 d0",
+   "ok": true,
+   "value": 45.0,
+   "limit": 39.6,
+   "severity": "error",
+   "depends_on": [
+    "d",
+    "n:A"
+   ]
+  },
+  {
+   "id": "L1_WELD_A_MIN",
+   "text": "weld throat >= 3",
+   "ok": true,
+   "value": 5.0,
+   "limit": 3,
+   "severity": "error",
+   "depends_on": [
+    "a"
+   ]
+  },
+  {
+   "id": "L1_WELD_A_MAX",
+   "text": "weld throat <= 0.7 t",
+   "ok": true,
+   "value": 5.0,
+   "limit": 8.399999999999999,
+   "severity": "error",
+   "depends_on": [
+    "a",
+    "t"
+   ]
+  },
+  {
+   "id": "L1_WELD_LEN",
+   "text": "chord >= max(30, 6a)",
+   "ok": true,
+   "value": 186.124685,
+   "limit": 30.0,
+   "severity": "error",
+   "depends_on": [
+    "wb",
+    "a"
+   ]
+  },
+  {
+   "id": "L1_CHORD_ON_FACE",
+   "text": "weld chord end inside the face width",
+   "ok": true,
+   "value": 0.0,
+   "limit": 150.0,
+   "severity": "error",
+   "depends_on": [
+    "wb"
+   ]
+  },
+  {
+   "id": "L1_CHORD_ON_FACE",
+   "text": "weld chord end inside the face width",
+   "ok": true,
+   "value": 0.0,
+   "limit": 150.0,
+   "severity": "error",
+   "depends_on": [
+    "wb"
+   ]
+  }
+ ],
+ "parts_list": [
+  {
+   "id": "H.web",
+   "kind": "member",
+   "thickness": 11.0,
+   "holes": 0,
+   "notches": 0,
+   "voids": 0,
+   "clips": 0
+  },
+  {
+   "id": "H.fl+",
+   "kind": "member",
+   "thickness": 19.0,
+   "holes": 0,
+   "notches": 0,
+   "voids": 0,
+   "clips": 0
+  },
+  {
+   "id": "H.fl-",
+   "kind": "member",
+   "thickness": 19.0,
+   "holes": 0,
+   "notches": 0,
+   "voids": 0,
+   "clips": 0
+  },
+  {
+   "id": "L1.gusset",
+   "kind": "plate",
+   "thickness": 12.0,
+   "holes": 3,
+   "notches": 0,
+   "voids": 0,
+   "clips": 0
+  },
+  {
+   "id": "A",
+   "kind": "member",
+   "thickness": 10.0,
+   "holes": 3,
+   "notches": 0,
+   "voids": 0,
+   "clips": 0
+  }
+ ],
+ "holes_and_cuts": {
+  "L1.gusset": {
+   "holes": [
+    {
+     "u": 59.55,
+     "v": 222.16,
+     "d": 18.0
+    },
+    {
+     "u": 71.2,
+     "v": 265.62,
+     "d": 18.0
+    },
+    {
+     "u": 82.85,
+     "v": 309.09,
+     "d": 18.0
+    }
+   ],
+   "notches": [],
+   "voids": 0,
+   "clips": 0
+  },
+  "A": {
+   "holes": [
+    {
+     "u": 230.0,
+     "v": 0.0,
+     "d": 18.0
+    },
+    {
+     "u": 275.0,
+     "v": 0.0,
+     "d": 18.0
+    },
+    {
+     "u": 320.0,
+     "v": 0.0,
+     "d": 18.0
+    }
+   ],
+   "notches": [],
+   "voids": 0,
+   "clips": 0
+  }
+ },
+ "bolts": [
+  {
+   "id": "A-b1",
+   "d": 16.0,
+   "grade": "8.8",
+   "length": 45.0,
+   "grip": 21.999999999999993,
+   "plies": [
+    "L1.gusset",
+    "A"
+   ],
+   "start": [
+    222.16,
+    6.0,
+    209.55
+   ],
+   "direction": [
+    0.0,
+    -1.0,
+    0.0
+   ]
+  },
+  {
+   "id": "A-b2",
+   "d": 16.0,
+   "grade": "8.8",
+   "length": 45.0,
+   "grip": 21.999999999999993,
+   "plies": [
+    "L1.gusset",
+    "A"
+   ],
+   "start": [
+    265.62,
+    6.0,
+    221.2
+   ],
+   "direction": [
+    0.0,
+    -1.0,
+    0.0
+   ]
+  },
+  {
+   "id": "A-b3",
+   "d": 16.0,
+   "grade": "8.8",
+   "length": 45.0,
+   "grip": 21.999999999999993,
+   "plies": [
+    "L1.gusset",
+    "A"
+   ],
+   "start": [
+    309.09,
+    6.0,
+    232.85
+   ],
+   "direction": [
+    0.0,
+    -1.0,
+    0.0
+   ]
+  }
+ ],
+ "welds": [
+  {
+   "id": "L1.gusset-w1",
+   "between": [
+    "L1.gusset",
+    "H.fl+"
+   ],
+   "throat": 5.0,
+   "length": 186.1,
+   "effective_length": 186.1
+  },
+  {
+   "id": "L1.gusset-w-1",
+   "between": [
+    "L1.gusset",
+    "H.fl+"
+   ],
+   "throat": 5.0,
+   "length": 186.1,
+   "effective_length": 186.1
+  }
+ ],
+ "load_path": [
+  {
+   "element": "A",
+   "axial_force_N": 40000.0,
+   "path": [
+    "element A",
+    "bolt group (3 bolts: A-b1, A-b2, A-b3) in shear/tension by the inclination",
+    "gusset L1.gusset",
+    "weld(s) L1.gusset-w1, L1.gusset-w-1 to the host face",
+    "host member (NOT checked)"
+   ]
+  }
+ ],
+ "verification": {
+  "geometry_errors": [],
+  "spatial_issues_warning": [],
+  "strength": "PASS_CHECKED_ONLY",
+  "max_util": 0.26,
+  "strength_checks": 8
+ },
+ "not_verified": [
+  "true fillets of rolled sections (section corners are sharp prisms)",
+  "weld solids / preparation / welder access",
+  "washers, bolt heads, nuts as solids (generic tool envelope only)",
+  "tolerances and erection sequence",
+  "contacts and weld paths are sampled (0.5 mm), not exact face intersections",
+  "prying and bending of the connected plates (T-stub modes)",
+  "supporting member local effects (wall/flange bending, web crushing, punching)",
+  "buckling of members and plates in compression",
+  "block tearing of plies",
+  "fatigue",
+  "weld fabrication access and sequence",
+  "slip resistance / preloading",
+  "combined stiffness and rotation capacity",
+  "erection stability",
+  "standard: EN 1993-1-8 recommended values (NOT the Israeli annex to ת\"י 1225): the engineer must verify against the Israeli annex",
+  "host member (local web/flange/face resistance, punching) not checked",
+  "fatigue, fire, stability of the elements, erection sequence, tolerances: not checked",
+  "result is PRELIMINARY DESIGN - to be approved by an engineer; it is never an approval"
+ ]
+}

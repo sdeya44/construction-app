@@ -95,8 +95,12 @@ class World3D(unittest.TestCase):
         W = lap()
         W.add(W3.Part('C', 'plate', (0, 0, 4), (1, 0, 0), (0, 1, 0), W3.rect_polygon(200, 100), 10, holes=[]))
         errs = W3.check(W)['errors']
-        self.assertIn('VOLUME_CLASH', errs)
-        self.assertIn('BOLT_CLASH', errs)
+        self.assertTrue({'VOLUME_CLASH', 'EXACT_CLASH'} & set(errs), errs)
+        self.assertTrue({'BOLT_CLASH', 'EXACT_BOLT_CLASH'} & set(errs), errs)
+        sampled = W3.check(W, exact=False)                                  # the sampled fallback must find a gross clash too, and say it is not exact
+        self.assertIn('VOLUME_CLASH', sampled['errors'])
+        self.assertIn('BOLT_CLASH', sampled['errors'])
+        self.assertFalse(sampled['volume_exact'])
 
     def test_weld_after_a_cut_is_shortened(self):
         W = W3.World()
@@ -333,7 +337,8 @@ class Composed(unittest.TestCase):
         g = W.parts['gusset']
         W.parts['gusset'].poly = [(x, z + (30 if i % 2 else 0)) for i, (x, z) in enumerate(g.poly)]
         g.edges = list(zip(g.poly, g.poly[1:] + g.poly[:1]))
-        self.assertIn('VOLUME_CLASH', W3.check(W)['errors'])
+        self.assertTrue({'VOLUME_CLASH', 'EXACT_CLASH'} & set(W3.check(W)['errors']))
+        self.assertIn('VOLUME_CLASH', W3.check(W, exact=False)['errors'])
 
     def test_welds_exist_only_between_existing_parts(self):
         for name in shed.REG:

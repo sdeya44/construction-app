@@ -1,0 +1,250 @@
+{
+ "cases": 22,
+ "passed": 22,
+ "layer": "independent re-derivation (hand arithmetic from the clause); published-example layer is test_references.py",
+ "caveat": "EN recommended values; the Israeli annex to ת\"י 1225 is not available - engineer must verify",
+ "results": [
+  {
+   "id": "F05_bearing_end_bolt_M20",
+   "quantity": "Fb,Rd [N]",
+   "expected": 104242.424,
+   "got": 104242.424,
+   "tolerance_rel": 0.003,
+   "source": "EN 1993-1-8 Table 3.4",
+   "edition": "2005",
+   "assumptions": "edge+end bolt, S275 plate fu=430, normal round holes",
+   "pass": true
+  },
+  {
+   "id": "F06a_bearing_end_position",
+   "quantity": "Fb,Rd [N]",
+   "expected": 156363.636,
+   "got": 156363.636,
+   "tolerance_rel": 0.003,
+   "source": "EN 1993-1-8 Table 3.4",
+   "edition": "2005",
+   "assumptions": "e1=60 e2=50, end bolt",
+   "pass": true
+  },
+  {
+   "id": "F06b_bearing_inner_position",
+   "quantity": "Fb,Rd [N]",
+   "expected": 139424.242,
+   "got": 139424.242,
+   "tolerance_rel": 0.003,
+   "source": "EN 1993-1-8 Table 3.4",
+   "edition": "2005",
+   "assumptions": "p1=70, inner bolt",
+   "pass": true
+  },
+  {
+   "id": "F06c_bearing_auto_is_the_conservative_one",
+   "quantity": "Fb,Rd [N]",
+   "expected": 139424.242,
+   "got": 139424.242,
+   "tolerance_rel": 0.003,
+   "source": "EN 1993-1-8 Table 3.4",
+   "edition": "2005",
+   "assumptions": "position='auto' takes the smaller of end/inner",
+   "pass": true
+  },
+  {
+   "id": "F01_shear_M12_8.8",
+   "quantity": "Fv,Rd [N]",
+   "expected": 32371.2,
+   "got": 32371.2,
+   "tolerance_rel": 0.003,
+   "source": "EN 1993-1-8 Table 3.4",
+   "edition": "2005",
+   "assumptions": "class 8.8, threads in the shear plane, 1 plane",
+   "pass": true
+  },
+  {
+   "id": "F01_shear_M16_8.8",
+   "quantity": "Fv,Rd [N]",
+   "expected": 60288.0,
+   "got": 60288.0,
+   "tolerance_rel": 0.003,
+   "source": "EN 1993-1-8 Table 3.4",
+   "edition": "2005",
+   "assumptions": "class 8.8, threads in the shear plane, 1 plane",
+   "pass": true
+  },
+  {
+   "id": "F01_shear_M20_8.8",
+   "quantity": "Fv,Rd [N]",
+   "expected": 94080.0,
+   "got": 94080.0,
+   "tolerance_rel": 0.003,
+   "source": "EN 1993-1-8 Table 3.4",
+   "edition": "2005",
+   "assumptions": "class 8.8, threads in the shear plane, 1 plane",
+   "pass": true
+  },
+  {
+   "id": "F01_shear_M22_8.8",
+   "quantity": "Fv,Rd [N]",
+   "expected": 116352.0,
+   "got": 116352.0,
+   "tolerance_rel": 0.003,
+   "source": "EN 1993-1-8 Table 3.4",
+   "edition": "2005",
+   "assumptions": "class 8.8, threads in the shear plane, 1 plane",
+   "pass": true
+  },
+  {
+   "id": "F01_shear_M24_8.8",
+   "quantity": "Fv,Rd [N]",
+   "expected": 135552.0,
+   "got": 135552.0,
+   "tolerance_rel": 0.003,
+   "source": "EN 1993-1-8 Table 3.4",
+   "edition": "2005",
+   "assumptions": "class 8.8, threads in the shear plane, 1 plane",
+   "pass": true
+  },
+  {
+   "id": "F01_shear_M27_8.8",
+   "quantity": "Fv,Rd [N]",
+   "expected": 176256.0,
+   "got": 176256.0,
+   "tolerance_rel": 0.003,
+   "source": "EN 1993-1-8 Table 3.4",
+   "edition": "2005",
+   "assumptions": "class 8.8, threads in the shear plane, 1 plane",
+   "pass": true
+  },
+  {
+   "id": "F01_shear_M30_8.8",
+   "quantity": "Fv,Rd [N]",
+   "expected": 215424.0,
+   "got": 215424.0,
+   "tolerance_rel": 0.003,
+   "source": "EN 1993-1-8 Table 3.4",
+   "edition": "2005",
+   "assumptions": "class 8.8, threads in the shear plane, 1 plane",
+   "pass": true
+  },
+  {
+   "id": "F02_shear_M16_10.9",
+   "quantity": "Fv,Rd [N]",
+   "expected": 62800.0,
+   "got": 62800.0,
+   "tolerance_rel": 0.003,
+   "source": "EN 1993-1-8 Table 3.4",
+   "edition": "2005",
+   "assumptions": "class 10.9, alpha_v = 0.5",
+   "pass": true
+  },
+  {
+   "id": "F03_shear_M16_two_planes",
+   "quantity": "Fv,Rd [N]",
+   "expected": 120576.0,
+   "got": 120576.0,
+   "tolerance_rel": 0.003,
+   "source": "EN 1993-1-8 Table 3.4",
+   "edition": "2005",
+   "assumptions": "two shear planes",
+   "pass": true
+  },
+  {
+   "id": "F04_tension_M20_8.8",
+   "quantity": "Ft,Rd [N]",
+   "expected": 141120.0,
+   "got": 141120.0,
+   "tolerance_rel": 0.003,
+   "source": "EN 1993-1-8 Table 3.4",
+   "edition": "2005",
+   "assumptions": "k2 = 0.9, not countersunk",
+   "pass": true
+  },
+  {
+   "id": "F07_fillet_per_mm",
+   "quantity": "Fw,Rd [N/mm]",
+   "expected": 1168.285,
+   "got": 1168.285,
+   "tolerance_rel": 0.003,
+   "source": "EN 1993-1-8 4.5.3.3",
+   "edition": "2005",
+   "assumptions": "S275 beta_w=0.85",
+   "pass": true
+  },
+  {
+   "id": "F08_fillet_total",
+   "quantity": "Fw,Rd [N] (L_eff=L-2a)",
+   "expected": 105145.673,
+   "got": 105145.673,
+   "tolerance_rel": 0.003,
+   "source": "EN 1993-1-8 4.5.1",
+   "edition": "2005",
+   "assumptions": "effective length = L - 2a",
+   "pass": true
+  },
+  {
+   "id": "F13_node_shear_D1",
+   "quantity": "bolt shear demand [N] = F/n (bolts normal to the lug plane)",
+   "expected": 25000.0,
+   "got": 25000.0,
+   "tolerance_rel": 0.2,
+   "source": "statics of the placed geometry (hand), D01",
+   "edition": "-",
+   "assumptions": "upper-bound is the governing bolt of an eccentric group: demand >= F/n and <= 1.2 F/n",
+   "pass": true
+  },
+  {
+   "id": "F13_node_shear_D2",
+   "quantity": "bolt shear demand [N] = F/n (bolts normal to the lug plane)",
+   "expected": 20000.0,
+   "got": 20000.0,
+   "tolerance_rel": 0.2,
+   "source": "statics of the placed geometry (hand), D01",
+   "edition": "-",
+   "assumptions": "upper-bound is the governing bolt of an eccentric group: demand >= F/n and <= 1.2 F/n",
+   "pass": true
+  },
+  {
+   "id": "F09_Npl",
+   "quantity": "Npl,Rd [N]",
+   "expected": 275000.0,
+   "got": 275000.0,
+   "tolerance_rel": 0.003,
+   "source": "EN 1993-1-1 6.2.3",
+   "edition": "2005",
+   "assumptions": "",
+   "pass": true
+  },
+  {
+   "id": "F10_Nu",
+   "quantity": "Nu,Rd [N]",
+   "expected": 247680.0,
+   "got": 247680.0,
+   "tolerance_rel": 0.003,
+   "source": "EN 1993-1-1 6.2.3",
+   "edition": "2005",
+   "assumptions": "",
+   "pass": true
+  },
+  {
+   "id": "F11_block_tearing",
+   "quantity": "Veff,1,Rd [N]",
+   "expected": 362525.589,
+   "got": 362525.589,
+   "tolerance_rel": 0.003,
+   "source": "EN 1993-1-8 3.10.2",
+   "edition": "2005",
+   "assumptions": "symmetric bolt group (eq. 3.9)",
+   "pass": true
+  },
+  {
+   "id": "F12_slip_M20",
+   "quantity": "Fs,Rd [N]",
+   "expected": 54880.0,
+   "got": 54880.0,
+   "tolerance_rel": 0.003,
+   "source": "EN 1993-1-8 3.9.1",
+   "edition": "2005",
+   "assumptions": "ks=1, mu=0.5, gM3=1.25, no tension",
+   "pass": true
+  }
+ ]
+}

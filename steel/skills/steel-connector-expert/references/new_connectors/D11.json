@@ -1,0 +1,962 @@
+{
+ "id": "D11",
+ "title": "HEB300 underside flange, FL80x10 + UPN200 hanging braces (mixed, tilted in y)",
+ "status": "PASS_CHECKED_ONLY",
+ "engine": "Open CASCADE (OCP)",
+ "exact_volume": true,
+ "geometric_model": {
+  "host": {
+   "section": "HEB300",
+   "face": "fl-z",
+   "origin": [
+    0,
+    0,
+    0
+   ],
+   "axis": [
+    1,
+    0,
+    0
+   ],
+   "y_dir": [
+    0,
+    1,
+    0
+   ],
+   "length": 4000
+  },
+  "elements": [
+   {
+    "id": "A",
+    "section": "FL80x10",
+    "axis": [
+     0.6,
+     0.0,
+     -0.8
+    ],
+    "n": 2,
+    "at": [
+     -300,
+     0
+    ]
+   },
+   {
+    "id": "B",
+    "section": "UPN200x75x8.5x11.5",
+    "axis": [
+     -0.4992765730738634,
+     0.39942125845909077,
+     -0.7688859225337497
+    ],
+    "n": 2,
+    "at": [
+     300,
+     0
+    ]
+   }
+  ],
+  "frame": "world coordinates, mm; part frame o,x,y with z=x*y, material in 0<=z<=t",
+  "parts": {
+   "H.web": {
+    "kind": "member",
+    "origin": [
+     -2000.0,
+     -5.5,
+     -131.0
+    ],
+    "x": [
+     0.0,
+     0.0,
+     1.0
+    ],
+    "y": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "t": 11.0,
+    "polygon": [
+     [
+      0,
+      0
+     ],
+     [
+      262.0,
+      0
+     ],
+     [
+      262.0,
+      4000.0
+     ],
+     [
+      0,
+      4000.0
+     ]
+    ]
+   },
+   "H.fl+": {
+    "kind": "member",
+    "origin": [
+     -2000.0,
+     -150.0,
+     131.0
+    ],
+    "x": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "y": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "t": 19.0,
+    "polygon": [
+     [
+      0,
+      0
+     ],
+     [
+      4000.0,
+      0
+     ],
+     [
+      4000.0,
+      300.0
+     ],
+     [
+      0,
+      300.0
+     ]
+    ]
+   },
+   "H.fl-": {
+    "kind": "member",
+    "origin": [
+     -2000.0,
+     -150.0,
+     -150.0
+    ],
+    "x": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "y": [
+     0.0,
+     1.0,
+     0.0
+    ],
+    "t": 19.0,
+    "polygon": [
+     [
+      0,
+      0
+     ],
+     [
+      4000.0,
+      0
+     ],
+     [
+      4000.0,
+      300.0
+     ],
+     [
+      0,
+      300.0
+     ]
+    ]
+   },
+   "L1.gusset": {
+    "kind": "plate",
+    "origin": [
+     -300.0,
+     6.0,
+     -150.0
+    ],
+    "x": [
+     0.0,
+     0.0,
+     -1.0
+    ],
+    "y": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "t": 12.0,
+    "polygon": [
+     [
+      0.0,
+      -55.5
+     ],
+     [
+      108.43,
+      42.0
+     ],
+     [
+      126.0,
+      59.57
+     ],
+     [
+      126.0,
+      84.43
+     ],
+     [
+      108.43,
+      102.0
+     ],
+     [
+      83.57,
+      102.0
+     ],
+     [
+      0.0,
+      62.37
+     ]
+    ]
+   },
+   "A": {
+    "kind": "member",
+    "origin": [
+     -300.0,
+     16.0,
+     -150.0
+    ],
+    "x": [
+     0.6,
+     0.0,
+     -0.8
+    ],
+    "y": [
+     0.8,
+     0.0,
+     0.6
+    ],
+    "t": 10.0,
+    "polygon": [
+     [
+      45.0,
+      -40.0
+     ],
+     [
+      545.0,
+      -40.0
+     ],
+     [
+      545.0,
+      40.0
+     ],
+     [
+      45.0,
+      40.0
+     ]
+    ]
+   },
+   "L2.gusset": {
+    "kind": "plate",
+    "origin": [
+     296.252,
+     -4.685,
+     -150.0
+    ],
+    "x": [
+     0.0,
+     0.0,
+     -1.0
+    ],
+    "y": [
+     -0.7809,
+     0.6247,
+     0.0
+    ],
+    "t": 12.0,
+    "polygon": [
+     [
+      0.0,
+      -55.33
+     ],
+     [
+      146.98,
+      81.89
+     ],
+     [
+      164.56,
+      99.47
+     ],
+     [
+      164.56,
+      124.32
+     ],
+     [
+      146.98,
+      141.89
+     ],
+     [
+      122.13,
+      141.89
+     ],
+     [
+      0.0,
+      63.22
+     ]
+    ]
+   },
+   "B.web": {
+    "kind": "member",
+    "origin": [
+     299.459,
+     -7.251,
+     -283.474
+    ],
+    "x": [
+     -0.6004,
+     0.4803,
+     0.6394
+    ],
+    "y": [
+     -0.4993,
+     0.3994,
+     -0.7689
+    ],
+    "t": 8.5,
+    "polygon": [
+     [
+      0,
+      0
+     ],
+     [
+      177.0,
+      0
+     ],
+     [
+      177.0,
+      500.0
+     ],
+     [
+      0,
+      500.0
+     ]
+    ]
+   },
+   "B.fl+": {
+    "kind": "member",
+    "origin": [
+     193.189,
+     77.765,
+     -170.303
+    ],
+    "x": [
+     -0.4993,
+     0.3994,
+     -0.7689
+    ],
+    "y": [
+     -0.6247,
+     -0.7809,
+     0.0
+    ],
+    "t": 11.5,
+    "polygon": [
+     [
+      0,
+      0
+     ],
+     [
+      500.0,
+      0
+     ],
+     [
+      500.0,
+      75.0
+     ],
+     [
+      0,
+      75.0
+     ]
+    ]
+   },
+   "B.fl-": {
+    "kind": "member",
+    "origin": [
+     306.364,
+     -12.775,
+     -290.827
+    ],
+    "x": [
+     -0.4993,
+     0.3994,
+     -0.7689
+    ],
+    "y": [
+     -0.6247,
+     -0.7809,
+     0.0
+    ],
+    "t": 11.5,
+    "polygon": [
+     [
+      0,
+      0
+     ],
+     [
+      500.0,
+      0
+     ],
+     [
+      500.0,
+      75.0
+     ],
+     [
+      0,
+      75.0
+     ]
+    ]
+   }
+  }
+ },
+ "variables": {
+  "inputs": {
+   "d": 16.0,
+   "t": 12.0,
+   "a": 5.0,
+   "wb": 120.0
+  },
+  "resolved": {
+   "d": 16.0,
+   "t": 12.0,
+   "a": 5.0,
+   "wb": 120.0,
+   "n:A": 2.0,
+   "n:B": 2.0
+  },
+  "derived": {
+   "d0": 18.0,
+   "lugs": 2
+  },
+  "locked": {}
+ },
+ "constraints": [
+  {
+   "id": "A_e1",
+   "text": "end distance >= 1.2 d0",
+   "ok": true,
+   "value": 30.0,
+   "limit": 21.599999999999998,
+   "severity": "error",
+   "depends_on": [
+    "d",
+    "n:A"
+   ]
+  },
+  {
+   "id": "A_e2",
+   "text": "edge distance >= 1.2 d0",
+   "ok": true,
+   "value": 40.0,
+   "limit": 21.599999999999998,
+   "severity": "error",
+   "depends_on": [
+    "d",
+    "n:A"
+   ]
+  },
+  {
+   "id": "A_p1",
+   "text": "pitch >= 2.2 d0",
+   "ok": true,
+   "value": 45.0,
+   "limit": 39.6,
+   "severity": "error",
+   "depends_on": [
+    "d",
+    "n:A"
+   ]
+  },
+  {
+   "id": "L1_WELD_A_MIN",
+   "text": "weld throat >= 3",
+   "ok": true,
+   "value": 5.0,
+   "limit": 3,
+   "severity": "error",
+   "depends_on": [
+    "a"
+   ]
+  },
+  {
+   "id": "L1_WELD_A_MAX",
+   "text": "weld throat <= 0.7 t",
+   "ok": true,
+   "value": 5.0,
+   "limit": 8.399999999999999,
+   "severity": "error",
+   "depends_on": [
+    "a",
+    "t"
+   ]
+  },
+  {
+   "id": "L1_WELD_LEN",
+   "text": "chord >= max(30, 6a)",
+   "ok": true,
+   "value": 117.87460300000001,
+   "limit": 30.0,
+   "severity": "error",
+   "depends_on": [
+    "wb",
+    "a"
+   ]
+  },
+  {
+   "id": "L1_CHORD_ON_FACE",
+   "text": "weld chord end inside the face width",
+   "ok": true,
+   "value": 0.0,
+   "limit": 150.0,
+   "severity": "error",
+   "depends_on": [
+    "wb"
+   ]
+  },
+  {
+   "id": "L1_CHORD_ON_FACE",
+   "text": "weld chord end inside the face width",
+   "ok": true,
+   "value": 0.0,
+   "limit": 150.0,
+   "severity": "error",
+   "depends_on": [
+    "wb"
+   ]
+  },
+  {
+   "id": "B_e1",
+   "text": "end distance >= 1.2 d0",
+   "ok": true,
+   "value": 30.0,
+   "limit": 21.599999999999998,
+   "severity": "error",
+   "depends_on": [
+    "d",
+    "n:B"
+   ]
+  },
+  {
+   "id": "B_e2",
+   "text": "edge distance >= 1.2 d0",
+   "ok": true,
+   "value": 88.5,
+   "limit": 21.599999999999998,
+   "severity": "error",
+   "depends_on": [
+    "d",
+    "n:B"
+   ]
+  },
+  {
+   "id": "B_p1",
+   "text": "pitch >= 2.2 d0",
+   "ok": true,
+   "value": 45.0,
+   "limit": 39.6,
+   "severity": "error",
+   "depends_on": [
+    "d",
+    "n:B"
+   ]
+  },
+  {
+   "id": "L2_WELD_A_MIN",
+   "text": "weld throat >= 3",
+   "ok": true,
+   "value": 5.0,
+   "limit": 3,
+   "severity": "error",
+   "depends_on": [
+    "a"
+   ]
+  },
+  {
+   "id": "L2_WELD_A_MAX",
+   "text": "weld throat <= 0.7 t",
+   "ok": true,
+   "value": 5.0,
+   "limit": 8.399999999999999,
+   "severity": "error",
+   "depends_on": [
+    "a",
+    "t"
+   ]
+  },
+  {
+   "id": "L2_WELD_LEN",
+   "text": "chord >= max(30, 6a)",
+   "ok": true,
+   "value": 118.552766,
+   "limit": 30.0,
+   "severity": "error",
+   "depends_on": [
+    "wb",
+    "a"
+   ]
+  },
+  {
+   "id": "L2_CHORD_ON_FACE",
+   "text": "weld chord end inside the face width",
+   "ok": true,
+   "value": 34.56557139811722,
+   "limit": 150.0,
+   "severity": "error",
+   "depends_on": [
+    "wb"
+   ]
+  },
+  {
+   "id": "L2_CHORD_ON_FACE",
+   "text": "weld chord end inside the face width",
+   "ok": true,
+   "value": 39.49375439596132,
+   "limit": 150.0,
+   "severity": "error",
+   "depends_on": [
+    "wb"
+   ]
+  }
+ ],
+ "parts_list": [
+  {
+   "id": "H.web",
+   "kind": "member",
+   "thickness": 11.0,
+   "holes": 0,
+   "notches": 0,
+   "voids": 0,
+   "clips": 0
+  },
+  {
+   "id": "H.fl+",
+   "kind": "member",
+   "thickness": 19.0,
+   "holes": 0,
+   "notches": 0,
+   "voids": 0,
+   "clips": 0
+  },
+  {
+   "id": "H.fl-",
+   "kind": "member",
+   "thickness": 19.0,
+   "holes": 0,
+   "notches": 0,
+   "voids": 0,
+   "clips": 0
+  },
+  {
+   "id": "L1.gusset",
+   "kind": "plate",
+   "thickness": 12.0,
+   "holes": 2,
+   "notches": 0,
+   "voids": 0,
+   "clips": 0
+  },
+  {
+   "id": "A",
+   "kind": "member",
+   "thickness": 10.0,
+   "holes": 2,
+   "notches": 0,
+   "voids": 0,
+   "clips": 0
+  },
+  {
+   "id": "L2.gusset",
+   "kind": "plate",
+   "thickness": 12.0,
+   "holes": 2,
+   "notches": 0,
+   "voids": 0,
+   "clips": 0
+  },
+  {
+   "id": "B.web",
+   "kind": "member",
+   "thickness": 8.5,
+   "holes": 2,
+   "notches": 0,
+   "voids": 0,
+   "clips": 0
+  },
+  {
+   "id": "B.fl+",
+   "kind": "member",
+   "thickness": 11.5,
+   "holes": 0,
+   "notches": 0,
+   "voids": 0,
+   "clips": 0
+  },
+  {
+   "id": "B.fl-",
+   "kind": "member",
+   "thickness": 11.5,
+   "holes": 0,
+   "notches": 0,
+   "voids": 0,
+   "clips": 0
+  }
+ ],
+ "holes_and_cuts": {
+  "L1.gusset": {
+   "holes": [
+    {
+     "u": 60.0,
+     "v": 45.0,
+     "d": 18.0
+    },
+    {
+     "u": 96.0,
+     "v": 72.0,
+     "d": 18.0
+    }
+   ],
+   "notches": [],
+   "voids": 0,
+   "clips": 0
+  },
+  "A": {
+   "holes": [
+    {
+     "u": 75.0,
+     "v": 0.0,
+     "d": 18.0
+    },
+    {
+     "u": 120.0,
+     "v": 0.0,
+     "d": 18.0
+    }
+   ],
+   "notches": [],
+   "voids": 0,
+   "clips": 0
+  },
+  "L2.gusset": {
+   "holes": [
+    {
+     "u": 99.96,
+     "v": 83.12,
+     "d": 18.0
+    },
+    {
+     "u": 134.56,
+     "v": 111.89,
+     "d": 18.0
+    }
+   ],
+   "notches": [],
+   "voids": 0,
+   "clips": 0
+  },
+  "B.web": {
+   "holes": [
+    {
+     "u": 88.5,
+     "v": 30.0,
+     "d": 18.0
+    },
+    {
+     "u": 88.5,
+     "v": 75.0,
+     "d": 18.0
+    }
+   ],
+   "notches": [],
+   "voids": 0,
+   "clips": 0
+  }
+ },
+ "bolts": [
+  {
+   "id": "A-b1",
+   "d": 16.0,
+   "grade": "8.8",
+   "length": 45.0,
+   "grip": 22.0,
+   "plies": [
+    "L1.gusset",
+    "A"
+   ],
+   "start": [
+    -255.0,
+    -6.0,
+    -210.0
+   ],
+   "direction": [
+    0.0,
+    1.0,
+    0.0
+   ]
+  },
+  {
+   "id": "A-b2",
+   "d": 16.0,
+   "grade": "8.8",
+   "length": 45.0,
+   "grip": 22.0,
+   "plies": [
+    "L1.gusset",
+    "A"
+   ],
+   "start": [
+    -228.0,
+    -6.0,
+    -246.0
+   ],
+   "direction": [
+    0.0,
+    1.0,
+    0.0
+   ]
+  },
+  {
+   "id": "B-b1",
+   "d": 16.0,
+   "grade": "8.8",
+   "length": 45.0,
+   "grip": 20.50000000000003,
+   "plies": [
+    "L2.gusset",
+    "B.web"
+   ],
+   "start": [
+    238.84,
+    56.61,
+    -249.96
+   ],
+   "direction": [
+    -0.6247,
+    -0.7809,
+    0.0
+   ]
+  },
+  {
+   "id": "B-b2",
+   "d": 16.0,
+   "grade": "8.8",
+   "length": 45.0,
+   "grip": 20.500000000000036,
+   "plies": [
+    "L2.gusset",
+    "B.web"
+   ],
+   "start": [
+    216.37,
+    74.58,
+    -284.56
+   ],
+   "direction": [
+    -0.6247,
+    -0.7809,
+    0.0
+   ]
+  }
+ ],
+ "welds": [
+  {
+   "id": "L1.gusset-w1",
+   "between": [
+    "L1.gusset",
+    "H.fl-"
+   ],
+   "throat": 5.0,
+   "length": 117.9,
+   "effective_length": 117.9
+  },
+  {
+   "id": "L1.gusset-w-1",
+   "between": [
+    "L1.gusset",
+    "H.fl-"
+   ],
+   "throat": 5.0,
+   "length": 117.9,
+   "effective_length": 117.9
+  },
+  {
+   "id": "L2.gusset-w1",
+   "between": [
+    "L2.gusset",
+    "H.fl-"
+   ],
+   "throat": 5.0,
+   "length": 118.6,
+   "effective_length": 118.6
+  },
+  {
+   "id": "L2.gusset-w-1",
+   "between": [
+    "L2.gusset",
+    "H.fl-"
+   ],
+   "throat": 5.0,
+   "length": 118.6,
+   "effective_length": 118.6
+  }
+ ],
+ "load_path": [
+  {
+   "element": "A",
+   "axial_force_N": 40000.0,
+   "path": [
+    "element A",
+    "bolt group (2 bolts: A-b1, A-b2) in shear/tension by the inclination",
+    "gusset L1.gusset",
+    "weld(s) L1.gusset-w1, L1.gusset-w-1 to the host face",
+    "host member (NOT checked)"
+   ]
+  },
+  {
+   "element": "B",
+   "axial_force_N": 40000.0,
+   "path": [
+    "element B",
+    "bolt group (2 bolts: B-b1, B-b2) in shear/tension by the inclination",
+    "gusset B.web, L2.gusset",
+    "weld(s) L2.gusset-w1, L2.gusset-w-1 to the host face",
+    "host member (NOT checked)"
+   ]
+  }
+ ],
+ "verification": {
+  "geometry_errors": [],
+  "spatial_issues_warning": [],
+  "strength": "PASS_CHECKED_ONLY",
+  "max_util": 0.409,
+  "strength_checks": 16
+ },
+ "not_verified": [
+  "true fillets of rolled sections (section corners are sharp prisms)",
+  "weld solids / preparation / welder access",
+  "washers, bolt heads, nuts as solids (generic tool envelope only)",
+  "tolerances and erection sequence",
+  "contacts and weld paths are sampled (0.5 mm), not exact face intersections",
+  "prying and bending of the connected plates (T-stub modes)",
+  "supporting member local effects (wall/flange bending, web crushing, punching)",
+  "buckling of members and plates in compression",
+  "block tearing of plies",
+  "fatigue",
+  "weld fabrication access and sequence",
+  "slip resistance / preloading",
+  "combined stiffness and rotation capacity",
+  "erection stability",
+  "B: net section of the LAPPED WALL only (upn); other walls ignored (conservative); thin-wall effects not examined",
+  "UPN idealised with PARALLEL flanges (tapered flanges, root radii ignored); only the lapped wall is checked in net section",
+  "standard: EN 1993-1-8 recommended values (NOT the Israeli annex to ת\"י 1225): the engineer must verify against the Israeli annex",
+  "host member (local web/flange/face resistance, punching) not checked",
+  "fatigue, fire, stability of the elements, erection sequence, tolerances: not checked",
+  "result is PRELIMINARY DESIGN - to be approved by an engineer; it is never an approval"
+ ]
+}
