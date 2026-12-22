@@ -265,9 +265,38 @@ RUN = {'node3d': _node3d, 'free_node': _gusset, 'diag_rhs_rhs': _gusset, 'diag_k
 
 
 def run(name, res, loads):
+    """Strength of one placed connector. V4.1: the loads are FIRST matched against the connector (loadmatch.prepare): an unknown id, a missing or malformed
+    load blocks the engineering conclusion (BLOCKED + reasons) instead of being ignored or replaced by 0; afterwards every load is traced to the checks it
+    influenced (loadmatch.attach)."""
+    import loadmatch as LM
     if name not in RUN:
-        return {'status': 'GEOMETRY_ONLY', 'checks': [], 'not_checked': ['no strength wiring for ' + name], 'max_util': None}
-    try:
-        return RUN[name](name, res, loads)
-    except (ValueError, KeyError, TypeError) as e:
-        return {'status': 'BLOCKED', 'checks': [], 'error': f'{type(e).__name__}: {e}', 'not_checked': ['strength not examined: input rejected'], 'max_util': None}
+        return {'status': 'GEOMETRY_ONLY', 'engineering_status': 'GEOMETRY_ONLY', 'checks': [], 'not_checked': ['no strength wiring for ' + name], 'max_util': None}
+    rep = LM.prepare(name, res, loads)
+    if rep['blocked']:
+        out = LM.blocked_result(rep, name)
+    else:
+        try:
+            out = LM.attach(RUN[name](name, res, rep['loads']), rep, name)
+        except (ValueError, KeyError, TypeError) as e:
+            out = {'status': 'BLOCKED', 'engineering_status': 'BLOCKED', 'checks': [], 'error': f'{type(e).__name__}: {e}', 'not_checked': ['strength not examined: input rejected'],
+                   'max_util': None, 'load_matching': LM.public(rep)}
+    out['bound_to'] = {'signature': LM.signature(res), 'element_ids': rep['element_ids']}
+    return out
+
+
+class Runner:
+    """Strength callable for shed_core.finish: runs the strength, or only the load matching when the geometry already failed."""
+
+    def __init__(self, name, loads):
+        self.name, self.loads = name, loads
+
+    def __call__(self, res):
+        return run(self.name, res, self.loads)
+
+    def match_only(self, res):
+        import loadmatch as LM
+        return LM.public(LM.prepare(self.name, res, self.loads))
+
+
+def runner(name, loads):
+    return Runner(name, loads)

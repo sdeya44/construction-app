@@ -30,6 +30,10 @@ STEEL_GRADES = {
 
 def steel(grade: str, t: float = 16.0) -> dict:
     """Return fy, fu, beta_w for a grade at element thickness t (mm)."""
+    if not isinstance(grade, str) or grade.upper() not in STEEL_GRADES:
+        raise ValueError(f"steel grade {grade!r} is not one of {sorted(STEEL_GRADES)}")
+    if isinstance(t, bool) or not isinstance(t, (int, float)) or not (t == t) or t in (float('inf'), float('-inf')) or t <= 0:
+        raise ValueError(f"thickness {t!r} must be a finite number > 0")
     g = STEEL_GRADES[grade.upper()]
     i = 0 if t <= 40 else 1
     if t > 80:

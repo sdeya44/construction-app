@@ -1,8 +1,8 @@
 {
  "connectors": 21,
  "variations": 168,
- "consistent": 108,
- "flagged": 60,
+ "consistent": 106,
+ "flagged": 62,
  "detail": {
   "fin_web": [
    [
@@ -51,7 +51,7 @@
     "dimension",
     "rows=8",
     "FLAGGED",
-    "BOLT_OUTSIDE_WEB,K11,K5"
+    "BOLT_OUTSIDE_WEB,EXACT_BOLT_CLASH,EXACT_CLASH,HOLE_CUT_EDGE,K11"
    ]
   ],
   "fin_web_skew": [
@@ -101,7 +101,7 @@
     "dimension",
     "rows=8",
     "FLAGGED",
-    "BOLT_OUTSIDE_WEB,K11,K5"
+    "BOLT_OUTSIDE_WEB,EXACT_BOLT_CLASH,EXACT_CLASH,HOLE_CUT_EDGE,K11"
    ]
   ],
   "fin_flange": [
@@ -151,7 +151,7 @@
     "dimension",
     "rows=8",
     "FLAGGED",
-    "K5"
+    "EXACT_BOLT_CLASH,EXACT_CLASH,HOLE_CUT_EDGE,K5"
    ]
   ],
   "fin_rhs": [
@@ -189,7 +189,7 @@
     "dimension",
     "d=30",
     "FLAGGED",
-    "K11,K5"
+    "EXACT_CLASH,K11,K5"
    ],
    [
     "dimension",
@@ -201,7 +201,7 @@
     "dimension",
     "rows=8",
     "FLAGGED",
-    "K11,K5"
+    "EXACT_BOLT_CLASH,EXACT_CLASH,HOLE_CUT_EDGE,K11,K5"
    ]
   ],
   "fin_coped": [
@@ -251,7 +251,7 @@
     "dimension",
     "rows=8",
     "FLAGGED",
-    "BOLT_OUTSIDE_WEB,HOLE_IN_COPE,K11,K5"
+    "BOLT_OUTSIDE_WEB,EXACT_CLASH,HOLE_CUT_EDGE,HOLE_IN_COPE,HOLE_IN_CUT"
    ]
   ],
   "double_fin": [
@@ -301,7 +301,7 @@
     "dimension",
     "rows=8",
     "FLAGGED",
-    "BOLT_OUTSIDE_WEB,K11,K5"
+    "BOLT_OUTSIDE_WEB,EXACT_CLASH,HOLE_CUT_EDGE,K11,K5"
    ]
   ],
   "cleat_pair": [
@@ -351,7 +351,7 @@
     "dimension",
     "rows=8",
     "FLAGGED",
-    "BOLT_OUTSIDE_WEB,K11,K5"
+    "BOLT_OUTSIDE_WEB,EXACT_CLASH,HOLE_CUT_EDGE,K11,K5"
    ]
   ],
   "flex_endplate": [
@@ -559,7 +559,7 @@
     "profile",
     "RHS100x100x6/None",
     "FLAGGED",
-    "K22"
+    "EXACT_CLASH,K22"
    ],
    [
     "profile",
@@ -589,7 +589,7 @@
     "dimension",
     "d=30",
     "FLAGGED",
-    "K22"
+    "EXACT_CLASH,K22"
    ],
    [
     "dimension",
@@ -645,7 +645,7 @@
     "dimension",
     "n=1",
     "FLAGGED",
-    "PLATE_GEOMETRY,SPACING_EDGE_ANY"
+    "HOLE_CUT_EDGE,PLATE_GEOMETRY,SPACING_EDGE_ANY"
    ],
    [
     "dimension",
@@ -908,8 +908,8 @@
    [
     "profile",
     "IPE160/HEB200",
-    "OK",
-    ""
+    "FLAGGED",
+    "EXACT_CLASH"
    ],
    [
     "profile",
@@ -938,8 +938,8 @@
    [
     "dimension",
     "d=30",
-    "OK",
-    ""
+    "FLAGGED",
+    "EXACT_BOLT_CLASH,EXACT_CLASH,HOLE_CUT_EDGE"
    ],
    [
     "dimension",
@@ -951,7 +951,7 @@
     "dimension",
     "rows=8",
     "FLAGGED",
-    "K27"
+    "EXACT_BOLT_CLASH,EXACT_CLASH,HOLE_CUT_EDGE,K27"
    ]
   ],
   "t_stub": [

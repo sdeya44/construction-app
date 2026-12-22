@@ -43,9 +43,40 @@ def unit(a):
 
 
 # ------------------------------------------------------------------------------------------------------------- parts
+def _finite(name, v, n):
+    if not isinstance(v, (list, tuple)) or len(v) != n or not all(isinstance(x, (int, float)) and not isinstance(x, bool) and math.isfinite(x) for x in v):
+        raise ValueError(f'{name}: {v!r} must be {n} finite numbers')
+
+
+def hole_dist(h, u, v):
+    """Distance from (u, v) to the centre line of a hole: a round hole has a point centre, a SLOT ('sl' = overall length, 'dir' = 'u'|'v') a segment of
+    length sl - d (V4.1: slotted holes are part of the world model)."""
+    sl = h.get('sl')
+    if not sl or sl <= h['d']:
+        return math.hypot(u - h['u'], v - h['v'])
+    e = (sl - h['d']) / 2.0
+    if h.get('dir', 'u') == 'u':
+        return math.hypot(u - max(h['u'] - e, min(h['u'] + e, u)), v - h['v'])
+    return math.hypot(u - h['u'], v - max(h['v'] - e, min(h['v'] + e, v)))
+
+
 class Part:
     def __init__(self, pid, kind, o, x, y, polygon, t, holes=None, notches=None, voids=None, role='', clips=None):
         self.id, self.kind, self.role = pid, kind, role
+        _finite(f'{pid}.o', o, 3)                                          # V4.1: finite, well-formed inputs only (no NaN geometry that compares False everywhere)
+        _finite(f'{pid}.x', x, 3)
+        _finite(f'{pid}.y', y, 3)
+        if not isinstance(pid, str) or not pid:
+            raise ValueError('part id must be a non-empty string')
+        if kind not in ('member', 'plate'):
+            raise ValueError(f'{pid}: kind must be member or plate, got {kind!r}')
+        if not isinstance(t, (int, float)) or isinstance(t, bool) or not math.isfinite(t):
+            raise ValueError(f'{pid}: thickness {t!r} is not a finite number')
+        for p in polygon:
+            _finite(f'{pid}.polygon', p, 2)
+        for h in (holes or []):
+            if not all(isinstance(h.get(k), (int, float)) and not isinstance(h.get(k), bool) and math.isfinite(h.get(k)) for k in ('u', 'v', 'd')) or h['d'] <= 0:
+                raise ValueError(f'{pid}: hole {h!r} needs finite u, v and d > 0')
         self.o, self.x, self.y = tuple(o), unit(x), unit(y)
         if abs(dot(self.x, self.y)) > 1e-6:
             raise ValueError(f'{pid}: frame not orthogonal')
@@ -83,7 +114,7 @@ class Part:
         return inside and dmin >= inset - 1e-9
 
     def in_hole(self, u, v):
-        return any(math.hypot(u - h['u'], v - h['v']) < h['d'] / 2 - 1e-9 for h in self.holes)
+        return any(hole_dist(h, u, v) < h['d'] / 2 - 1e-9 for h in self.holes)
 
     def in_notch(self, u, v):
         return any(n[0] - 1e-9 < u < n[2] + 1e-9 and n[1] - 1e-9 < v < n[3] + 1e-9 for n in self.notches)
@@ -168,11 +199,32 @@ class World:
         return self
 
     def bolt(self, bid, start, direction, length, d, plies, group='', head_at='start', d0=None, grade='8.8'):
+        if not isinstance(bid, str) or not bid or any(b['id'] == bid for b in self.bolts):
+            raise ValueError(f'bolt id {bid!r} must be a non-empty string, unique in the world')
+        _finite(f'bolt {bid}.start', start, 3)
+        _finite(f'bolt {bid}.direction', direction, 3)
+        if math.sqrt(sum(x * x for x in direction)) < 1e-9:
+            raise ValueError(f'bolt {bid}: direction has zero length')
+        for k, v in (('length', length), ('d', d)):
+            if not isinstance(v, (int, float)) or isinstance(v, bool) or not math.isfinite(v) or v <= 0:
+                raise ValueError(f'bolt {bid}: {k}={v!r} must be a finite number > 0')
+        if d0 is not None and (not isinstance(d0, (int, float)) or isinstance(d0, bool) or not math.isfinite(d0) or d0 < d):
+            raise ValueError(f'bolt {bid}: d0={d0!r} must be a finite number >= d')
+        if not plies or not all(isinstance(p, str) for p in plies):
+            raise ValueError(f'bolt {bid}: plies must be a non-empty list of part ids')
+        if head_at not in ('start', 'end'):
+            raise ValueError(f"bolt {bid}: head_at must be 'start' or 'end', got {head_at!r}")
+        if grade not in ('4.6', '4.8', '5.6', '5.8', '6.8', '8.8', '10.9'):
+            raise ValueError(f'bolt {bid}: unknown bolt grade {grade!r}')
         self.bolts.append({'id': bid, 'start': tuple(start), 'direction': unit(direction), 'length': float(length), 'd': float(d), 'plies': list(plies),
                            'group': group or bid, 'head_at': head_at, 'd0': d0, 'grade': grade})
         return self
 
     def weld(self, wid, a, b, start, end, throat, tol=0.5):
+        _finite(f'weld {wid}.start', start, 3)
+        _finite(f'weld {wid}.end', end, 3)
+        if not isinstance(throat, (int, float)) or isinstance(throat, bool) or not math.isfinite(throat) or throat <= 0:
+            raise ValueError(f'weld {wid}: throat {throat!r} must be a finite number > 0')
         self.welds.append({'id': wid, 'a': a, 'b': b, 'start': tuple(start), 'end': tuple(end), 'throat': float(throat), 'tol': float(tol)})
         return self
 
@@ -277,7 +329,7 @@ def _issue(sev, code, msg, **kw):
 def _nearest_hole(part, u, v):
     best = None
     for i, h in enumerate(part.holes):
-        dd = math.hypot(u - h['u'], v - h['v'])
+        dd = hole_dist(h, u, v)
         if best is None or dd < best[0]:
             best = (dd, i, h)
     return best
@@ -570,19 +622,32 @@ def check(W, tol=1.0, step=6.0, access=True, exact='auto'):
     try:
         import occ_engine as OCC
         kernel = OCC.available()
-    except Exception:
-        OCC, kernel = None, False
-    if exact is True and not kernel:
-        raise RuntimeError('exact volume check requested but Open CASCADE (OCP) is not available')
-    use_exact = kernel and exact in ('auto', True)
+        st = OCC.self_test() if kernel else {'ok': False, 'reason': 'Open CASCADE (OCP) is not importable'}
+    except Exception as e:
+        OCC, kernel, st = None, False, {'ok': False, 'reason': f'kernel module failed to load: {type(e).__name__}: {e}'}
+    kernel_ok = bool(kernel and st.get('ok'))
+    if exact is True and not kernel_ok:                    # exact verification REQUIRED: a missing / faulty kernel BLOCKS it (never silently sampled)
+        raise RuntimeError('exact volume check requested but not possible: ' + (st.get('reason') or 'Open CASCADE (OCP) is not available'))
+    use_exact = kernel_ok and exact in ('auto', True)
     iss = []
     iss += check_bolts(W, tol)
     iss += check_bolt_length(W)
-    stats = {'engine': 'sampled (no kernel)' if not use_exact else None}
+    stats = {'engine': 'sampled (no kernel)' if not kernel else 'sampled (kernel failed its self-test)' if not kernel_ok else 'sampled (exact not requested)'}
+    level, failure = 'SAMPLED', None
     if use_exact:
-        ex, stats = OCC.exact_checks(W)
-        iss += ex
-    else:
+        try:
+            ex, stats = OCC.exact_checks(W)
+            if not stats.get('completed'):
+                raise RuntimeError('kernel did not report completion')
+            iss += ex
+            level = 'EXACT_SOLIDS'
+        except Exception as e:                             # a required operation failed or did not complete: NEVER report exact
+            failure = f'{type(e).__name__}: {e}'
+            level, use_exact = 'COMPUTATION_FAILED', False
+            stats = {'engine': 'Open CASCADE (OCP) - computation FAILED, sampled fallback', 'failure': failure}
+            iss.append({'severity': 'error' if exact is True else 'warning', 'code': 'EXACT_COMPUTATION_FAILED',
+                        'message': f'the exact (boolean) verification did not complete ({failure}); it is NOT reported as exact' + ('' if exact is True else ' - sampled check used instead')})
+    if not use_exact:
         iss += check_volumes(W, step)
         iss += check_bolt_clash(W)
     iss += check_contacts(W)
@@ -593,8 +658,12 @@ def check(W, tol=1.0, step=6.0, access=True, exact='auto'):
     nc = ['true fillets of rolled sections (section corners are sharp prisms)', 'weld solids / preparation / welder access', 'washers, bolt heads, nuts as solids (generic tool envelope only)',
           'tolerances and erection sequence', 'contacts and weld paths are sampled (0.5 mm), not exact face intersections']
     if not use_exact:
-        nc.insert(0, 'EXACT volume clash and bolt/hole interference: NOT performed (no CAD kernel); sampled at %.0f mm, clashes smaller than that can be missed' % step)
-    return {'status': 'FAIL' if err else 'PASS_SCOPED', 'issues': iss, 'errors': [i['code'] for i in err], 'volume_exact': bool(use_exact), 'engine': stats.get('engine'),
+        why = ('the kernel computation FAILED: ' + failure) if failure else ('the kernel failed its self-test: ' + str(st.get('reason'))) if kernel and not kernel_ok else \
+            ('not requested (exact=False)' if kernel_ok else 'no CAD kernel installed')
+        nc.insert(0, 'EXACT volume clash and bolt/hole interference: NOT performed (%s); sampled at %.0f mm, clashes smaller than that can be missed' % (why, step))
+    return {'status': 'FAIL' if err else 'PASS_SCOPED', 'issues': iss, 'errors': [i['code'] for i in err], 'volume_exact': level == 'EXACT_SOLIDS', 'engine': stats.get('engine'),
+            'verification_level': level, 'section_model': 'APPROXIMATED section geometry (sharp-cornered prisms, no fillets; CHS = 24 facets)',
+            'environment': {'kernel_available': bool(kernel), 'kernel_version': st.get('kernel_version'), 'kernel_self_test_ok': kernel_ok},
             'engine_stats': stats, 'not_checked': nc}
 
 

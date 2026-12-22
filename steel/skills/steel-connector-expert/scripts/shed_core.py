@@ -131,8 +131,7 @@ def rotate_y(world, ang_deg, about=(0.0, 0.0, 0.0)):
 
 
 # ----------------------------------------------------------------------------------------------------------- param / lock machinery
-class ParamError(ValueError):
-    pass
+from inputcheck import ParamError                                       # V4.1: the same class (InputError is a ParamError)
 
 
 INTEGER_PARAMS = {'n', 'n3', 'rows', 'nb', 'nw', 'rw', 'nc', 'count'}
@@ -153,11 +152,15 @@ def merge_params(defaults, ranges, given, locked):
     for k, v in (locked or {}).items():
         P[k] = v
     for k, v in P.items():
+        if isinstance(defaults[k], str) and not isinstance(v, str):
+            raise ParamError(f'{k}={v!r} must be text (a profile / option name)')
         if isinstance(defaults[k], (int, float)) and not isinstance(defaults[k], bool):
             if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v):
                 raise ParamError(f'{k}={v!r} is not a finite number')
-            if (k in INTEGER_PARAMS or k.startswith('n:')) and abs(v - round(v)) > 1e-9:
-                raise ParamError(f'{k}={v} must be a whole number (a count of bolts/rows)')
+            if (k in INTEGER_PARAMS or k.startswith('n:')):
+                if abs(v - round(v)) > 1e-9:
+                    raise ParamError(f'{k}={v} must be a whole number (a count of bolts/rows)')
+                v = P[k] = int(round(v))                  # exact integer (V4.1: a later int() of 1.9999999999 must not truncate to 1)
             lo, hi = ranges.get(k, (None, None))
             if (lo is not None and v < lo - 1e-9) or (hi is not None and v > hi + 1e-9):
                 raise ParamError(f'{k}={v} outside [{lo}, {hi}]')
@@ -345,15 +348,27 @@ def finish(name, P, V, rules, world, rej, loads_fn=None, strength_fn=None, locke
     sp_err = [i for i in (spatial or {}).get('issues', []) if i['severity'] == 'error']
     res['status'] = 'FAIL' if (err or sp_err) else 'GEOMETRY_OK'
     if spatial is not None:                                 # never let a sampled check read as an exact one
+        lvl = spatial.get('verification_level')
         res['geometry_verification'] = ('EXACT (Open CASCADE boolean volumes)' if spatial.get('volume_exact') else
+                                        ('COMPUTATION FAILED - NOT EXACT: ' + str(spatial.get('engine_stats', {}).get('failure')) + '; sampled fallback') if lvl == 'COMPUTATION_FAILED' else
                                         'SAMPLED - NOT EXACT: clashes smaller than ~6 mm may be missed; install cadquery-ocp for the exact check')
     res['findings_only_in_3d'] = sorted({i['code'] for i in sp_err} if not err else set())
+    res['geometry_status'] = res['status']                 # geometry and engineering are reported separately (V4.1)
     if strength_fn is not None and not err and not sp_err:
         res['strength'] = strength_fn(res)
+        res['engineering_status'] = res['strength'].get('engineering_status', res['strength'].get('status'))
+        if res['strength'].get('load_matching') is not None:
+            res['load_matching'] = res['strength']['load_matching']
         if res['strength'].get('status') == 'FAIL':
             res['status'] = 'FAIL'
         elif res['strength'].get('status') == 'PASS_CHECKED_ONLY':
             res['status'] = 'PASS_CHECKED_ONLY'
+    elif strength_fn is not None:
+        res['engineering_status'] = 'NOT_RUN_GEOMETRY_FAILED'
+        if hasattr(strength_fn, 'match_only'):
+            res['load_matching'] = strength_fn.match_only(res)    # the loads are still matched, so a wrong id is reported even when the geometry fails
+    else:
+        res['engineering_status'] = 'NOT_REQUESTED'
     return res
 
 

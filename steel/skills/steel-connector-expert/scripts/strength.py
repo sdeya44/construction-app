@@ -72,7 +72,13 @@ def check_plate_connection(res, scope, loads, plate='P1', holes='H1', bolts='B1'
     """Run all examined modes for one plate. Returns {'checks':[...], 'not_checked':[...], 'assumptions':[...], 'overall':...}."""
     m = res['model']
     pl, H, B = m['plates'][plate], m['holes'][holes], m['bolts'][bolts]
-    V, Hx, Mb, Mw = (float(need(k, loads.get(k, 0.0))) for k in ('V', 'H', 'M_bolt', 'M_weld'))
+    # V4.1 load matching: V, H, M_bolt, M_weld must ALL be given (an explicit 0 is allowed, a missing one is NOT replaced by 0); unknown keys,
+    # non-numbers and unknown units are refused. Units: plain numbers are N and N*mm; {'value','unit'} dicts are converted.
+    import loadmatch as LM
+    rep = LM.prepare('plate', None, {k: v for k, v in loads.items() if k != 'basis'}, quantities=LM.PLATE_KEYS)
+    if rep['blocked']:
+        raise ValueError('loads not matched: ' + ' | '.join(i['message'] for i in rep['issues'] if i['severity'] == 'error'))
+    V, Hx, Mb, Mw = (float(rep['loads'][k]) for k in ('V', 'H', 'M_bolt', 'M_weld'))
     d, d0, t = B['d'], H['d0'], pl['t']
     need('d', d, positive=True)
     pts = H['points']
@@ -176,7 +182,7 @@ def check_plate_connection(res, scope, loads, plate='P1', holes='H1', bolts='B1'
                    'bolt tension/prying (no tension examined)', 'fatigue', 'welds to the member, seam sequence and access', 'slip-resistance of preloaded bolts',
                    'stiffness/rotation capacity classification', 'bolts passing through more than the stated shear planes']
     status = 'FAIL' if any(c['status'] == 'FAIL' for c in ck) else 'PASS_CHECKED_ONLY'
-    return {'overall': status, 'checks': ck, 'not_checked': not_checked, 'assumptions': ass,
+    return {'overall': status, 'load_matching': LM.public(rep), 'checks': ck, 'not_checked': not_checked, 'assumptions': ass,
             'statement': 'PASS_CHECKED_ONLY = the listed modes pass; the modes in not_checked were not examined. Not an engineering approval.'}
 
 

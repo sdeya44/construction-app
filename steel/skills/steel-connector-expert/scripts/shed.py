@@ -90,13 +90,17 @@ def _diag_gusset(P, host_kind):
 # ------------------------------------------------------------------------------------------------------------------ build / adapt
 def build(name, locked=None, loads=None, **inputs):
     """Compose the connector, verify the placed geometry, and (when `loads` is given) run the strength checks on that geometry."""
+    if name not in REG:
+        import difflib
+        hint = difflib.get_close_matches(str(name), list(REG), n=1, cutoff=0.5)
+        raise ParamError(f'unknown connector {name!r} (known: {sorted(REG)})' + (f'; did you mean {hint[0]!r}?' if hint else ''))
     spec = REG[name]
     P, rej = merge_params(spec['defaults'], spec['ranges'], inputs, locked)
     V, rules, W, info = spec['fn'](P)
     sfn = None
     if loads is not None:
         import shed_strength as SS
-        sfn = lambda res: SS.run(name, res, loads)
+        sfn = SS.runner(name, loads)
     res = finish(name, P, V, rules, W, rej, strength_fn=sfn, locked=locked, info=info)
     if loads is None:
         res['strength'] = {'status': 'GEOMETRY_ONLY', 'checks': [], 'not_checked': ['no load given: strength not examined'], 'max_util': None}
@@ -640,12 +644,14 @@ def build_free_node(elements, host, d=16.0, t=10.0, a=5.0, wb=100.0, locked=None
     welded to a host face. Nothing here is a catalogue entry: the gusset outline is the hull of the bolt groups, the end gaps follow the
     geometry, every ply is drilled from its own coordinates. elements: [{'id','section','dir' (deg from +X toward +Z, away from the node),
     'n' bolts per row,'rows','side'('+'|'-', flats only)}]. locked: names among d,t,a,wb (and 'n:<id>') that keep their value."""
-    if not elements:
-        raise ValueError('at least one element required')
+    import inputcheck as IC
+    IC.check_elements(elements, 'free', sec)                           # V4.1: strict validation (unknown keys, non-integer counts, bad ids / profiles are refused)
+    d, t, a, wb = IC.check_scalars(d, t, a, wb)
+    if not isinstance(host, dict) or not isinstance(host.get('section'), str):
+        raise IC.InputError('BAD_TYPE', 'host', "must be a dict with at least 'section'")
     ids = [e['id'] for e in elements]
-    if len(set(ids)) != len(ids):
-        raise ValueError('duplicate element ids')
-    P0 = {'d': d, 't': t, 'a': a, 'wb': wb, **{f"n:{e['id']}": float(e.get('n', 2)) for e in elements}}
+    P0 = {'d': d, 't': t, 'a': a, 'wb': wb, **{f"n:{e['id']}": float(IC.count(f"element {e['id']}.n", e.get('n', 2), 1, 10)) for e in elements}}
+    IC.check_locked(locked, set(P0))
     ranges = {'d': (12, 30), 't': (6, 30), 'a': (3, 14), 'wb': (30, 400), **{k: (1, 10) for k in P0 if k.startswith('n:')}}
     P, rej = merge_params(P0, ranges, {}, locked)
     W = W3.World()
@@ -693,7 +699,7 @@ def build_free_node(elements, host, d=16.0, t=10.0, a=5.0, wb=100.0, locked=None
     sfn = None
     if loads is not None:
         import shed_strength as SS
-        sfn = lambda res: SS.run('free_node', res, loads)
+        sfn = SS.runner('free_node', loads)
     res = finish('free_node', P, V, rules, W, rej, strength_fn=sfn, locked=locked, info=info, defer_spatial=defer_spatial)
     if loads is None:
         res['strength'] = {'status': 'GEOMETRY_ONLY', 'checks': [], 'not_checked': ['no load given'], 'max_util': None}

@@ -395,8 +395,21 @@ def cap_plate(d=20, t=20):
 
 
 # ------------------------------------------------------------------------------------------------------------ registry for the sweep
+def _tag(name, fn):
+    """V4.1: every definition built through the catalogue carries its topology name (optional field) so that adapt.verify can place it in 3D."""
+    def build(**k):
+        det = fn(**k)
+        det['topology'] = name
+        return det
+    return build
+
+
 def catalogue():
     """name -> (builder, default kwargs, default member, default host)"""
+    return {k: (_tag(k, v[0]),) + tuple(v[1:]) for k, v in _catalogue_raw().items()}
+
+
+def _catalogue_raw():
     return {
         'fin_web': (lambda **k: fin_plate(host_face='web', **k), dict(d=20, rows=3), 'IPE300', 'HEB300'),
         'fin_web_skew': (lambda **k: fin_plate(host_face='web', **k), dict(d=20, rows=3), 'IPE300', 'HEB300'),

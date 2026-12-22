@@ -71,12 +71,14 @@ def _rot_cols(X, Y, Z):
 def build_node3d(host, elements, d=16.0, t=12.0, a=5.0, wb=100.0, locked=None, loads=None, defer_spatial=False, exact='auto'):
     """elements: [{'id','section','axis':(x,y,z) world direction pointing AWAY from the host, 'n','rows','side','at':(s,q) lug position on the face}].
     Returns the standard shed result (params, rules, world, spatial, strength) plus info['groups']."""
-    if not elements:
-        raise ValueError('at least one element required')
+    import inputcheck as IC
+    IC.check_host(host, cdl_section)                                   # V4.1: strict validation, nothing is converted silently (rows=1.7 is refused, not made 1)
+    from shed_core import sec as _sec
+    IC.check_elements(elements, 'node3d', _sec)
+    d, t, a, wb = IC.check_scalars(d, t, a, wb)
     ids = [e['id'] for e in elements]
-    if len(set(ids)) != len(ids):
-        raise ValueError('duplicate element ids')
-    P0 = {'d': float(d), 't': float(t), 'a': float(a), 'wb': float(wb), **{f"n:{e['id']}": float(e.get('n', 2)) for e in elements}}
+    P0 = {'d': d, 't': t, 'a': a, 'wb': wb, **{f"n:{e['id']}": float(IC.count(f"element {e['id']}.n", e.get('n', 2), 1, 10)) for e in elements}}
+    IC.check_locked(locked, set(P0))
     ranges = {'d': (12, 30), 't': (6, 30), 'a': (3, 14), 'wb': (30, 400), **{k: (1, 10) for k in P0 if k.startswith('n:')}}
     P, rej = merge_params(P0, ranges, {}, locked)
     W = W3.World()
@@ -122,7 +124,7 @@ def build_node3d(host, elements, d=16.0, t=12.0, a=5.0, wb=100.0, locked=None, l
         els = []
         for e, a3 in g['els']:
             th = math.degrees(math.atan2(dot(a3, T), dot(a3, N)))
-            els.append({'id': e['id'], 'section': e['section'], 'dir': th, 'n': int(round(P[f"n:{e['id']}"])), 'rows': int(e.get('rows', 1)), 'side': e.get('side', '+'),
+            els.append({'id': e['id'], 'section': e['section'], 'dir': th, 'n': int(round(P[f"n:{e['id']}"])), 'rows': IC.count(f"element {e['id']}.rows", e.get('rows', 1), 1, 6), 'side': e.get('side', '+'),
                         'length': e.get('length', 500.0)})
         base = {'point': (0.0, 0.0), 'normal': (1.0, 0.0), 'host_part': fc['part'], 'wb': P['wb'], 'cl': 12.0}
         inf = compose_gusset(P, {}, Ws, els, base, P['t'], dd, d0, P['a'], tag=gid, gusset_id=f'{gid}.gusset')
@@ -170,7 +172,7 @@ def build_node3d(host, elements, d=16.0, t=12.0, a=5.0, wb=100.0, locked=None, l
     sfn = None
     if loads is not None:
         import shed_strength as SS
-        sfn = lambda res: SS.run('node3d', res, loads)
+        sfn = SS.runner('node3d', loads)
     res = finish('node3d', P, V, rules, W, rej, strength_fn=sfn, locked=locked, info=info, defer_spatial=defer_spatial)
     if loads is None:
         res['strength'] = {'status': 'GEOMETRY_ONLY', 'checks': [], 'not_checked': ['no load given'], 'max_util': None}

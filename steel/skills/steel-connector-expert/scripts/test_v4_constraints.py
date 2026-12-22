@@ -134,8 +134,14 @@ class Engine(unittest.TestCase):
         self.assertIn('LOCK_OUT_OF_DOMAIN', [f['code'] for f in C.analyse(lock(base(), t=99))])
 
     def test_too_large_is_reported_not_guessed(self):
-        p = {'vars': [{'name': f'x{i}', 'kind': 'input', 'lo': 0, 'hi': 10, 'default': 1} for i in range(8)], 'constraints': [{'id': 'C', 'expr': 'x0+x1>=0', 'severity': 'error'}]}
+        # V4.1 CORRECTION of the expectation (documented in DEFECTS-BEFORE-AFTER.json, defect C3): the V4 test used 8 CONTINUOUS variables and expected TOO_LARGE
+        # because the V4 solver sampled a 9-point grid (9^8 points). That encoded the very grid artefact V4.1 removes: for continuous variables the constraint
+        # x0+x1>=0 is provably true on the whole box [0,10]^8 and the V4.1 solver proves it in one interval box. The intent of the test (an oversize search is
+        # REPORTED, not guessed) is kept with 8 DISCRETE variables x 10 values = 10^8 assignments, which really cannot be enumerated.
+        p = {'vars': [{'name': f'x{i}', 'kind': 'discrete', 'values': list(range(10)), 'default': 1} for i in range(8)], 'constraints': [{'id': 'C', 'expr': 'x0+x1>=100', 'severity': 'error'}]}
         self.assertEqual(C.solve(p)['status'], 'TOO_LARGE')
+        q = {'vars': [{'name': f'x{i}', 'kind': 'input', 'lo': 0, 'hi': 10, 'default': 1} for i in range(8)], 'constraints': [{'id': 'C', 'expr': 'x0+x1>=0', 'severity': 'error'}]}
+        self.assertIn(C.solve(q)['status'], ('MULTIPLE', 'UNIQUE'))                                # proved feasible on the continuous box, not "too large"
 
 
 if __name__ == '__main__':

@@ -18,8 +18,20 @@ def idents(expr):
         out.add(m.group(0))
     return sorted(out)
 
+_PARSE_CACHE = {}
+
+def parse_expr(expr):
+    """Parsed (cached) AST of an expression; the parse is pure so caching it does not change any result."""
+    k = str(expr)
+    t = _PARSE_CACHE.get(k)
+    if t is None:
+        t = ast.parse(re.sub(r'\bif\s*\(', '_if(', k).replace('^', '**').replace('×', '*').replace('÷', '/'), mode='eval')
+        if len(_PARSE_CACHE) < 20000:
+            _PARSE_CACHE[k] = t
+    return t
+
 def ev(expr, vals):
-    t = ast.parse(re.sub(r'\bif\s*\(', '_if(', str(expr)).replace('^', '**').replace('×', '*').replace('÷', '/'), mode='eval')
+    t = parse_expr(expr)
     def go(n):
         if isinstance(n, ast.Expression): return go(n.body)
         if isinstance(n, ast.Constant) and isinstance(n.value, (int, float)): return n.value

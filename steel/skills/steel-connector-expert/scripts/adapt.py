@@ -15,8 +15,11 @@ import cdl
 import design_connector as DC
 
 
-def verify(det, scope, overrides=None, locked=None, member=None, host=None, extra=None):
-    """extra(det,res,scope)->[ 'message', ...] of additional errors (3D clash, strength FAIL ...)."""
+def verify(det, scope, overrides=None, locked=None, member=None, host=None, extra=None, spatial=True):
+    """extra(det,res,scope)->[ 'message', ...] of additional errors (3D clash, strength FAIL ...).
+    V4.1: when the member profile is given the solved definition is ALSO placed in the shared 3D world (cdl_world) and verified by the central mechanism
+    (world3d.check): a plate that is displaced, a hole/bolt/ply that does not line up, a clash ... is an error of this pass. The 2D envelope review alone could not
+    see them. `result['spatial']` states what was placed and verified; `geometry_verified` is True only for a COMPLETE placement that passed."""
     res = cdl.solve(det, scope, overrides, locked)
     errs = []
     if res['status'] == 'BLOCKED':
@@ -31,7 +34,15 @@ def verify(det, scope, overrides=None, locked=None, member=None, host=None, extr
     if extra:
         for msg in extra(det, res, scope):
             errs.append(('extra', 'EXTRA', msg))
-    return {'status': 'OK' if not errs else 'ERRORS', 'res': res, 'review': rv, 'errors': errs}
+    sp = {'status': 'NOT_RUN', 'geometry_verified': False, 'reason': 'spatial=False' if not spatial else 'no member profile given: the 3D placement needs the real profiles'}
+    if spatial and member is not None:
+        import cdl_world
+        sp = cdl_world.verify_det(det, res, scope, member, host)
+        for i in sp.get('issues', []):
+            if i['severity'] == 'error':
+                errs.append(('spatial', i['code'], i['message']))
+        sp = {k: v for k, v in sp.items() if k != 'world'}
+    return {'status': 'OK' if not errs else 'ERRORS', 'res': res, 'review': rv, 'errors': errs, 'spatial': sp, 'geometry_verified': bool(sp.get('geometry_verified'))}
 
 
 def _closure(det, expr):

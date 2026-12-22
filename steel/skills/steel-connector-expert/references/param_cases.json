@@ -66,7 +66,7 @@
   {
    "id": "C_x_t_zero",
    "outcome": "REFUSED",
-   "why": "t=0.0 outside [6, 30]"
+   "why": "OUT_OF_RANGE: t: 0.0 must be > 0"
   },
   {
    "id": "C_x_a_2",
@@ -81,12 +81,12 @@
   {
    "id": "C_x_nan",
    "outcome": "REFUSED",
-   "why": "d=nan is not a finite number"
+   "why": "NOT_A_NUMBER: d: nan is not a finite number (None / bool / text / NaN / Inf are refused)"
   },
   {
    "id": "C_x_inf",
    "outcome": "REFUSED",
-   "why": "wb=inf is not a finite number"
+   "why": "NOT_A_NUMBER: wb: inf is not a finite number (None / bool / text / NaN / Inf are refused)"
   },
   {
    "id": "C_x_ang_0",
@@ -665,12 +665,12 @@
   {
    "id": "C_n_2.7_refused",
    "outcome": "REFUSED",
-   "why": "n:A=2.7 must be a whole number (a count of bolts/rows)"
+   "why": "NOT_INTEGER: elements[0].n: 2.7 must be a whole number (a count): it is NOT rounded"
   },
   {
    "id": "C_n_0_refused",
    "outcome": "REFUSED",
-   "why": "n:A=0.0 outside [1, 10]"
+   "why": "OUT_OF_RANGE: elements[0].n: 0 outside [1, 10]"
   },
   {
    "id": "C_int_diag_rhs_rhs_n=2.7",

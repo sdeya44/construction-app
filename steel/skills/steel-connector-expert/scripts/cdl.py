@@ -82,6 +82,8 @@ def parse_section(spec) -> dict:
 
 def section_scope(member, host=None, angle=90.0) -> dict:
     """Flat scope of numbers for a definition. Hollow members give mh/mb/mt (wall) only."""
+    if isinstance(angle, bool) or not isinstance(angle, (int, float)) or not math.isfinite(angle):
+        raise ValueError(f'angle {angle!r} is not a finite number')
     if not (0 < angle <= 180):
         raise ValueError('angle must be in (0,180]')
     out = {'ang': float(angle)}
