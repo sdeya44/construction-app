@@ -215,6 +215,7 @@ class Store {
 }
 
 function noticeText(n: LoadNotice, conns: DerivedModel['connections']): string[] {
+  if (n.code === 'STOCK_LENGTH') return ['אורך חומר הגלם בקובץ לא תקין — הוחלף בברירת המחדל (12 מ\').'];
   if (n.code !== 'STRUT_WELD') return [];
   const out = [`הומרו ${strutConvertedCount(n, conns)} חיבורי תמוכה מריתוך ישיר לפלטת קצה מוברגת.`];
   if (n.newRevision) out.push(`החיבור השתנה — נפתחה מהדורה ${n.newRevision} בטיוטה ונדרש אישור מחדש. רשומת האישור הקודמת נשמרה.`);

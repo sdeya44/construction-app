@@ -20,6 +20,7 @@ import { sheetsToPdf } from '../drawing/pdf';
 import { setMeta } from '../commands/commands';
 import { boltGroups, partGroups } from '../fab/unify';
 import { auditContacts, type AuditFinding } from '../geometry/audit';
+import { isValidStock, STOCK_MESSAGE } from '../model/validate';
 
 export function ProductionView() {
   const p = useStore((s) => s.project);
@@ -62,6 +63,7 @@ export function ProductionView() {
   ];
   const [tab, setTab] = useState(0);
   const [nestOpen, setNestOpen] = useState(false);
+  const [stockRev, setStockRev] = useState(0); // T122: אחרי דחייה הטקסט חוזר לערך השמור
   const t = tables[tab];
   const prov = fab.parts.filter((x) => x.provisional).length;
   const rv = p.revision;
@@ -87,9 +89,9 @@ export function ProductionView() {
           <UnifyPanel />
 
           <div className="panel-title">חומר גלם וחיתוך</div>
-          <div className="field"><label>אורכי מלאי (מ')</label><TextField ltr testId="stock-lengths" value={p.settings.stockLengths.map((x) => x / 1000).join(', ')} onCommit={(v) => {
+          <div className="field"><label>אורכי מלאי (מ')</label><TextField key={stockRev} ltr testId="stock-lengths" value={p.settings.stockLengths.map((x) => x / 1000).join(', ')} onCommit={(v) => {
             const arr = v.split(/[,\s]+/).filter(Boolean).map((x) => Number(x) * 1000);
-            if (!arr.length || arr.some((x) => !(x > 0))) { store.toast('error', 'רשימת אורכים לא תקינה'); return; }
+            if (!arr.length || !arr.every(isValidStock)) { store.toast('error', STOCK_MESSAGE); setStockRev((r) => r + 1); return; }
             store.exec(setSettings({ stockLengths: arr, stockLength: Math.max(...arr) }));
           }} /></div>
           <div className="field"><label>רוחב להב (קרף)</label><LenField mm={p.settings.kerf} unit="mm" onCommit={(v) => store.exec(setSettings({ kerf: v }))} /></div>

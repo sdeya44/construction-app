@@ -23,6 +23,7 @@ import { OffCard } from './pics';
 import { ComponentTable } from './ComponentTable';
 import { DetailTiles, PIC } from './DetailPicker';
 import { PanelAlerts, SumCard, TabbedEditor } from './summary';
+import { MIN_STOCK, STOCK_MESSAGE } from '../model/validate';
 
 export function ProfileDatalist() {
   return (
@@ -145,7 +146,7 @@ export function StructurePanel({ section }: { section?: StructSection } = {}) {
           <option value="m">מטר</option><option value="mm">מילימטר</option>
         </select>
       </div>
-      <div className="field"><label>אורך חומר גלם</label><LenField mm={p.settings.stockLength} unit={u} min={1} onCommit={(v) => store.exec(setSettings({ stockLength: v }))} /></div>
+      <div className="field"><label>אורך חומר גלם</label><LenField testId="stock-length" mm={p.settings.stockLength} unit={u} min={MIN_STOCK} onInvalid={() => store.toast('error', STOCK_MESSAGE)} onCommit={(v) => store.exec(setSettings({ stockLength: v }))} /></div>
       <div className="field"><label>חלוקה אוטומטית לחומר גלם</label><label className="badge" style={{ cursor: 'pointer' }}><input type="checkbox" data-testid="auto-splice" checked={p.settings.autoSplice !== false} onChange={(e) => store.exec(setSettings({ autoSplice: e.target.checked }))} />{p.settings.autoSplice !== false ? 'כן — אלמנט ארוך מחולק עם חיבור המשך' : 'לא'}</label></div>
       <label className="field" style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }} title="חיבורי ההמשך של קורות ועמודים (פלטות קצה מוברגות, פלנץ לצינור, מרותך) נבנים ממתכון על אתר באמצע האלמנט במקום מהקוד הישן. פלטות חיזוק משולשות — תמיד הקוד הישן. השוואה אוטומטית ירוקה; כבוי = הקוד הישן.">
           <input type="checkbox" data-testid="beam-splice-recipe" checked={p.settings.spliceEngine === 'recipe'} onChange={(e) => store.exec(setSettings({ spliceEngine: e.target.checked ? 'recipe' : 'legacy' }))} />

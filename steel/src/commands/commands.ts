@@ -10,7 +10,7 @@ import { defaultKneeBraces } from '../geometry/knee';
 import { defaultSideConn } from '../model/defaults';
 import type { CustomSection } from '../model/section';
 import { commitNumbering, computeFabrication } from '../fab/marks';
-import { hasErrors, validateBuilding } from '../model/validate';
+import { hasErrors, isValidStock, STOCK_MESSAGE, validateBuilding } from '../model/validate';
 import { catalogNames, tryProfile } from '../profiles/library';
 import { assessBraceCandidate, suggestSize, suggestTransferProfile } from '../model/sizing';
 import { suggestEavePlate } from '../geometry/eavePlate';
@@ -98,8 +98,7 @@ export function setSettings(patch: Partial<Project['settings']> & { displayUnit?
       const { displayUnit, ...rest } = patch;
       if (displayUnit) n.displayUnit = displayUnit;
       n.settings = { ...n.settings, ...rest };
-      if (!(n.settings.stockLength > 0)) throw new CommandError('אורך חומר גלם חייב להיות חיובי');
-      if (!n.settings.stockLengths.every((x) => x > 0)) throw new CommandError('אורכי מלאי חייבים להיות חיוביים');
+      if (!isValidStock(n.settings.stockLength) || !n.settings.stockLengths.length || !n.settings.stockLengths.every(isValidStock)) throw new CommandError(STOCK_MESSAGE);
       if (!(n.settings.kerf >= 0 && n.settings.kerf < 20)) throw new CommandError('רוחב להב 0–20 מ"מ');
       return n;
     },

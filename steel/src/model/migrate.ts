@@ -2,6 +2,7 @@ import type { Connection, CustomDetail, Project } from './types';
 import { SCHEMA_VERSION } from './types';
 import { nextRev } from './revision';
 import { emptyMarks, defaultBraceConn, defaultPurlinSplice, defaultBracing, defaultCleat, defaultConnections, defaultPurlins, defaultPurlinSide } from './defaults';
+import { isValidStock } from './validate';
 
 /** הודעה על שינוי שנעשה בטעינה — נשמרת ליד הפרויקט (לא בקובץ) ומוצגת ע"י `store.loadProject` */
 export interface LoadNotice { code: 'STRUT_WELD' | 'STOCK_LENGTH'; /** שורות תמוכה שהומרו (1…) */ rows?: number[]; /** חיבורים בודדים ששיוך פרט ריתוך שלהם הוסר */ conns?: string[]; newRevision?: string }
@@ -139,6 +140,16 @@ const MIGRATIONS: Record<number, (d: any) => any> = {
 
 export class ProjectFileError extends Error {}
 
+/** T122: ערך מלאי פסול בקובץ (כל גרסה) מוחלף בברירת המחדל — לפני assertProject ולפני כל גזירה */
+function fixStock(d: any): any | null {
+  const st = d?.settings;
+  if (!st) return null;
+  const badLen = !isValidStock(st.stockLength);
+  const badList = !Array.isArray(st.stockLengths) || !st.stockLengths.length || !st.stockLengths.every(isValidStock);
+  if (!badLen && !badList) return null;
+  return { ...d, settings: { ...st, ...(badLen ? { stockLength: 12000 } : {}), ...(badList ? { stockLengths: [6000, 12000] } : {}) } };
+}
+
 export function migrate(raw: any): Project {
   if (!raw || typeof raw !== 'object') throw new ProjectFileError('הקובץ אינו פרויקט תקין');
   let d = raw;
@@ -154,6 +165,8 @@ export function migrate(raw: any): Project {
     d = fn(d);
     v = d.schemaVersion;
   }
+  const stockFix = fixStock(d);
+  if (stockFix) { d = stockFix; found.push({ code: 'STOCK_LENGTH' }); }
   assertProject(d);
   if (found.length) notices.set(d, found);
   return d as Project;

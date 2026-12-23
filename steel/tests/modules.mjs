@@ -112,8 +112,8 @@ export const MODULES = {
   core: {
     title: 'ליבה: פקודות, היסטוריה, שמירה, יחידות, הודעות',
     src: ['src/core/', 'src/commands/', 'src/store.ts', 'src/persist/', 'src/model/migrate.ts', 'src/model/revision.ts', 'src/model/issues.ts'],
-    tests: ['tests/units.test.ts', 'tests/strutmigrate.test.ts', 'tests/history-tx.test.ts', 'tests/issues.test.ts', 'tests/orphan.test.ts'],
-    e2e: ['e2e/restore.spec.ts'],
+    tests: ['tests/units.test.ts', 'tests/strutmigrate.test.ts', 'tests/history-tx.test.ts', 'tests/issues.test.ts', 'tests/orphan.test.ts', 'tests/stocklength.test.ts'],
+    e2e: ['e2e/restore.spec.ts', 'e2e/stock-length.spec.ts'],
   },
   view: {
     title: 'תלת-ממד ותמונות',
