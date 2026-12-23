@@ -6,7 +6,7 @@
 ## זרימת נתונים (תמצית)
 `store.exec(Command)` → `commands/history.ts` (מצבים לא משתנים) → `geometry/generate.ts` (Project ⇒ DerivedModel: members, connections, issues) → תצוגה (`view/`), ייצור (`fab/`), שרטוטים (`drawing/`).
 פקודה = פונקציה טהורה ב-`commands/commands.ts`. אשף = טרנזקציה (`History.txBegin/txCommit/txCancel`, `useWizardTx`).
-טיפוסים וסכמה: `model/types.ts` (שינוי שובר ⇒ מיגרציה ב-`model/migrate.ts`; הודעות טעינה `loadNotices` ← `store.notices` ← באנר ב-`ui/App.tsx`). מספור מהדורות: `model/revision.ts`.
+טיפוסים וסכמה: `model/types.ts` (שינוי שובר ⇒ מיגרציה ב-`model/migrate.ts`; הודעות טעינה `loadNotices` ← `store.notices` ← באנר ב-`ui/App.tsx`). מהדורות: `model/revision.ts` (`nextRev`, `keepApprovals` לשחזור גרסה); אישור הוא רצפת ההיסטוריה (`commands/history.ts`, `undoBlocked`; TX-02..07, `e2e/restore.spec.ts` REV-E1).
 
 ## מנוע גיאומטריה (`src/geometry/`)
 | אזור | קבצים | מודול |

@@ -71,3 +71,42 @@ describe('CRPT-01 דוח התאמה לכל חיבור', () => {
     expect(r[10]).toBe('יש שגיאות — לתקן לפני ייצור');
   });
 });
+
+describe('CRPT-02..04 אזהרה מוסתרת מופיעה בדוח (ביקורת T113)', () => {
+  const rowOf = (t: ReturnType<typeof connReportTable>, c: { label: string; id: string }) => t.rows.find((x) => x[0] === (c.label || c.id))!;
+  it('CRPT-02: חיבור עם אזהרה אחת מוסתרת — מסומנת, נספרת, והתוצאה "לבדיקה"', () => {
+    const p = proj(); const d = generate(p);
+    const c = d.connections[0]!;
+    const hidden = { code: 'AUDIT_BOLT', severity: 'warning' as const, elementId: c.id, message: `${c.label}: בדיקה מוסתרת` };
+    const r = rowOf(connReportTable(p, { ...d, issues: [], hiddenIssues: [hidden] }, LABELS), c);
+    expect(Number(r[8])).toBe(1);
+    expect(String(r[9])).toBe(`אזהרה (מוסתרת): ${hidden.message}`);
+    expect(r[10]).toBe('יש אזהרות — לבדיקה');
+  });
+  it('CRPT-03: הסתרה לפי סוג — כל חיבור שנוגע בדבר מסומן', () => {
+    const p = proj((b) => { b.columnProfile = 'HEB240'; });
+    const d0 = generate(p);
+    const warn = d0.issues.find((i) => i.severity === 'warning' && d0.connections.some((c) => issuesOfConn(c, [i]).length))!;
+    expect(warn).toBeTruthy();
+    const q = { ...p, dismissedIssues: [`${warn.code}|*`] };
+    const d = generate(q);
+    const hit = d.connections.filter((c) => issuesOfConn(c, d.hiddenIssues ?? []).length);
+    expect(hit.length).toBeGreaterThan(0);
+    const t = connReportTable(q, d, LABELS);
+    for (const c of hit) {
+      const r = rowOf(t, c);
+      expect(String(r[9])).toContain('אזהרה (מוסתרת)');
+      expect(r[10]).not.toBe('אין ממצאים בבדיקות הגיאומטריה');
+    }
+  });
+  it('CRPT-04: חיבור בלי אזהרות — ללא שינוי; רשימת הממשק (d.issues) לא משתנה', () => {
+    const p = proj(); const d = generate(p);
+    const c = d.connections[0]!;
+    const issues = [...d.issues];
+    const r = rowOf(connReportTable(p, { ...d, issues: [], hiddenIssues: [] }, LABELS), c);
+    expect(r[9]).toBe('—');
+    expect(r[10]).toBe('אין ממצאים בבדיקות הגיאומטריה');
+    connReportTable(p, d, LABELS);
+    expect(d.issues).toEqual(issues);
+  });
+});
