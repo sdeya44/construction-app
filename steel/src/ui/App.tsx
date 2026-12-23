@@ -8,7 +8,7 @@ import { VIEW_LABEL, Viewport, largeModel } from '../view/viewport';
 import { duplicateProject, exportProject, NewProjectDialog, OpenDialog, TransformDialog } from './Dialogs';
 import { Icon } from './icons';
 import { SizingPanel } from './SizingPanel';
-import { backupDownload, fsSupported, linkedName, linkToFile, needsBackup } from '../persist/fileLink';
+import { backupDownload, fsSupported, linkedName, linkToFile, needsBackup, retryLinked } from '../persist/fileLink';
 import { PropertiesPanel, ScopeIsolator } from './PropertiesPanel';
 import { ProfileDatalist } from './StructurePanel';
 const DrawingsView = lazy(() => import('./DrawingsView').then((m) => ({ default: m.DrawingsView })));
@@ -229,6 +229,14 @@ export function App() {
   };
   const goTab = (t: SideTab) => { setMode('model'); setTab(t); if (window.matchMedia('(max-width: 860px)').matches) setMtab('side'); };
   const focusProfile = () => { setMode('model'); store.set({ activeConn: null }); setTimeout(() => (document.querySelector('[data-testid="prop-profile"]') as HTMLInputElement | null)?.focus(), 30); };
+  /** T120: כתיבה חוזרת לקובץ המקושר; אם נכשלה שוב — הורדת גיבוי, והבאנר נשאר עד שהכתיבה מצליחה */
+  const backupNow = async () => {
+    const p = store.state.project, r = await retryLinked(p);
+    store.linkResult(p.id, linkedName(p.id), r);
+    if (r === 'ok') { store.toast('ok', 'נכתב לקובץ המקושר'); return; }
+    backupDownload(p); setTick((t) => t + 1);
+    store.toast('info', 'הכתיבה לקובץ המקושר עדיין נכשלת — הורד קובץ גיבוי');
+  };
   const saveNow = () => void store.saveNow('שמירה ידנית').then((ok) => ok && store.toast('ok', 'נשמר'));
 
   const cmds: Cmd[] = [
@@ -351,7 +359,7 @@ export function App() {
         <button className="tb-btn desk-only" onClick={saveNow} data-testid="btn-save" title="שמירה (Ctrl S)"><Icon name="save" /></button>
         <button className="tb-btn desk-only" onClick={exportProject} data-testid="btn-export" title="ייצוא קובץ פרויקט"><Icon name="download" /></button>
         <button className={`tb-btn desk-only${linked ? ' on' : ''}`} data-testid="btn-link-file" title={linked ? `נשמר אוטומטית גם לקובץ: ${linked}` : fsSupported() ? 'שמירה אוטומטית לקובץ בתיקייה שתבחר (גיבוי מחוץ לדפדפן)' : 'גיבוי לקובץ (הורדה)'} onClick={async () => {
-          try { const n = await linkToFile(s.project); if (n) { setLinked(n); store.toast('ok', `כל שמירה תיכתב גם לקובץ ${n}`); } else store.toast('ok', 'הופק קובץ גיבוי'); } catch { /* בוטל */ }
+          try { const r = await linkToFile(s.project); if (!r) { store.toast('ok', 'הופק קובץ גיבוי'); } else { store.linkResult(s.project.id, r.name, r.result); if (r.result === 'ok') { setLinked(r.name); store.toast('ok', `כל שמירה תיכתב גם לקובץ ${r.name}`); } } } catch { /* בוטל */ }
         }}><Icon name="save" />{linked ? <span className="tb-mini">קובץ</span> : null}</button>
         {!linked && needsBackup(s.project) && <button className="chip-st warn" data-testid="backup-reminder" title="הפרויקט שמור רק בדפדפן. ניקוי נתוני הדפדפן ימחק אותו." onClick={() => { backupDownload(s.project); store.toast('ok', 'הופק קובץ גיבוי'); setTick(tick + 1); }}>⚠ לא גובה לקובץ — גבה עכשיו</button>}
         <span className="tb-div desk-only" />
@@ -359,10 +367,16 @@ export function App() {
         <button className="tb-btn" onClick={() => store.redo()} disabled={!s.canRedo} title={s.redoLabel ? `חזרה: ${s.redoLabel}` : 'חזרה'} data-testid="btn-redo"><Icon name="redo" /></button>
         <span className={`save-state ${s.saveState} desk-only`}>{s.saveState === 'saved' ? '✓ ' : ''}<span data-testid="save-state">{saveText}</span> · מהדורה {s.project.revision.current}</span>
       </header>
-      {!!s.notices?.length && <div className="banners"><div className="banner" data-testid="load-notice" role="status">
+      {(s.linkError || !!s.notices?.length) && <div className="banners">
+      {s.linkError && <div className="banner" data-testid="link-error" role="alert">
+        <div>⚠ <b>הכתיבה לקובץ</b> {s.linkError.name} <b>נכשלה</b> — השינויים שמורים בדפדפן בלבד.</div>
+        <button className="btn small" data-testid="link-error-backup" onClick={() => void backupNow()}>גבה עכשיו</button>
+      </div>}
+      {!!s.notices?.length && <div className="banner" data-testid="load-notice" role="status">
         <div>{s.notices.map((t) => <div key={t}>{t}</div>)}</div>
         <button className="btn small" data-testid="load-notice-close" onClick={() => store.set({ notices: [] })}>סגירה</button>
-      </div></div>}
+      </div>}
+      </div>}
 
       {mode === 'drawings' && <main className="mode-area"><Suspense fallback={null}><DrawingsView /></Suspense></main>}
       {mode === 'production' && <main className="mode-area"><Suspense fallback={null}><ProductionView /></Suspense></main>}
