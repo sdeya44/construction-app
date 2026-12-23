@@ -262,7 +262,8 @@ export function ConnLibrary() {
   const lib = p.connLibrary ?? [];
   const close = () => store.set({ connLibraryOpen: false });
   const FAM = FAM_HE;
-  const setLib = (l: ConnPreset[], label: string, extra?: (pp: Project) => Project) => store.exec({ label, run: (pp) => { const n = { ...pp, connLibrary: l }; return extra ? extra(n) : n; } });
+  const libCmd = (l: ConnPreset[], label: string, extra?: (pp: Project) => Project) => ({ label, run: (pp: Project) => { const n = { ...pp, connLibrary: l }; return extra ? extra(n) : n; } });
+  const setLib = (l: ConnPreset[], label: string) => store.exec(libCmd(l, label));
   // שלב 5: ★ + החלה על כל החיבורים של המשפחה, בכל מצב שבו ההגדרה מתאימה (תיקון: בעבר משפחות שאינן אלכסון/תמוכה/בסיס הוחלו על מצב של בסיס)
   const makeDefault = (x: ConnPreset) => applyDefault(p, d, x.id, true);
   const exportLib = () => {
@@ -298,7 +299,7 @@ export function ConnLibrary() {
               <div className="row" style={{ gap: 4 }}>
                 {!isDef && <button className="btn small" data-testid={`lib-def-${x.id}`} onClick={() => makeDefault(x)}>קבע כברירת מחדל</button>}
                 <button className="btn small" onClick={() => setLib([...lib, { ...x, id: uid('CP'), name: `${x.name} (עותק)` }], 'שכפול הגדרה')}>שכפל</button>
-                <button className="btn small" data-testid={`lib-del-${x.id}`} onClick={() => setLib(lib.filter((q) => q.id !== x.id), 'מחיקת הגדרה', (pp) => ({ ...pp, connDefaults: Object.fromEntries(Object.entries(pp.connDefaults ?? {}).filter(([, v]) => v !== x.id)) }))}>מחק</button>
+                <button className="btn small" data-testid={`lib-del-${x.id}`} onClick={() => store.execDelete(libCmd(lib.filter((q) => q.id !== x.id), 'מחיקת הגדרה', (pp) => ({ ...pp, connDefaults: Object.fromEntries(Object.entries(pp.connDefaults ?? {}).filter(([, v]) => v !== x.id)) })), 'ההגדרה השמורה נמחקה')}>מחק</button>
               </div>
             </div>); })}
         </div>;

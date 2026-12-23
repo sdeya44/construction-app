@@ -125,7 +125,7 @@ export const MODULES = {
     title: 'ממשק: אשפים, שלבים, פאנלים',
     src: ['src/ui/'],
     tests: ['tests/steps.test.ts', 'tests/lockeddims.test.ts', 'tests/framesection.test.ts'],
-    e2e: ['e2e/ux158.spec.ts', 'e2e/ux157.spec.ts'],
+    e2e: ['e2e/ux158.spec.ts', 'e2e/ux157.spec.ts', 'e2e/delete-toast.spec.ts'],
   },
   cad: {
     title: 'ביקורת CAD (OpenCascade)',

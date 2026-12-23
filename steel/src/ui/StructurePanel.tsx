@@ -121,7 +121,7 @@ export function StructurePanel({ section }: { section?: StructSection } = {}) {
                 const delta = v - (f.y - frames[i - 1].y);
                 store.exec(setBuilding({ frames: frames.map((g, j) => (j >= i ? { ...g, y: g.y + delta } : g)) }));
               }} /> : <span className="hint">—</span>}</td>
-              <td><button className="icon-btn" title="מחיקת מסגרת" onClick={() => store.exec(removeFrame(f.id))}><Icon name="x" /></button></td>
+              <td><button className="icon-btn" title="מחיקת מסגרת" onClick={() => store.execDelete(removeFrame(f.id), 'המסגרת נמחקה')}><Icon name="x" /></button></td>
             </tr>
           ))}
         </tbody>
@@ -607,7 +607,7 @@ export function RafterStrutsEditor() {
         return (
           <div className="op-card" key={r.id} data-testid={`rs-row-${i}`}>
             <div className="row" style={{ justifyContent: 'space-between' }}><b>שורה {i + 1}</b>
-              <button className="icon-btn" title="מחיקת השורה" data-testid={`rs-del-${i}`} onClick={() => save({ rows: rs.rows.filter((x) => x.id !== r.id) })}><Icon name="x" /></button></div>
+              <button className="icon-btn" title="מחיקת השורה" data-testid={`rs-del-${i}`} onClick={() => store.execDelete(setBuilding({ bracing: { ...br, rafterStruts: { ...rs, rows: rs.rows.filter((x) => x.id !== r.id) } } }), 'שורת התמוכה נמחקה')}><Icon name="x" /></button></div>
             <div className="field"><label>מציר</label>
               <select className="inp" data-testid={`rs-from-${i}`} value={r.from} onChange={(e) => setRow(r.id, { from: e.target.value })}>{lines.map((l) => <option key={l.id} value={l.id} data-testid={`rs-from-opt-${l.label}`} data-line-label={l.label} title={`ציר ${l.label} (מזהה פנימי ${l.id})`}>ציר {l.label}</option>)}</select></div>
             <div className="field"><label>לכיוון ציר</label>

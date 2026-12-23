@@ -123,7 +123,7 @@ function ModularTables({ sec, unit: u, apply, part }: { sec: CustomSection; unit
               }} /> : <span className="hint">—</span>}</td>
               <td><LenField mm={(lineBase[l.id] ?? baseEl) - baseEl} unit={u} testId={`sec-base-${i}`} onCommit={(v) => store.exec(setBuilding({ lineBase: { ...lineBase, [l.id]: baseEl + v } }))} /></td>
               <td><input type="checkbox" data-testid={`sec-wall-${i}`} title="קיר קיים (ללא עמוד)" checked={!!l.wall} onChange={(e) => apply({ ...sec, lines: sec.lines.map((q) => (q.id === l.id ? { ...q, wall: e.target.checked || undefined } : q)) }, 'קיר קיים')} /></td>
-              <td>{lines.length > 1 && <button className="icon-btn" title="מחיקת ציר" onClick={() => apply({ ...sec, lines: sec.lines.filter((q) => q.id !== l.id) }, 'מחיקת ציר')}><Icon name="x" /></button>}</td>
+              <td>{lines.length > 1 && <button className="icon-btn" title="מחיקת ציר" onClick={() => store.execDelete(setSection({ ...sec, lines: sec.lines.filter((q) => q.id !== l.id) }, 'מחיקת ציר'), 'הציר נמחק')}><Icon name="x" /></button>}</td>
             </tr>
           ))}
         </tbody>
@@ -162,7 +162,7 @@ function ModularTables({ sec, unit: u, apply, part }: { sec: CustomSection; unit
           <div className="row" style={{ justifyContent: 'space-between' }}>
             <b>שיפוע {i + 1} <span className="mono muted">{pl.id}</span></b>
             <span className="badge">{slope(pl).toFixed(1)}%</span>
-            {sec.planes.length > 1 && <button className="icon-btn" title="מחיקת מישור" onClick={() => apply({ ...sec, planes: sec.planes.filter((q) => q.id !== pl.id) }, 'מחיקת מישור')}><Icon name="x" /></button>}
+            {sec.planes.length > 1 && <button className="icon-btn" title="מחיקת מישור" onClick={() => store.execDelete(setSection({ ...sec, planes: sec.planes.filter((q) => q.id !== pl.id) }, 'מחיקת מישור'), 'מישור הגג נמחק')}><Icon name="x" /></button>}
           </div>
           {pd && <TriDims testId={`tri-${i}`} unit={u} col={pd.zLow} top={pd.zHigh} run={pd.run} calc={calcOf(pl.id)} onCalc={(c) => setCalc({ ...calc, [pl.id]: c })}
             labels={planeLabels(pd)} onCommit={(v) => apply(setPlaneDims(sec, pl.id, v.col, v.top), 'מידות גג')} />}

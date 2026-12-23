@@ -60,7 +60,7 @@ export function DetailLibrary() {
                     <button className="btn small" disabled={!u.length} title={u.length ? 'פתיחה בסטודיו על אחד הקצוות' : 'הפרט לא בשימוש — החילו אותו על קצה כדי לערוך בסטודיו'} onClick={() => store.set({ detailStudio: u[0], studioReturn: null })} data-testid={`lib-edit-${d.id}`}>עריכה</button>
                     <button className="btn small" onClick={() => store.exec(saveDetail({ ...structuredClone(d), id: `cd-${Date.now().toString(36)}`, name: `${d.name} (עותק)` }))} data-testid={`lib-dup-${d.id}`}>שכפול</button>
                     {confirm === d.id
-                      ? <button className="btn small danger" onClick={() => { store.exec(deleteDetail(d.id)); setConfirm(null); }} data-testid={`lib-del-ok-${d.id}`}>{u.length ? `מחק ושחרר ${u.length}` : 'מחק'}</button>
+                      ? <button className="btn small danger" onClick={() => { store.execDelete(deleteDetail(d.id), 'הפרט נמחק'); setConfirm(null); }} data-testid={`lib-del-ok-${d.id}`}>{u.length ? `מחק ושחרר ${u.length}` : 'מחק'}</button>
                       : <button className="btn small" onClick={() => setConfirm(d.id)} data-testid={`lib-del-${d.id}`}>מחיקה</button>}
                   </td>
                 </tr>

@@ -48,6 +48,7 @@
 | קטלוג גיליונות ובניית גיליון (החלק המייצג של סימון: `representativePart`) | `drawing/views.ts` (**~1260 שורות**) | drawing |
 | שרטוט חלק (כולל חריצים ל-RHS — מ-`part.slots` של המודל), תא פלטה והפניית חורים (`holeCallouts`), מכלול | `drawing/part.ts`, `drawing/assembly.ts` | drawing |
 | מידות חריצי קצה לחיתוך במסגרייה (גיליון חלק, DXF, "חלקים"/"חיתוך" ב-XLSX) | `fab/slots.ts` (`slotSpecs`, `slotText`) | fab (`tests/slot.test.ts`) |
+| מחיקה עם הודעת שחזור (כל נקודות המחיקה) | `store.ts` (`execDelete`, `deleteElements`) | ui (`e2e/delete-toast.spec.ts` DT-*) |
 | מודל גיליון ופלט | `drawing/sheet.ts`, `svg.ts`, `pdf.ts`, `dxf.ts`, `solidCache.ts` | drawing |
 | מכלול אגד B / אלכסוני Y (מבט, פרטים מוגדלים, ריתוכים, פרטי פלטות, תלת־ממד) | `drawing/unit.ts` (`braceUnits`, `braceUnitSheet`) | drawing (`tests/unit.test.ts`) |
 | **תוכנית מסבך** (גיליון `T-NN`: מבט, מידות צמתים, פיתוח חיתוך, חיבור לעמודים, טבלאות; גג `C.TR.*` ונושא `C.TBT.*`) | `drawing/truss.ts` (`trussUnits`, `trussUnitSheet`, `cutShape`), קטלוג ב-`drawing/views.ts` (`truss-unit`) | drawing (`tests/trussplan.test.ts` TPLAN-01..06) |

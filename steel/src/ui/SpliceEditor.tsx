@@ -41,7 +41,7 @@ export function SpliceEditor({ m }: { m: Member }) {
         <div className="row" key={i} style={{ marginBottom: 4 }}>
           {isAuto ? <span className="badge blue">אוטומטי</span> : <span className="badge warn">ידני</span>}
           <div style={{ flex: 1 }}><LenField mm={t} unit={u} testId={`splice-${i}`} onCommit={(v) => { const a = [...pos]; a[i] = v; store.exec(setSplices(m.id, a)); }} /></div>
-          <button className="icon-btn" title="מחיקת חיבור" data-testid={`splice-del-${i}`} onClick={() => store.exec(setSplices(m.id, pos.filter((_, k) => k !== i)))}><Icon name="x" /></button>
+          <button className="icon-btn" title="מחיקת חיבור" data-testid={`splice-del-${i}`} onClick={() => store.execDelete(setSplices(m.id, pos.filter((_, k) => k !== i)), 'חיבור ההמשך נמחק')}><Icon name="x" /></button>
         </div>
       ))}
       <div className="row">
