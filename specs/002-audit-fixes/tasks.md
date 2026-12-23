@@ -208,11 +208,11 @@
 
 ## Phase 14: סיום הסבב
 
-- [ ] T065 `npm run test:smoke` ו-`npx tsc --noEmit` ב-`steel/`; כל כשל מתוקן (בלי לגעת בבדיקות כדי לעבור)
-- [ ] T066 לאמת את `steel/docs/code-map.md` ואת `steel/tests/modules.mjs` מול הקבצים החדשים, ולעבור על הבדיקות הידניות ב-`specs/002-audit-fixes/quickstart.md`
-- [ ] T067 גרסה 1.118.0 ב-`steel/src/ui/App.tsx` (`<small className="desk-only">`) ושורת סיכום ב-`steel/docs/user-guide.md`
-- [ ] T068 `npm run release`; העתקה ל-`out-1.29/KAYAN-STEEL-PRO-1.118.0.html`; `git add -f steel/release/KAYAN-STEEL-PRO.html`; commit + push; שליחת הקובץ למשתמש
-- [ ] T069 דוח קצר בטבלה: מה תוקן · איך נבדק (מודול/עשן, מספר בדיקות, **מה דולג ולמה**) · מה פתוח; כולל בדיקות שעודכנו ב-T016, שרטוטים מאושרים שיוצגו "השתנה מאז האישור", והממצאים ב-`plan.md` § "נצפה בקריאת הקוד". `npm run test:full` לא רץ בלי "הרצה מלאה"
+- [X] T065 `npm run test:smoke` ו-`npx tsc --noEmit` ב-`steel/`; כל כשל מתוקן (בלי לגעת בבדיקות כדי לעבור)
+- [X] T066 לאמת את `steel/docs/code-map.md` ואת `steel/tests/modules.mjs` מול הקבצים החדשים, ולעבור על הבדיקות הידניות ב-`specs/002-audit-fixes/quickstart.md`
+- [X] T067 גרסה 1.118.0 ב-`steel/src/ui/App.tsx` (`<small className="desk-only">`) ושורת סיכום ב-`steel/docs/user-guide.md`
+- [X] T068 `npm run release`; העתקה ל-`out-1.29/KAYAN-STEEL-PRO-1.118.0.html`; `git add -f steel/release/KAYAN-STEEL-PRO.html`; commit + push; שליחת הקובץ למשתמש — **בלי push** (הוראת המשתמש)
+- [X] T069 דוח קצר בטבלה: מה תוקן · איך נבדק (מודול/עשן, מספר בדיקות, **מה דולג ולמה**) · מה פתוח; כולל בדיקות שעודכנו ב-T016, שרטוטים מאושרים שיוצגו "השתנה מאז האישור", והממצאים ב-`plan.md` § "נצפה בקריאת הקוד". `npm run test:full` לא רץ בלי "הרצה מלאה"
 
 ---
 
