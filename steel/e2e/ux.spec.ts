@@ -208,3 +208,26 @@ test('PURL-FIX: מרחק ראשון 0 — תיקון אוטומטי, הצעה ב
   expect(await issues()).not.toContain('PURLIN_FIRST_AUTO');
   expect(await page.evaluate(() => (window as any).__ksp.store.state.project.building.purlins.left.first)).toBe(95);
 });
+
+test('UX-MM: כל 9 הפעולות בתפריט המעגלי, כולל "מחק" — בתוך המסך, בלי חפיפה, ומחיקה עם הודעת שחזור', async ({ page }) => {
+  await boot(page);
+  await setView(page, 'front');
+  const c = await page.evaluate(() => (window as any).__ksp.viewport.screenOf({ x: 0, y: 0, z: 3000 }, 0));
+  await page.mouse.click(c.x, c.y, { button: 'right' });
+  const items = page.locator('.mm-item');
+  await expect(items).toHaveCount(9);
+  const vp = page.viewportSize()!;
+  const bx = await items.evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom }; }));
+  for (const [i, a] of bx.entries()) {
+    expect(a.l >= 0 && a.t >= 0 && a.r <= vp.width && a.b <= vp.height).toBe(true);
+    for (const b of bx.slice(i + 1)) expect(a.l < b.r - 1 && b.l < a.r - 1 && a.t < b.b - 1 && b.t < a.b - 1).toBe(false);
+  }
+  await shot(page, 'UX-MM_delete');
+  const has = () => page.evaluate(() => (window as any).__ksp.store.state.derived.members.some((m: any) => m.id === 'F1.COL.L'));
+  expect(await has()).toBe(true);
+  await page.getByTestId('mm-delete').click();
+  await expect.poll(has).toBe(false);
+  await expect(page.getByText('לשחזור: Ctrl+Z').first()).toBeVisible();
+  await page.keyboard.press('Control+z');
+  await expect.poll(has).toBe(true);
+});
