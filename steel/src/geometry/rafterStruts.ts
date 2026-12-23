@@ -91,11 +91,17 @@ export function buildRafterStruts(b: BuildingParams, topo: SectionTopology, prof
       if (!left && !right) continue;
       const f = frames[fi], r = rafOf(f.id);
       if (!r) continue;
+      const cid = `C.${tag}.${f.id}`;
+      /** הודעה אחת לכל שורת תמוכות (elementId = tag); `relatedIds` = החיבורים שבהם היא מתקיימת — כך היא משויכת בדוח החיבורים */
+      const flag = (q: ValidationIssue) => {
+        const old = out.issues.find((i) => i.code === q.code && i.elementId === tag);
+        if (!old) out.issues.push({ ...q, elementId: tag, relatedIds: [cid] });
+        else if (!old.relatedIds!.includes(cid)) old.relatedIds!.push(cid);
+      };
       const tw = r.pr.dims.tw ?? r.pr.dims.t ?? 6;
       const clear = r.pr.props.h - 2 * (r.pr.dims.tf ?? 8) - 2 * (r.pr.dims.r ?? 0);
-      if (sh > clear - 4 && !out.issues.some((i) => i.code === 'RS_DEEP' && i.elementId === tag)) out.issues.push({ code: 'RS_DEEP', severity: 'warning', elementId: tag, message: `תמוכה בין קורות ${sl.label}: גובה ${sl.profile} (${sh}) גדול מגובה הווב הפנוי בקורה (${Math.round(clear)}) — לבחור חתך נמוך יותר` });
+      if (sh > clear - 4) flag({ code: 'RS_DEEP', severity: 'warning', message: `תמוכה בין קורות ${sl.label}: גובה ${sl.profile} (${sh}) גדול מגובה הווב הפנוי בקורה (${Math.round(clear)}) — לבחור חתך נמוך יותר` });
       const C = center(f.id, f.y);
-      const cid = `C.${tag}.${f.id}`;
       const sgnF = fi + 1 < frames.length ? Math.sign(frames[fi + 1].y - f.y) || 1 : Math.sign(f.y - frames[fi - 1].y) || 1;
       const sides: { bay: number; s: number; k: 0 | 1 }[] = [];
       if (left) sides.push({ bay: fi - 1, s: -sgnF, k: 1 });
@@ -106,9 +112,9 @@ export function buildRafterStruts(b: BuildingParams, topo: SectionTopology, prof
         for (const sd of sides) {
           const j = finJoint({ cid, tag: sd.s > 0 ? 'A' : 'B', desc: 'תמוכה בין קורות', hostId: r.id, memberId: sid(sd.bay), P: face(sd.s), n: scale(Y, sd.s), d: scale(Y, sd.s), pn: dir, side: 1, prof: sp, profile: sl.profile, finT: tp, tongueT: tp, bolt: rs.bolt, bolts: nBolts, weldSize: 5, mat });
           out.members.push(...j.members); slotCuts.push(...j.slots); bolts.push(...j.bolts); welds.push(...j.welds); parts.push(...j.parts.filter((x) => !j.bolts.some((bo) => bo.id === x)));
-          for (const q of j.issues) if (!out.issues.some((i) => i.code === q.code && i.elementId === tag)) out.issues.push({ ...q, elementId: tag });
+          for (const q of j.issues) flag(q);
           setEnd(sd.bay, sd.k, j.start);
-          if (j.finW > clear - 4 && !out.issues.some((i) => i.code === 'RS_FIN_H' && i.elementId === tag)) out.issues.push({ code: 'RS_FIN_H', severity: 'warning', elementId: tag, message: `תמוכה בין קורות ${sl.label}: רוחב הפח (${j.finW}) גדול מגובה הווב הפנוי (${Math.round(clear)}) — לבחור RHS נמוך יותר או פלטת קצה` });
+          if (j.finW > clear - 4) flag({ code: 'RS_FIN_H', severity: 'warning', message: `תמוכה בין קורות ${sl.label}: רוחב הפח (${j.finW}) גדול מגובה הווב הפנוי (${Math.round(clear)}) — לבחור RHS נמוך יותר או פלטת קצה` });
         }
       } else {
         const Hp = Math.max(60, Math.min(sh, Math.floor(clear / 5) * 5));
@@ -127,7 +133,7 @@ export function buildRafterStruts(b: BuildingParams, topo: SectionTopology, prof
         const yHead = f.y + sMin * (tw / 2 + tp);
         const grip = tw + tp * sides.length;
         const four = nBolts === 4 && Hp - 2 * e >= 2.4 * d0 - 0.01;
-        if (nBolts === 4 && !four && !out.issues.some((i) => i.code === 'RS_BOLTS' && i.elementId === tag)) out.issues.push({ code: 'RS_BOLTS', severity: 'warning', elementId: tag, message: `תמוכה בין קורות ${sl.label}: הפלטה נמוכה מכדי 2 ברגים בגובה — 2 ברגים בלבד` });
+        if (nBolts === 4 && !four) flag({ code: 'RS_BOLTS', severity: 'warning', message: `תמוכה בין קורות ${sl.label}: הפלטה נמוכה מכדי 2 ברגים בגובה — 2 ברגים בלבד` });
         const pts = (four ? [-1, 1].flatMap((kw) => [-1, 1].map((kn) => [kw, kn * (Hp / 2 - e)])) : [-1, 1].map((kw) => [kw, 0])) as [number, number][];
         pts.forEach(([kw, dn], i) => {
           const at = add(add(v3(C.x, yHead, C.z), scale(dir, kw * (sb / 2 + e))), scale(n, dn));

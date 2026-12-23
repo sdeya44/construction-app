@@ -7,10 +7,10 @@ export const CONN_REPORT_NOTE = 'דוח התאמה גיאומטרית בלבד: 
 const group = (xs: string[]) => { const g = new Map<string, number>(); for (const k of xs) g.set(k, (g.get(k) ?? 0) + 1); return [...g].map(([k, n]) => `${n}× ${k}`).join(', '); };
 const sev = (s: string) => (s === 'error' ? 0 : s === 'warning' ? 1 : 2);
 
-/** הודעות שמשויכות לחיבור: לפי מזהה החיבור/חלקיו; הודעה בלי אלמנט — לפי תחילית התווית */
+/** הודעות שמשויכות לחיבור: לפי מזהה החיבור/חלקיו, או חיבור שרשום ב-`relatedIds`; הודעה בלי אלמנט — לפי תחילית התווית */
 export function issuesOfConn(c: Connection, issues: ValidationIssue[]): ValidationIssue[] {
   const own = new Set([c.id, ...c.parts]);
-  return issues.filter((i) => (i.elementId ? own.has(i.elementId) : c.label !== '' && i.message.startsWith(`${c.label}:`)));
+  return issues.filter((i) => (i.relatedIds?.includes(c.id) || (i.elementId ? own.has(i.elementId) : c.label !== '' && i.message.startsWith(`${c.label}:`))));
 }
 
 /**
