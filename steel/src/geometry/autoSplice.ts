@@ -1,7 +1,7 @@
 import { add, dot, norm, scale, sub, v3, type Vec3 } from '../core/vec';
 import type { BoltInfo, Connection, Member, Project, SupportPoint, ValidationIssue, WeldInfo } from '../model/types';
 import { tryProfile, type Profile } from '../profiles/library';
-import { axialExtent, BEAM_SPLICE_T } from './parts';
+import { axialExtent, BEAM_SPLICE_T, FLANGE_SPLICE_T, spliceTOf } from './parts';
 import { proposeSplices } from './purlins';
 import { localFrame } from './frame';
 import { hw, makeBolt } from './connections';
@@ -59,9 +59,9 @@ export function effectiveSplices(project: Project, members: Member[], supports: 
         zoneList.push([hiStart ? tR + Lz / 2 : tR - Lz / 2, Lz / 2, 'משולש רכס']);
       }
       ts = [];
-      // חיבור המשך בפלטות קצה (מוברג): כל חלק מסתיים בפני הפלטה שלו (BEAM_SPLICE_T) — התפר בין שתי הפלטות.
+      // חיבור המשך בפלטות קצה (מוברג): כל חלק מסתיים בפני הפלטה שלו (`spliceTOf`) — התפר בין שתי הפלטות.
       // מוט מלא: החלק = בדיוק אורך חומר הגלם (בלי לחתוך 12 מ"מ מהמוט), והתפר זז בעובי הפלטה (החלטת משתמש 19.11.2026)
-      const T = m.kind !== 'purlin' && !isTie(m) && !weldedJ ? BEAM_SPLICE_T : 0;
+      const T = m.kind !== 'purlin' && !isTie(m) && !weldedJ ? spliceTOf(m.profile) : 0;
       let s = tMin; // תחילת החלק הבא (פני הפלטה / קצה האלמנט)
       // מצב חלוקה: stock = מוט מלא + השלמה (ברירת מחדל); equal = חלקים שווים
       const nEq = Math.ceil((tMax - tMin) / (stock - allow));
@@ -194,7 +194,7 @@ export function buildBeamSplices(project: Project, members: Member[], splices: R
  */
 function boxFlangeSplice(m: Member, pr: Profile, ts: number[], auto: Set<string>, out: { members: Member[]; connections: Connection[]; issues: ValidationIssue[] }, bolt: { d: number; grade: string; standard: string; clearance: number }, eE: number, nutR: number, rcp: boolean) {
   const f = localFrame(m);
-  const T = 20, h = pr.props.h, b = pr.props.b;
+  const T = FLANGE_SPLICE_T, h = pr.props.h, b = pr.props.b;
   const vc = m.anchor === 'top' ? -h / 2 : 0;
   const a = b / 2 + Math.ceil(nutR + 5); // מרכז הבורג מציר הצינור (לרוחב)
   const W = Math.round(2 * (a + eE)), Hp = Math.round(h);

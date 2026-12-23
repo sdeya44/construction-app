@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { dot, sub } from '../src/core/vec';
+import { localFrame } from '../src/geometry/frame';
+import { computeFabrication } from '../src/fab/marks';
 import { defaultBuilding, newProject } from '../src/model/defaults';
 import { generate } from '../src/geometry/generate';
 import { effectiveSplices } from '../src/geometry/autoSplice';
@@ -148,4 +151,26 @@ describe('ASP-Z הזזת תפר מאזור אסור', () => {
     const d = generate(p);
     expect(d.issues.some((i) => i.code === 'SPLICE_ZONE' && i.elementId === 'F1.RAF.R')).toBe(true);
   });
+});
+
+describe('ASP-F החלק נגמר בפני הפלטה — לפי העובי בפועל', () => {
+  for (const [prof, T] of [['RHS200x200x8', 20], ['RHS200x100x8', 20], ['IPE300', 12]] as const) for (const engine of ['code', 'recipe'] as const) for (const how of ['ידני', 'אוטומטי'] as const) {
+    it(`${prof} · ${engine} · ${how}: פלטה ${T}`, () => {
+      const p = mono(); p.building.rafterProfile = prof;
+      if (engine === 'recipe') p.settings.spliceEngine = 'recipe';
+      if (how === 'ידני') p.splices = { 'F1.RAF': [5000, 10000] };
+      const d = generate(p), m = d.byId.get('F1.RAF')!, f = localFrame(m), parts = d.parts.filter((x) => x.memberId === m.id);
+      expect(parts.length).toBe(how === 'ידני' ? 3 : 2);
+      for (let i = 0; i + 1 < parts.length; i++) {
+        const c = d.connections.find((x) => x.id === `C.RS.F1.RAF.${i + 1}`)!;
+        const at = c.parts.map((x) => d.byId.get(x)).filter((x): x is Member => x?.kind === 'plate').map((x) => dot(sub(x.start, m.start), f.ex)).sort((a, b) => a - b);
+        expect(at).toHaveLength(2);
+        expect(parts[i]!.t1).toBeCloseTo(at[0]! - T / 2, 3); // קצה החלק = הפנים החיצוניים של הפלטה שלו
+        expect(parts[i + 1]!.t0).toBeCloseTo(at[1]! + T / 2, 3);
+      }
+      expect(parts.every((x) => x.length <= p.settings.stockLength + 0.5)).toBe(true);
+      const fab = computeFabrication(p, d).parts.filter((x) => x.memberId === m.id);
+      expect(fab.map((x) => Math.round(x.length * 10))).toEqual(parts.map((x) => Math.round(x.length * 10)));
+    });
+  }
 });
