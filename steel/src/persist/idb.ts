@@ -1,4 +1,4 @@
-import type { Project } from '../model/types';
+import type { Project, RevisionState } from '../model/types';
 import { assertProject, migrate } from '../model/migrate';
 
 /**
@@ -69,6 +69,18 @@ export async function loadProject(id: string): Promise<Project> {
   db.close();
   if (!rec) throw new Error('הפרויקט לא נמצא');
   return migrate(JSON.parse(rec.json));
+}
+
+/** רשומות המהדורה כפי שנשמרו (בלי מיגרציה) — לשחזור גרסה. רשומה פגומה => מהגרסה השמורה החדשה ביותר שקריאה */
+export async function storedRevision(id: string): Promise<RevisionState | undefined> {
+  const db = await open();
+  const rec = (await req(db.transaction('projects').objectStore('projects').get(id))) as any;
+  const snaps = (await req(db.transaction('snapshots').objectStore('snapshots').index('byProject').getAll(id))) as any[];
+  db.close();
+  for (const r of [rec, ...snaps.reverse()]) {
+    try { const rev = JSON.parse(r.json).revision; if (Array.isArray(rev?.log)) return rev as RevisionState; } catch { /* רשומה לא קריאה */ }
+  }
+  return undefined;
 }
 
 export async function lastProjectId(): Promise<string | null> {

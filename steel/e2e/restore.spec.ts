@@ -27,3 +27,29 @@ test('DEL-E1: מחיקת שני אלכסונים והחזרת אחד מהם מה
   expect(s.kbPl).toBe(s0.kbPl);
   expect(errors).toEqual([]);
 });
+
+test('REV-E1: אישור מהדורה אינו נמחק — לא ב-Ctrl+Z ולא בשחזור גרסה שקדמה לו', async ({ page }) => {
+  const errors = await boot(page);
+  page.on('dialog', (d) => d.accept('אושר לייצור'));
+  const rev = () => page.evaluate(() => (window as any).__ksp.store.state.project.revision);
+  await page.evaluate(async () => { await (window as any).__ksp.store.saveNow(); }); // גרסה שמורה מלפני האישור
+  await page.getByTestId('mode-production').click();
+  await page.getByTestId('rev-approve').click();
+  await expect(page.getByTestId('rev-locked')).toContainText('נעולה');
+  await page.getByTestId('mode-model').click();
+  await page.keyboard.press('Control+z');
+  await expect(page.getByTestId('toasts')).toContainText('המהדורה מאושרת');
+  expect((await rev()).locked).toBe(true);
+  await page.evaluate(async () => { await (window as any).__ksp.store.saveNow(); });
+  await page.getByTestId('btn-open').click();
+  await page.getByTestId('snaps-current').click();
+  await page.getByTestId('snap-restore').last().click(); // הגרסה הישנה ביותר — לפני האישור
+  await expect(page.getByTestId('toasts')).toContainText('רשומות האישור נשמרו');
+  const r = await rev();
+  expect(r).toMatchObject({ current: 'B', locked: false });
+  expect(r.log.filter((e: any) => e.status === 'approved').length).toBe(1);
+  await page.getByTestId('mode-production').click();
+  await expect(page.getByTestId('rev-current')).toHaveText('B');
+  await shot(page, 'REV_E1_restore');
+  expect(errors).toEqual([]);
+});

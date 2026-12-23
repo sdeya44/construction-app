@@ -2,11 +2,12 @@ import { applyStandard } from '../persist/shopStandard';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { copyMembers, mirrorMembers, moveMembers, rotateMembers } from '../commands/commands';
 import { framesFromSpacings, uniformFrames, defaultBuilding, newProject } from '../model/defaults';
-import { fromFileJson } from '../model/migrate';
+import { carryNotices, fromFileJson } from '../model/migrate';
+import { keepApprovals } from '../model/revision';
 import type { BuildingParams, WingDef } from '../model/types';
 import { validateBuilding } from '../model/validate';
 import { pickFile } from '../persist/files';
-import { deleteProject, listProjects, listSnapshots, loadProject, loadSnapshot, type ProjectSummary, type SnapshotInfo } from '../persist/idb';
+import { deleteProject, listProjects, listSnapshots, loadProject, loadSnapshot, storedRevision, type ProjectSummary, type SnapshotInfo } from '../persist/idb';
 import { store, useStore } from '../store';
 import { cachedSolid } from '../view/scene';
 import { LenField, NumField, ProfilePicker } from './fields';
@@ -307,7 +308,7 @@ export function OpenDialog({ onClose }: { onClose: () => void }) {
                 <div className="meta">עודכן {new Date(p.updatedAt).toLocaleString('he-IL')}</div>
               </div>
               <button className="btn small primary" onClick={() => open(p.id)}>פתיחה</button>
-              <button className="btn small" onClick={async () => setSnaps({ id: p.id, items: await listSnapshots(p.id) })}><Icon name="history" />גרסאות</button>
+              <button className="btn small" data-testid={p.id === cur ? 'snaps-current' : undefined} onClick={async () => setSnaps({ id: p.id, items: await listSnapshots(p.id) })}><Icon name="history" />גרסאות</button>
               <button className="btn small danger" disabled={p.id === cur} onClick={async () => { if (confirm(`למחוק את "${p.name}" וכל הגרסאות שלו?`)) { await deleteProject(p.id); void refresh(); } }}>מחיקה</button>
             </div>
           ))}
@@ -319,8 +320,15 @@ export function OpenDialog({ onClose }: { onClose: () => void }) {
           {snaps.items.map((s) => (
             <div className="list-row" key={s.key}>
               <div style={{ flex: 1 }}><div>{new Date(s.savedAt).toLocaleString('he-IL')}</div><div className="meta">{s.reason}</div></div>
-              <button className="btn small" onClick={async () => {
-                try { const p = await loadSnapshot(s.key); store.loadProject(p, true); await store.saveNow('שחזור גרסה'); store.toast('ok', 'הגרסה שוחזרה'); onClose(); }
+              <button className="btn small" data-testid="snap-restore" onClick={async () => {
+                try {
+                  const snap = await loadSnapshot(s.key);
+                  const current = snaps.id === store.state.project.id ? store.state.project.revision : await storedRevision(snaps.id);
+                  const p = current ? carryNotices(snap, keepApprovals(current, snap)) : snap;
+                  store.loadProject(p, true); await store.saveNow('שחזור גרסה');
+                  store.toast('ok', p === snap ? 'הגרסה שוחזרה' : `הגרסה שוחזרה. רשומות האישור נשמרו — נפתחה מהדורה ${p.revision.current} בטיוטה.`);
+                  onClose();
+                }
                 catch (e) { store.toast('error', (e as Error).message); }
               }}>שחזור</button>
             </div>

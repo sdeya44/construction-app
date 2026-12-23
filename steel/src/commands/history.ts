@@ -20,8 +20,14 @@ export class History {
     // פקודה שאינה משנה דבר אינה נכנסת להיסטוריה
     if (sameModel(next, this.current)) return this.current;
     next.meta = { ...next.meta, updatedAt: new Date().toISOString() };
-    this.past.push({ p: this.current, label: cmd.label });
-    if (this.past.length > this.limit) this.past.shift();
+    if (!this.current.revision?.locked && next.revision?.locked) {
+      // אישור מהדורה הוא רצפת ההיסטוריה: ביטול / בצע-שוב / ביטול אשף אינם חוזרים מעבר לו
+      this.past = [];
+      if (this.txMark !== null) this.txMark = 0;
+    } else {
+      this.past.push({ p: this.current, label: cmd.label });
+      if (this.past.length > this.limit) this.past.shift();
+    }
     this.future = [];
     this.current = next;
     return next;
@@ -68,6 +74,8 @@ export class History {
     return true;
   }
   get canUndo() { return this.past.length > 0; }
+  /** אין מה לבטל משום שהמהדורה מאושרת */
+  get undoBlocked() { return !this.past.length && !!this.current.revision?.locked; }
   get canRedo() { return this.future.length > 0; }
   get undoLabel() { return this.past[this.past.length - 1]?.label; }
   get redoLabel() { return this.future[this.future.length - 1]?.label; }

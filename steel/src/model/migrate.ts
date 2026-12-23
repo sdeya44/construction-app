@@ -7,6 +7,12 @@ import { emptyMarks, defaultBraceConn, defaultPurlinSplice, defaultBracing, defa
 export interface LoadNotice { code: 'STRUT_WELD' | 'STOCK_LENGTH'; /** שורות תמוכה שהומרו (1…) */ rows?: number[]; /** חיבורים בודדים ששיוך פרט ריתוך שלהם הוסר */ conns?: string[]; newRevision?: string }
 const notices = new WeakMap<object, LoadNotice[]>();
 export const loadNotices = (p: Project): LoadNotice[] => notices.get(p) ?? [];
+/** עותק של פרויקט שנטען (שחזור גרסה עם `keepApprovals`) שומר את הודעות הטעינה; מספר המהדורה שנפתחה בהמרה כבר לא רלוונטי */
+export function carryNotices(from: Project, to: Project): Project {
+  const n = notices.get(from);
+  if (n && to !== from) notices.set(to, n.map((x) => ({ ...x, newRevision: undefined })));
+  return to;
+}
 
 /** כמה חיבורי תמוכה בפועל הומרו (מתוך המודל הגזור) */
 export function strutConvertedCount(n: LoadNotice, connections: Connection[]): number {
