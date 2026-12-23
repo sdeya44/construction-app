@@ -18,12 +18,13 @@ const isTie = (m: Member) => m.kind === 'brace' && m.id.startsWith('BR.T');
 /**
  * חיבורי המשך אפקטיביים: המיקומים שהמשתמש קבע, ולכל אלמנט ארוך מחומר הגלם שלא נקבע לו דבר — חלוקה אוטומטית
  * (ברירת מחדל, settings.autoSplice ≠ false). פטות: מעל נקודות תמיכה / לפי מספר מפתחים. קורות ועמודים: מוטות מלאים
- * מנקודת ההתחלה (קצה המרזב) והשלמה בסוף, והתפר מוזז לאחור כך שלא ייפול על תומך פטה.
+ * מנקודת ההתחלה (קצה המרזב) והשלמה בסוף; תפר שנופל באזור אסור (תושבת, ראש עמוד, משולש רכס, פחות מ-500 מהקצה) מוזז למיקום החוקי הקרוב + אזהרה SPLICE_ZONE (T117).
  */
-export function effectiveSplices(project: Project, members: Member[], supports: SupportPoint[]): { splices: Record<string, number[]>; auto: Set<string> } {
+export function effectiveSplices(project: Project, members: Member[], supports: SupportPoint[]): { splices: Record<string, number[]>; auto: Set<string>; issues: ValidationIssue[] } {
   const splices: Record<string, number[]> = { ...project.splices };
   const auto = new Set<string>();
-  if (project.settings.autoSplice === false) return { splices, auto };
+  const issues: ValidationIssue[] = [];
+  if (project.settings.autoSplice === false) return { splices, auto, issues };
   const stock = project.settings.stockLength;
   const allow = Math.max(10, project.settings.kerf * 3); // מרווח חיתוך מהמוט
   for (const m of members) {
@@ -44,22 +45,19 @@ export function effectiveSplices(project: Project, members: Member[], supports: 
       // אזורים אסורים: תומכי פטות (±160) ועמודים מתחת לקורה — פלטת ראש עמוד ואלכסון עמוד-קורה (±1300)
       // חיבור מרותך: פלטת כיסוי באורך 500 על האגף העליון — התומך לא יושב עליה
       const weldedJ = (m.kind === 'column' ? project.settings.spliceJoint?.columns : project.settings.spliceJoint?.beams) === 'welded';
-      const zoneList: [number, number][] = supports.filter((s) => s.rafterId === m.id).map((s) => [dot(sub(s.p, m.start), f.ex), weldedJ ? 340 : 160]);
+      const zoneList: [number, number, string][] = supports.filter((s) => s.rafterId === m.id).map((s) => [dot(sub(s.p, m.start), f.ex), weldedJ ? 340 : 160, 'תושבת פטה']);
       if (m.kind === 'rafter') for (const c of members) if (c.kind === 'column' && c.frameId === m.frameId) {
         const t = dot(sub(c.end, m.start), f.ex);
         const perp = Math.hypot(c.end.x - (m.start.x + f.ex.x * t), c.end.z - (m.start.z + f.ex.z * t));
-        if (t > tMin && t < tMax && perp < 1500) zoneList.push([t, 1300]);
+        if (t > tMin && t < tMax && perp < 1500) zoneList.push([t, 1300, 'ראש עמוד']);
       }
       // רכס עם פלטות חיזוק משולשות: התפר לא נכנס לאזור המשולש (פלטות ההמשך היו חודרות לפלטת החיזוק)
       const rr = project.building.ridgeReinf;
       if (m.kind === 'rafter' && rr?.type === 'plate') {
         const hiStart = m.start.z > m.end.z;
         const tR = hiStart ? tMin : tMax, Lz = rr.length + 300;
-        zoneList.push([hiStart ? tR + Lz / 2 : tR - Lz / 2, Lz / 2]);
+        zoneList.push([hiStart ? tR + Lz / 2 : tR - Lz / 2, Lz / 2, 'משולש רכס']);
       }
-      const zones = zoneList.map((z) => z[0]);
-      const halfOf = (z: number) => zoneList.find((q) => q[0] === z)?.[1] ?? 160;
-      const HALF = 160; void HALF;
       ts = [];
       // חיבור המשך בפלטות קצה (מוברג): כל חלק מסתיים בפני הפלטה שלו (BEAM_SPLICE_T) — התפר בין שתי הפלטות.
       // מוט מלא: החלק = בדיוק אורך חומר הגלם (בלי לחתוך 12 מ"מ מהמוט), והתפר זז בעובי הפלטה (החלטת משתמש 19.11.2026)
@@ -69,24 +67,45 @@ export function effectiveSplices(project: Project, members: Member[], supports: 
       const nEq = Math.ceil((tMax - tMin) / (stock - allow));
       const step = project.settings.spliceMode === 'equal' ? (tMax - tMin) / nEq : stock + T;
       while (tMax - s > stock + 0.5) {
-        let t = s + step;
-        for (let it = 0; it < 20; it++) {
-          const hit = zones.find((z) => Math.abs(z - t) < halfOf(z));
-          if (hit === undefined) break;
-          t = hit - halfOf(hit);
+        // T117: תחום חוקי — לפחות 500 מהחלק הקודם ומקצה האלמנט, לא יותר מאורך מוט, ומחוץ לאזורים (קצות אזור מותרים)
+        const n = s + step;
+        const lo = s + 500, hi = Math.min(s + stock + T, tMax - 500);
+        const zoneAt = (t: number) => zoneList.find(([z, h]) => Math.abs(z - t) < h - 1e-6);
+        const ok = (t: number) => t >= lo - 1e-6 && t <= hi + 1e-6 && !zoneAt(t);
+        /** עיגול כלפי מטה (החלק לא יעלה על חומר הגלם); אם העיגול נכנס לאזור — כלפי מעלה */
+        const round = (t: number) => { const d = Math.floor(t + 1e-6); return ok(d) || !ok(Math.ceil(t - 1e-6)) ? d : Math.ceil(t - 1e-6); };
+        const best = ok(n) ? n : [lo, hi, ...zoneList.flatMap(([z, h]) => [z - h, z + h])].filter(ok).sort((x, y) => Math.abs(x - n) - Math.abs(y - n) || x - y)[0];
+        let tr: number;
+        if (best !== undefined) tr = round(best);
+        else {
+          // אין מיקום חוקי — ההתנהגות הקודמת (בלי להמציא מיקום), עם אזהרה
+          let t = n;
+          for (let it = 0; it < 20; it++) {
+            const hit = zoneAt(t);
+            if (!hit) break;
+            t = hit[0] - hit[1];
+          }
+          if (t - s < 1000) t = n;
+          if (tMax - t < 500 && t - 500 - s >= 1000) t = tMax - 500;
+          tr = Math.floor(t + 1e-6);
         }
-        if (t - s < 1000) { t = s + step; } // לא נמצא מקום — נשאר במוט מלא (אזהרה בבדיקת ההתנגשות)
-        // שארית קצרה בסוף (פחות מ-500): התפר זז אחורה — אין חלק קצר מדי ואין תפר בקצה האלמנט
-        if (tMax - t < 500 && t - 500 - s >= 1000) t = tMax - 500;
-        // עיגול כלפי מטה — החלק לא יעלה על חומר הגלם
-        const tr = Math.floor(t + 1e-6);
+        if (best === undefined || Math.abs(best - n) > 1e-6) {
+          const why = zoneAt(n)?.[2] ?? 'פחות מ-500 מ"מ מהקצה';
+          const at = (t: number) => (t / 1000).toFixed(2);
+          issues.push({
+            code: 'SPLICE_ZONE', severity: 'warning', elementId: m.id,
+            message: best === undefined
+              ? `${m.label}: תפר אוטומטי ב-${at(tr)} מ' באזור אסור (${why}) ואין מיקום חוקי — לקבוע ידנית או לשנות אורך חומר גלם.`
+              : `${m.label}: תפר אוטומטי הוזז מ-${at(n)} מ' ל-${at(tr)} מ' (${why}).`,
+          });
+        }
         ts.push(tr);
         s = tr + T;
       }
     }
     if (ts.length) { splices[m.id] = ts; auto.add(m.id); }
   }
-  return { splices, auto };
+  return { splices, auto, issues };
 }
 
 /**
