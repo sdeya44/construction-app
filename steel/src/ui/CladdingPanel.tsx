@@ -118,7 +118,7 @@ export function CladdingPanel({ section }: { section?: CladSection } = {}) {
           <div key={o.id} className={`op-card${opSel === i ? ' sel' : ''}`} data-testid={`op-${i}`} onClick={() => setOpSel(i)}>
             <div className="row" style={{ justifyContent: 'space-between' }}>
               <TextField value={o.label ?? o.id} onCommit={(v) => setOp(i, { label: v })} />
-              <button className="icon-btn" aria-label="מחיקת פתח" onClick={() => set({ openings: ops.filter((_, k) => k !== i) })}><Icon name="trash" /></button>
+              <button className="icon-btn" aria-label="מחיקת פתח" onClick={() => store.execDelete(setBuilding({ cladding: { ...(cl ?? defaultCladding()), openings: ops.filter((_, k) => k !== i) } }), 'הפתח נמחק')}><Icon name="trash" /></button>
             </div>
             <div className="field"><label>קיר</label><select className="inp" value={o.wall} onChange={(e) => setOp(i, { wall: e.target.value as WallId })}>{(['L', 'R', 'F', 'B'] as WallId[]).map((w) => <option key={w} value={w}>{WALL_HE[w]}</option>)}</select></div>
             <Adv id="op" label="מתקדם — מידות בשדות">
@@ -163,7 +163,7 @@ export function CladdingPanel({ section }: { section?: CladSection } = {}) {
             {t.gutters.map((g, i) => <tr key={`g${i}`}><td>{g.name} · {g.downpipes} מרזבים</td><td className="n">{m(g.length)}</td></tr>)}
           </tbody></table>
       </>}
-      <div style={{ marginTop: 10 }}><button className="btn small" onClick={() => { if (confirm('להסיר את החיפוי, פטות הקיר והפתחים מהמבנה?')) store.exec(setBuilding({ cladding: undefined })); }}>הסרת חיפוי</button></div>
+      <div style={{ marginTop: 10 }}><button className="btn small" onClick={() => { if (confirm('להסיר את החיפוי, פטות הקיר והפתחים מהמבנה?')) store.execDelete(setBuilding({ cladding: undefined }), 'החיפוי, פטות הקיר והפתחים נמחקו'); }}>הסרת חיפוי</button></div>
     </div>
   );
 }

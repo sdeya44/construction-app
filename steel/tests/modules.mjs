@@ -82,7 +82,7 @@ export const MODULES = {
   struts: {
     title: 'תמוכות בין הקורות',
     src: ['src/geometry/rafterStruts.ts'],
-    tests: ['tests/rafterstruts.test.ts', 'tests/strutfin-compare.test.ts', 'tests/slot.test.ts', { file: 'tests/cad-oracle.test.ts', t: 'CAD-05' }, { file: 'tests/cad-oracle.test.ts', t: 'CAD-06' }],
+    tests: ['tests/rafterstruts.test.ts', 'tests/strutmigrate.test.ts', 'tests/strutfin-compare.test.ts', 'tests/slot.test.ts', { file: 'tests/cad-oracle.test.ts', t: 'CAD-05' }, { file: 'tests/cad-oracle.test.ts', t: 'CAD-06' }],
     e2e: ['e2e/rafter-struts.spec.ts'],
   },
   cladding: {
@@ -94,13 +94,13 @@ export const MODULES = {
   fab: {
     title: 'ייצור: מספור, כמויות, DSTV, IFC, ניסטינג, הזמנה, האחדה, הרכבה, הצעת מחיר',
     src: ['src/fab/', 'src/model/sizing.ts'],
-    tests: ['tests/fab.test.ts', 'tests/f5-defects.test.ts', 'tests/dstv.test.ts', 'tests/nc1gate.test.ts', 'tests/nesting.test.ts', 'tests/traceability.test.ts', 'tests/known-answer-portal.test.ts', 'tests/export.test.ts', 'tests/order.test.ts', 'tests/unify.test.ts', 'tests/erection.test.ts', 'tests/sizing.test.ts'],
+    tests: ['tests/fab.test.ts', 'tests/f5-defects.test.ts', 'tests/dstv.test.ts', 'tests/nc1gate.test.ts', 'tests/nesting.test.ts', 'tests/traceability.test.ts', 'tests/known-answer-portal.test.ts', 'tests/export.test.ts', 'tests/order.test.ts', 'tests/unify.test.ts', 'tests/erection.test.ts', 'tests/sizing.test.ts', 'tests/tools.test.ts'],
     e2e: ['e2e/m4m5.spec.ts', 'e2e/v136.spec.ts', 'e2e/sizing.spec.ts', 'e2e/nesting.spec.ts', 'e2e/traceability.spec.ts'],
   },
   drawing: {
     title: 'שרטוטים: גיליונות, חלק, מכלול, PDF/DXF/SVG',
     src: ['src/drawing/'],
-    tests: ['tests/drawings.test.ts', 'tests/layout.test.ts', 'tests/unit.test.ts', 'tests/trussplan.test.ts'],
+    tests: ['tests/drawings.test.ts', 'tests/layout.test.ts', 'tests/unit.test.ts', 'tests/trussplan.test.ts', 'tests/tools.test.ts', 'tests/textheight.test.ts'],
     e2e: ['e2e/m4m5.spec.ts', 'e2e/schematics.spec.ts', 'e2e/v135.spec.ts'],
   },
   profiles: {
@@ -111,9 +111,9 @@ export const MODULES = {
   },
   core: {
     title: 'ליבה: פקודות, היסטוריה, שמירה, יחידות, הודעות',
-    src: ['src/core/', 'src/commands/', 'src/store.ts', 'src/persist/', 'src/model/migrate.ts', 'src/model/issues.ts'],
-    tests: ['tests/units.test.ts', 'tests/history-tx.test.ts', 'tests/issues.test.ts', 'tests/orphan.test.ts'],
-    e2e: ['e2e/restore.spec.ts'],
+    src: ['src/core/', 'src/commands/', 'src/store.ts', 'src/persist/', 'src/model/migrate.ts', 'src/model/revision.ts', 'src/model/issues.ts'],
+    tests: ['tests/units.test.ts', 'tests/strutmigrate.test.ts', 'tests/history-tx.test.ts', 'tests/issues.test.ts', 'tests/orphan.test.ts', 'tests/stocklength.test.ts', 'tests/filelink.test.ts'],
+    e2e: ['e2e/restore.spec.ts', 'e2e/stock-length.spec.ts', 'e2e/file-link.spec.ts'],
   },
   view: {
     title: 'תלת-ממד ותמונות',
@@ -125,7 +125,7 @@ export const MODULES = {
     title: 'ממשק: אשפים, שלבים, פאנלים',
     src: ['src/ui/'],
     tests: ['tests/steps.test.ts', 'tests/lockeddims.test.ts', 'tests/framesection.test.ts'],
-    e2e: ['e2e/ux158.spec.ts', 'e2e/ux157.spec.ts'],
+    e2e: ['e2e/ux158.spec.ts', 'e2e/ux157.spec.ts', 'e2e/delete-toast.spec.ts'],
   },
   cad: {
     title: 'ביקורת CAD (OpenCascade)',

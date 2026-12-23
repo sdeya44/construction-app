@@ -7,10 +7,10 @@ export const CONN_REPORT_NOTE = 'דוח התאמה גיאומטרית בלבד: 
 const group = (xs: string[]) => { const g = new Map<string, number>(); for (const k of xs) g.set(k, (g.get(k) ?? 0) + 1); return [...g].map(([k, n]) => `${n}× ${k}`).join(', '); };
 const sev = (s: string) => (s === 'error' ? 0 : s === 'warning' ? 1 : 2);
 
-/** הודעות שמשויכות לחיבור: לפי מזהה החיבור/חלקיו; הודעה בלי אלמנט — לפי תחילית התווית */
+/** הודעות שמשויכות לחיבור: לפי מזהה החיבור/חלקיו, או חיבור שרשום ב-`relatedIds`; הודעה בלי אלמנט — לפי תחילית התווית */
 export function issuesOfConn(c: Connection, issues: ValidationIssue[]): ValidationIssue[] {
   const own = new Set([c.id, ...c.parts]);
-  return issues.filter((i) => (i.elementId ? own.has(i.elementId) : c.label !== '' && i.message.startsWith(`${c.label}:`)));
+  return issues.filter((i) => (i.relatedIds?.includes(c.id) || (i.elementId ? own.has(i.elementId) : c.label !== '' && i.message.startsWith(`${c.label}:`))));
 }
 
 /**
@@ -22,7 +22,9 @@ export function connReportTable(p: Project, d: DerivedModel, typeLabel: Record<s
   const ST: Record<string, string> = { 'not-verified': 'לא מאושר', 'for-review': 'לבדיקה', approved: 'מאושר' };
   const rows: (string | number)[][] = [];
   const linked = new Set<ValidationIssue>();
-  const live = d.issues.filter((i) => i.severity !== 'info');
+  // ביקורת T113: אזהרה שהוסתרה ברשימת ההודעות עדיין מופיעה בדוח, מסומנת "מוסתרת", ונספרת
+  const hidden = new Set(d.hiddenIssues ?? []);
+  const live = [...d.issues, ...hidden].filter((i) => i.severity !== 'info');
   for (const c of d.connections) {
     const is = issuesOfConn(c, live).sort((a, b) => sev(a.severity) - sev(b.severity));
     is.forEach((i) => linked.add(i));
@@ -33,7 +35,7 @@ export function connReportTable(p: Project, d: DerivedModel, typeLabel: Record<s
     rows.push([
       c.label || c.id, typeLabel[c.type] ?? c.type, c.members.map((m) => d.byId.get(m)?.label ?? m).join(' ↔ '), detail,
       bolts || '—', welds || '—', ST[c.status] ?? c.status, er, wr,
-      is.map((i) => `${i.severity === 'error' ? 'שגיאה' : 'אזהרה'}: ${i.message}`).join(' | ') || '—',
+      is.map((i) => `${i.severity === 'error' ? 'שגיאה' : 'אזהרה'}${hidden.has(i) ? ' (מוסתרת)' : ''}: ${i.message}`).join(' | ') || '—',
       er ? 'יש שגיאות — לתקן לפני ייצור' : wr ? 'יש אזהרות — לבדיקה' : 'אין ממצאים בבדיקות הגיאומטריה',
     ]);
   }

@@ -46,9 +46,9 @@ describe('ACC4 — S12', () => {
 });
 
 describe('ACC4 — S14', () => {
-  const dir = '/tmp/claude-0/-home-user-construction-app/86e0ee5e-38c2-5ab5-a611-11f9c85bff04/scratchpad/ref/cis2/Sample_CIS2_Files';
-  const has = existsSync(dir);
-  it.skipIf(!has)('ACC-S14-01 23 קבצי NIST: ספירת יישויות זהה לספירת regex עצמאית', () => {
+  const dir = process.env.KAYAN_CIS2 ?? '';
+  const has = !!dir && existsSync(dir);
+  it.skipIf(!has)(`ACC-S14-01 23 קבצי NIST: ספירת יישויות זהה לספירת regex עצמאית${has ? '' : ' — דולג: KAYAN_CIS2 לא מצביע על תיקיית Sample_CIS2_Files'}`, () => {
     const files = readdirSync(dir).filter(f => f.endsWith('.stp'));
     expect(files.length).toBe(23);
     for (const f of files) {

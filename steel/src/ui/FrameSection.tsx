@@ -267,7 +267,7 @@ export function FrameSectionDims() {
               onBlur={(e) => { const v = e.target.value.trim(); if (v === (b.lineLabels?.[l.id] ?? '')) return; const nl = { ...(b.lineLabels ?? {}) }; if (v) nl[l.id] = v; else delete nl[l.id]; store.exec(setBuilding({ lineLabels: Object.keys(nl).length ? nl : undefined })); }}
               onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} /></label>
             <label className="row"><input type="checkbox" data-testid="fs-ax-wall" checked={!!l.wall} onChange={(e) => apply({ ...sec, lines: sec.lines.map((q) => (q.id === l.id ? { ...q, wall: e.target.checked || undefined } : q)) }, 'קיר קיים')} />קיר קיים (ללא עמוד)</label>
-            <div className="row">{sec.lines.length > 2 && <button className="btn small" data-testid="fs-ax-del" onClick={() => { setPop(null); apply({ ...sec, template: undefined, lines: sec.lines.filter((q) => q.id !== l.id) }, 'מחיקת ציר'); }}>מחיקת הציר</button>}
+            <div className="row">{sec.lines.length > 2 && <button className="btn small" data-testid="fs-ax-del" onClick={() => { setPop(null); store.execDelete(setSection({ ...sec, template: undefined, lines: sec.lines.filter((q) => q.id !== l.id) }, 'מחיקת ציר'), 'הציר נמחק'); }}>מחיקת הציר</button>}
               <span className="sp" /><button className="btn small" onClick={() => setPop(null)}>סגירה</button></div>
           </div>); })()}
         {edit && <input className="inp num fs-inp" autoFocus data-testid="fs-input" style={{ left: `${edit.at.x}%`, top: `${edit.at.y}%` }}

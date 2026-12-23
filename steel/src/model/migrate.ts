@@ -1,6 +1,86 @@
-import type { Project } from './types';
+import type { Connection, CustomDetail, Project } from './types';
 import { SCHEMA_VERSION } from './types';
+import { nextRev } from './revision';
 import { emptyMarks, defaultBraceConn, defaultPurlinSplice, defaultBracing, defaultCleat, defaultConnections, defaultPurlins, defaultPurlinSide } from './defaults';
+import { isValidStock } from './validate';
+
+/** הודעה על שינוי שנעשה בטעינה — נשמרת ליד הפרויקט (לא בקובץ) ומוצגת ע"י `store.loadProject` */
+export interface LoadNotice { code: 'STRUT_WELD' | 'STOCK_LENGTH'; /** שורות תמוכה שהומרו (1…) */ rows?: number[]; /** חיבורים בודדים ששיוך פרט ריתוך שלהם הוסר */ conns?: string[]; newRevision?: string }
+const notices = new WeakMap<object, LoadNotice[]>();
+export const loadNotices = (p: Project): LoadNotice[] => notices.get(p) ?? [];
+/** עותק של פרויקט שנטען (שחזור גרסה עם `keepApprovals`) שומר את הודעות הטעינה; מספר המהדורה שנפתחה בהמרה כבר לא רלוונטי */
+export function carryNotices(from: Project, to: Project): Project {
+  const n = notices.get(from);
+  if (n && to !== from) notices.set(to, n.map((x) => ({ ...x, newRevision: undefined })));
+  return to;
+}
+
+/** כמה חיבורי תמוכה בפועל הומרו (מתוך המודל הגזור) */
+export function strutConvertedCount(n: LoadNotice, connections: Connection[]): number {
+  const rows = new Set(n.rows ?? []), conns = new Set(n.conns ?? []);
+  return connections.filter((c) => conns.has(c.id) || rows.has(Number(/^C\.(?:CD\.)?RS(\d+)\./.exec(c.id)?.[1] ?? NaN))).length;
+}
+
+/**
+ * פרט "ריתוך ישיר" על תמוכה: המתכון המובנה שהוסר, או פרט סטודיו שמבוסס עליו (רק חיתוך + ריתוך שטח של התמוכה למארח, בלי פלטות וברגים).
+ * משמש רק לשיוכים של קצות תמוכה (`RSn.m|…`) והגדרות שמורות של משפחת strut — פרטים אחרים של המשתמש אינם נוגעים.
+ */
+export function isStrutWeldCopy(d: Pick<CustomDetail, 'id' | 'ops'>): boolean {
+  if (d.id === 'conv-strut-weld') return true;
+  return !!d.ops?.length && d.ops.every((o) => o.k === 'cut' || o.k === 'weld') && d.ops.some((o) => o.k === 'weld' && o.part === 'main' && o.site);
+}
+
+/** הגדרות שמורות לחיבורים (כולל ייבוא "סטנדרט חברה"): "ריתוך ישיר" ⇒ פלטת קצה; שם ומזהה נשמרים */
+export function convertStrutPresets<T extends { family?: string; detail?: string }>(list: T[], custom: CustomDetail[] = []): T[] {
+  const weld = new Set(custom.filter(isStrutWeldCopy).map((x) => `custom:${x.id}`));
+  return list.map((x) => (x.family === 'strut' && (x.detail === 'strut.weld' || weld.has(x.detail ?? '')) ? { ...x, detail: 'strut.endplate' } : x));
+}
+
+/**
+ * v8 → v9: "ריתוך ישיר" בתמוכות בין קורות (ריתוך בשטח אחרי גלוון) הוסר — פלטת קצה מוברגת (החלטת בעלים 14.12).
+ * רשומות אישור קיימות אינן משתנות; מהדורה נעולה שההמרה נוגעת בה נפתחת כמהדורה חדשה בטיוטה.
+ */
+function migrateStrutWeld(d: any): { d: any; notice?: LoadNotice } {
+  const n = structuredClone(d);
+  n.schemaVersion = 9;
+  const rs = n.building?.bracing?.rafterStruts;
+  const rows: number[] = [];
+  if (rs) {
+    const dflt = rs.detail;
+    (rs.rows ?? []).forEach((r: any, i: number) => {
+      if (r.detail === 'weld' || (!r.detail && dflt === 'weld')) rows.push(i + 1);
+      if (r.detail === 'weld') r.detail = 'endplate';
+    });
+    if (dflt === 'weld') rs.detail = 'endplate';
+  }
+  if (n.connLibrary) n.connLibrary = convertStrutPresets(n.connLibrary, n.customDetails ?? []);
+  // שיוך פרט ריתוך (מובנה או עותק) לקצות תמוכה — מוסר, ונבנית פלטת הקצה
+  const weld = new Set<string>(['conv-strut-weld', ...((n.customDetails ?? []) as CustomDetail[]).filter(isStrutWeldCopy).map((x) => x.id)]);
+  const frames: { id: string }[] = n.building?.frames ?? [];
+  const conns = new Set<string>();
+  for (const [key, id] of Object.entries((n.detailAssign ?? {}) as Record<string, string>)) {
+    const m = /^RS(\d+)\.(\d+)\|(start|end)$/.exec(key);
+    if (!m || !weld.has(id)) continue;
+    delete n.detailAssign[key];
+    delete n.detailParams?.[key];
+    const f = frames[Number(m[2]) - 1 + (m[3] === 'end' ? 1 : 0)];
+    if (f) conns.add(`C.RS${m[1]}.${f.id}`);
+  }
+  if (!rows.length && !conns.size) return { d: n };
+  // אישור שניתן לחיבור לפני ששונה אינו תקף
+  for (const [cid, ov] of Object.entries((n.connectionOverrides ?? {}) as Record<string, any>)) {
+    if (!conns.has(cid) && !rows.includes(Number(/^C\.RS(\d+)\./.exec(cid)?.[1] ?? NaN))) continue;
+    delete ov.status;
+    if (!Object.keys(ov).length) delete n.connectionOverrides[cid];
+  }
+  const notice: LoadNotice = { code: 'STRUT_WELD', rows, conns: [...conns] };
+  if (n.revision?.locked) {
+    const rev = nextRev(n.revision.current);
+    n.revision = { current: rev, locked: false, log: [...n.revision.log, { rev, date: new Date().toISOString(), note: 'תמוכות בין קורות הומרו מריתוך ישיר לפלטת קצה מוברגת — נדרש אישור מחדש', status: 'draft' }] };
+    notice.newRevision = rev;
+  }
+  return { d: n, notice };
+}
 
 /**
  * מיגרציות סכמה. כל מפתח N ממיר קובץ מגרסה N לגרסה N+1.
@@ -60,6 +140,16 @@ const MIGRATIONS: Record<number, (d: any) => any> = {
 
 export class ProjectFileError extends Error {}
 
+/** T122: ערך מלאי פסול בקובץ (כל גרסה) מוחלף בברירת המחדל — לפני assertProject ולפני כל גזירה */
+function fixStock(d: any): any | null {
+  const st = d?.settings;
+  if (!st) return null;
+  const badLen = !isValidStock(st.stockLength);
+  const badList = !Array.isArray(st.stockLengths) || !st.stockLengths.length || !st.stockLengths.every(isValidStock);
+  if (!badLen && !badList) return null;
+  return { ...d, settings: { ...st, ...(badLen ? { stockLength: 12000 } : {}), ...(badList ? { stockLengths: [6000, 12000] } : {}) } };
+}
+
 export function migrate(raw: any): Project {
   if (!raw || typeof raw !== 'object') throw new ProjectFileError('הקובץ אינו פרויקט תקין');
   let d = raw;
@@ -67,13 +157,18 @@ export function migrate(raw: any): Project {
   let v = d.schemaVersion;
   if (!Number.isInteger(v)) throw new ProjectFileError('חסרה גרסת סכמה בקובץ');
   if (v > SCHEMA_VERSION) throw new ProjectFileError(`הקובץ נוצר בגרסה חדשה יותר (${v}) של התוכנה`);
+  const found: LoadNotice[] = [];
   while (v < SCHEMA_VERSION) {
-    const fn = MIGRATIONS[v];
+    // v8 → v9 מפיקה הודעה, ולכן מטופלת כאן ולא בטבלה
+    const fn = v === 8 ? (x: any) => { const r = migrateStrutWeld(x); if (r.notice) found.push(r.notice); return r.d; } : MIGRATIONS[v];
     if (!fn) throw new ProjectFileError(`אין מיגרציה מגרסה ${v}`);
     d = fn(d);
     v = d.schemaVersion;
   }
+  const stockFix = fixStock(d);
+  if (stockFix) { d = stockFix; found.push({ code: 'STOCK_LENGTH' }); }
   assertProject(d);
+  if (found.length) notices.set(d, found);
   return d as Project;
 }
 

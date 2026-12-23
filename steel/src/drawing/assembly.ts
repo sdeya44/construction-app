@@ -7,7 +7,7 @@ import type { Fabrication, MarkedPart } from '../fab/marks';
 import { ventHoles } from '../fab/marks';
 import type { DerivedModel, Member } from '../model/types';
 import { cachedSolidPure, silhouetteEdges } from './solidCache';
-import { drawArea, fitScale, revBandH, type P, type Sheet } from './sheet';
+import { MIN_TEXT_H, drawArea, fitScale, revBandH, type P, type Sheet } from './sheet';
 
 /**
  * שרטוט מכלול (החלטת משתמש 15.11.2026: "לא ברור — לצרף תלת־ממד"):
@@ -130,22 +130,22 @@ export function assemblySheet(sh: Sheet, fab: Fabrication, d: DerivedModel, mark
   const dimH = (xa: number, xb: number, y: number, label: string, tick = 1.2) => {
     line({ x: xa, y }, { x: xb, y }, 'DIM');
     for (const x of [xa, xb]) line({ x: x - tick * 0.7, y: y - tick }, { x: x + tick * 0.7, y: y + tick }, 'DIM');
-    const narrow = Math.abs(xb - xa) < 2 * label.length;
+    const narrow = Math.abs(xb - xa) < MIN_TEXT_H * label.length;
     // 1.68: ערך שנופל על טקסט קיים (מידות קצרות צפופות) — מורם שלב נוסף מעל הקו
-    const cx = (xa + xb) / 2, w = approxMeasure(label, 2);
-    const free = (yy: number) => boxIsFree(E, { x: cx - w / 2, r: cx + w / 2, y: yy - 0.36, t: yy + 1.56 });
-    const yt = [y + (narrow ? 3.2 : 1.1), y + 5.4, y + 7.6, y + 9.8, y + 12].find(free) ?? y + (narrow ? 3.2 : 1.1);
+    const cx = (xa + xb) / 2, w = approxMeasure(label, MIN_TEXT_H);
+    const free = (yy: number) => boxIsFree(E, { x: cx - w / 2, r: cx + w / 2, y: yy - 0.18 * MIN_TEXT_H, t: yy + 0.78 * MIN_TEXT_H });
+    const yt = [y + (narrow ? 3.2 : 1.1), y + 5.4, y + 8.4, y + 11.4, y + 14.4].find(free) ?? y + (narrow ? 3.2 : 1.1);
     if (yt > y + 4) line({ x: cx, y: y + 0.3 }, { x: cx, y: yt - 0.5 }, 'DIM');
-    text({ x: cx, y: yt }, label, 2, 'center', 'DIM');
+    text({ x: cx, y: yt }, label, MIN_TEXT_H, 'center', 'DIM');
   };
   const dimV = (x: number, ya: number, yb: number, label: string) => {
     line({ x, y: ya }, { x, y: yb }, 'DIM');
     for (const y of [ya, yb]) line({ x: x - 0.9, y: y - 1.2 }, { x: x + 0.9, y: y + 1.2 }, 'DIM');
-    text({ x: x - 1.2, y: (ya + yb) / 2 }, label, 2, 'center', 'DIM', false, 90);
+    text({ x: x - 1.2, y: (ya + yb) / 2 }, label, MIN_TEXT_H, 'center', 'DIM', false, 90);
   };
   const bubble = (c: P, s: string, r = 3.4) => {
     E.push({ k: 'circle', c, r, layer: 'MARK' });
-    text({ x: c.x, y: c.y - 1 }, s, s.length > 3 ? 2 : 2.5, 'center', 'MARK', true);
+    text({ x: c.x, y: c.y - 1 }, s, MIN_TEXT_H, 'center', 'MARK', true);
   };
   const shopWelds = d.connections.flatMap((c) => c.welds).filter((w) => w.location === 'shop' && w.between.includes(main.id));
   const mainPerim = 2 * (getProfile(main.profile).props.h + getProfile(main.profile).props.b);
@@ -159,9 +159,9 @@ export function assemblySheet(sh: Sheet, fab: Fabrication, d: DerivedModel, mark
     E.push({ k: 'line', a: { x: bend.x, y: bend.y + 1.1 }, b: { x: bend.x + L2, y: bend.y + 1.1 }, layer: 'HIDDEN' });
     const tx = bend.x + 6;
     E.push({ k: 'poly', pts: [{ x: tx, y: bend.y }, { x: tx, y: bend.y - 2.4 }, { x: tx + 2.4, y: bend.y }], closed: true, layer: 'MARK' });
-    text({ x: tx - 0.8, y: bend.y - 2.2 }, `a${a}`, 1.9, 'right', 'MARK');
+    text({ x: tx - 0.8, y: bend.y - 2.2 }, `a${a}`, MIN_TEXT_H, 'right', 'MARK');
     if (allAround) E.push({ k: 'circle', c: bend, r: 1.1, layer: 'MARK' });
-    text({ x: bend.x + L2 + 1, y: bend.y - 0.6 }, mk, 1.7, 'left', 'MARK');
+    text({ x: bend.x + L2 + 1, y: bend.y - 0.6 }, mk, MIN_TEXT_H, 'left', 'MARK');
   };
   /** חור במבט שכיוון ההסתכלות שלו `view` (וקטור מקומי): עיגול אם הבורג לאורך הכיוון, אחרת קו מרכז דרך העובי */
   const drawHole = (h: (typeof holesW)[number], proj: (q: { t: number; u: number; v: number }) => P, view: 'u' | 'v' | 't', r: number) => {
@@ -213,7 +213,7 @@ export function assemblySheet(sh: Sheet, fab: Fabrication, d: DerivedModel, mark
     used.push(x);
     for (const pt of list) { const c = cen(pt); line(PF(c.t, c.vmax), { x, y: yBub - 3.4 }, 'MARK'); }
     bubble({ x, y: yBub }, mk);
-    if (list.length > 1) text({ x: x + 4.5, y: yBub + 2.6 }, `×${list.length}`, 2, 'left', 'MARK');
+    if (list.length > 1) text({ x: x + 4.5, y: yBub + 2.6 }, `×${list.length}`, MIN_TEXT_H, 'left', 'MARK');
   }
   // מידות מיקום לשפת החלק (בקשת משתמש): חלק בחצי הראשון — מקצה א אל השפה הקרובה אליו; בחצי השני — מקצה ב.
   // קו עזר מקווקו מהשפה הנמדדת אל קו המידה — כדי שיהיה ברור לאיזו שפה המידה.
@@ -224,7 +224,7 @@ export function assemblySheet(sh: Sheet, fab: Fabrication, d: DerivedModel, mark
   const ext2 = (t: number, vFrom: number) => { const a = PF(t, vFrom), b = { x: a.x, y: yChain - 1.5 }; if (inSeg(t)) E.push({ k: 'line', a, b, layer: 'HIDDEN' }); };
   { let prev = 0; for (const it of firstH) { const t = Math.max(0, it.a); if (t - prev > 0.5) { dimH(PF(prev, 0).x, PF(t, 0).x, yChain, String(Math.round(t - prev))); ext2(t, it.vlo); prev = t; } } }
   { let prev = L; for (const it of secondH) { const t = Math.min(L, it.b); if (prev - t > 0.5) { dimH(PF(t, 0).x, PF(prev, 0).x, yChain, String(Math.round(prev - t))); ext2(t, it.vlo); prev = t; } } }
-  lateText({ x: PF(0, 0).x - 2, y: yChain - 4.5 }, `מידות מ${endA} / מ${endB} אל שפת החלק הקרובה (קו מקווקו)`, 1.9, 'left', 'TEXT', false);
+  lateText({ x: PF(0, 0).x - 2, y: yChain - 4.5 }, `מידות מ${endA} / מ${endB} אל שפת החלק הקרובה (קו מקווקו)`, MIN_TEXT_H, 'left', 'TEXT', false);
   // כיוון המבט
   { const u = f.u; const dirTxt = Math.abs(u.y) > 0.7 ? 'לאורך המבנה (Y) — מבט על מישור המסגרת' : Math.abs(u.x) > 0.7 ? 'מהצד (X) — מבט על מישור הקיר' : 'מלמעלה';
     const xa = A.x0 + 1.5, ya = A.yTop - 5;
@@ -262,15 +262,17 @@ export function assemblySheet(sh: Sheet, fab: Fabrication, d: DerivedModel, mark
     }
     for (const [ta, tb, lab] of segs) {
       const xa = PF(ta, 0).x, xb = PF(tb, 0).x;
-      const xm = (xa + xb) / 2, lw = approxMeasure(lab, 2);
-      const fr = (yy: number) => boxIsFree(E, { x: xm - lw / 2, r: xm + lw / 2, y: yy - 0.36, t: yy + 1.56 });
-      if (xb - xa >= lw + 1.5 && fr(y + 1.1)) { text({ x: xm, y: y + 1.1 }, lab, 2, 'center', 'DIM'); stag = 0; continue; }
+      const xm = (xa + xb) / 2, lw = approxMeasure(lab, MIN_TEXT_H);
+      const fr = (yy: number, dx = 0) => boxIsFree(E, { x: xm + dx - lw / 2, r: xm + dx + lw / 2, y: yy - 0.18 * MIN_TEXT_H, t: yy + 0.78 * MIN_TEXT_H });
+      if (xb - xa >= lw + 1.5 && fr(y + 1.1)) { text({ x: xm, y: y + 1.1 }, lab, MIN_TEXT_H, 'center', 'DIM'); stag = 0; continue; }
       // 1.68: קטע צר — התווית בשלב הפנוי הראשון מעל הקו (קודם: שני שלבים קבועים, תוויות צמודות חפפו)
-      const yl = [3.6, 6.4, 9.2, 12, 14.8].map((k) => y + k).find(fr) ?? y + 3.6 + (stag++ % 2) * 2.8;
-      line({ x: xm, y: y + 0.3 }, { x: xm, y: yl - 0.4 }, 'DIM');
-      text({ x: xm, y: yl }, lab, 2, 'center', 'DIM');
+      // 1.162: אין שלב פנוי מעל הקטע — הזזה הצידה עם קו מוביל
+      const at = [0, -8, 8, -14, 14].flatMap((dx) => [3.6, 6.8, 10, 13.2, 16.4].map((k) => ({ dx, yl: y + k }))).find((c) => fr(c.yl, c.dx)) ?? { dx: 0, yl: y + 3.6 + (stag++ % 2) * 3.2 };
+      const { dx, yl } = at;
+      line({ x: xm, y: y + 0.3 }, { x: xm + dx, y: yl - 0.4 }, 'DIM');
+      text({ x: xm + dx, y: yl }, lab, MIN_TEXT_H, 'center', 'DIM');
     }
-    text({ x: PF(0, 0).x - 2, y: y + 0.5 }, label, 1.9, 'right', 'DIM');
+    text({ x: PF(0, 0).x - 2, y: y + 0.5 }, label, MIN_TEXT_H, 'right', 'DIM');
   };
   holeChain('u', yChain - 10, 'חורים');
   holeChain('v', PT(0, uMin).y - 7, 'חורים');
@@ -286,7 +288,7 @@ export function assemblySheet(sh: Sheet, fab: Fabrication, d: DerivedModel, mark
         const segsC: [number, number, string][] = [[Math.min(m0, t0), Math.max(m0, t0), `${r(t0 - m0)}`], [t0, t1, `${r(t1 - t0)} c-c`], [Math.min(t1, m1), Math.max(t1, m1), `${r(m1 - t1)}`]];
         for (const [a, b, lab] of segsC) if (b - a > 0.5) dimH(PF(a, 0).x, PF(b, 0).x, yc, lab, 1.4);
         for (const t of [t0, t1]) if (inSeg(t)) E.push({ k: 'line', a: { x: PF(t, 0).x, y: PF(0, vMax).y + 1 }, b: { x: PF(t, 0).x, y: yc + 1.5 }, layer: 'HIDDEN' });
-        text({ x: PF(tMax, 0).x + 2, y: yc + 0.5 }, 'בקרה להרכבה', 2, 'left', 'DIM', true);
+        text({ x: PF(tMax, 0).x + 2, y: yc + 0.5 }, 'בקרה להרכבה', MIN_TEXT_H, 'left', 'DIM', true);
       }
     }
   }
@@ -351,7 +353,7 @@ export function assemblySheet(sh: Sheet, fab: Fabrication, d: DerivedModel, mark
       if (spread) { line({ x, y: yO + dn * 1.1 }, { x, y: yO + dn * 1.9 }, 'DIM'); line({ x, y: yO + dn * 1.9 }, { x: xl, y: yb - dn * 0.4 }, 'DIM'); }
       text({ x: xl + 0.9, y: yb + dn * (String(t).length * 1.45) / 2 }, String(t), 2.5, 'center', 'DIM', false, 90);
     }
-    text({ x: PF(0, 0).x - 2, y: yO + 0.5 }, 'מצטבר', 2, 'right', 'DIM');
+    text({ x: PF(0, 0).x - 2, y: yO + 0.5 }, 'מצטבר', MIN_TEXT_H, 'right', 'DIM');
   }
 
   // ---- פרטים מוגדלים לקצוות
@@ -387,7 +389,11 @@ export function assemblySheet(sh: Sheet, fab: Fabrication, d: DerivedModel, mark
         if (!w) continue;
         usedMk.add(pt.mark);
         const anchor = P2(c.t, c.vmax);
-        const bend = { x: anchor.x + 5 + k2 * 2, y: anchor.y + 8 + k2 * 6 }; k2++;
+        // 1.118: סמל בגופן 2.5 — המקום הפנוי הראשון (מתחת לכותרת הפרט), לא ערימה קבועה
+        const mkW = approxMeasure(pt.mark, MIN_TEXT_H);
+        const free = (q: P) => q.y + 2 < detTop - 1.5 && boxIsFree(E, { x: q.x + 1.5, r: q.x + 16 + mkW, y: q.y - 2.8, t: q.y + 2 }, 0.4);
+        const tries = [[5, 8], [5, 14], [-24, 8], [-24, 14], [16, 11], [5, 20], [-24, 20], [28, 8], [-40, 11], [5, -10], [-24, -10]].map(([dx, dy]) => ({ x: anchor.x + dx!, y: anchor.y + dy! }));
+        const bend = tries.find(free) ?? { x: anchor.x + 5 + k2 * 2, y: anchor.y + 8 + k2 * 6 }; k2++;
         weldSymbol(anchor, bend, w.a, w.length >= 0.8 * mainPerim, pt.mark);
       }
     }
@@ -415,7 +421,7 @@ export function assemblySheet(sh: Sheet, fab: Fabrication, d: DerivedModel, mark
       if (hvs.length > 1) dimV(xd + (k ? 5 : -5), P2(0, hvs[0]).y, P2(0, hvs[hvs.length - 1]).y, String(hvs[hvs.length - 1] - hvs[0]));
     }
     const ds = [...new Set(holes.map((h) => h.d))];
-    if (ds.length) text({ x: x0 + detW / 2, y: detTop - detH + 3 }, `חורים: ${ds.map((x) => `Ø${x}`).join(', ')}`, 2, 'center');
+    if (ds.length) text({ x: x0 + detW / 2, y: detTop - detH + 3 }, `חורים: ${ds.map((x) => `Ø${x}`).join(', ')}`, MIN_TEXT_H, 'center');
   });
 
   // ---- מבטים איזומטריים מוצללים (עולם: Z למעלה): מכלול שלם + הגדלה לכל קצה
@@ -454,7 +460,7 @@ export function assemblySheet(sh: Sheet, fab: Fabrication, d: DerivedModel, mark
     for (const a of fab.assemblies.filter((x) => x.mark === asm.mark)) { const mid = fab.parts.find((x) => x.id === a.main)?.memberId ?? a.main; const l = d.byId.get(mid)?.label ?? mid; labs.set(l, (labs.get(l) ?? 0) + 1); }
     let s0 = `עבור: ${[...labs].map(([l, q]) => (q > 1 ? `${l} ×${q}` : l)).join(' · ')}`;
     if (s0.length > 125) s0 = s0.slice(0, 122) + '…';
-    text({ x: tx1, y: yy + 6.6 }, s0, 2.3, 'right', 'TEXT');
+    text({ x: tx1, y: yy + 6.6 }, s0, MIN_TEXT_H, 'right', 'TEXT');
   }
   hline(yy);
   const drawRow = (vals: string[], bold = false) => {
@@ -478,7 +484,7 @@ export function assemblySheet(sh: Sheet, fab: Fabrication, d: DerivedModel, mark
     aSizes.length ? `ריתוך פינתי במסגריה a=${aSizes.join('/')} מ"מ, היקפי, לפני גלוון` : 'ללא ריתוך במכלול',
     'גלוון חם לאחר ייצור; הרכבה בשטח בברגים בלבד',
     ...(vents.length ? [`חורי אוורור/ניקוז לגלוון ${vents.length}×Ø${[...new Set(vents.map((v) => v.d))].join('/')} בפינות נגדיות — לאישור המגלוון`] : []),
-    'מידות במ"מ; סמלי ריתוך לפי ISO 2553 (שיטה A) — ○ = ריתוך היקפי',
+    'מידות במ"מ; סמלי ריתוך לפי ISO 2553 (שיטה A) — עיגול = ריתוך היקפי',
   ];
   notes.forEach((n2, i) => text({ x: tx1, y: tableTop + 10 + (notes.length - 1 - i) * 3.6 }, `${i + 1}. ${n2}`, 2.5, 'right'));
   flushLate();
@@ -517,7 +523,7 @@ export function keyPlan(sh: Sheet, d: DerivedModel, fab: Fabrication, mark: stri
     if (g.pos !== Math.min(...gs) && g.pos !== Math.max(...gs)) continue;
     const q = g.dir === 'X' ? P(g.pos, y0) : P(x0, g.pos);
     const off = g.dir === 'X' ? (rot ? { x: -3, y: 0 } : { x: 0, y: -3 }) : (rot ? { x: 0, y: -3 } : { x: -3, y: 0 });
-    E.push({ k: 'text', p: { x: q.x + off.x, y: q.y + off.y - 0.8 }, s: g.label, h: 2, align: 'center', layer: 'AXIS', bold: true });
+    E.push({ k: 'text', p: { x: q.x + off.x, y: q.y + off.y - 0.8 }, s: g.label, h: MIN_TEXT_H, align: 'center', layer: 'AXIS', bold: true });
   }
 }
 
@@ -625,16 +631,19 @@ export function renderIso(sh: Sheet, ms: Member[], marks: string[], box: { x0: n
   }
   E.push({ k: 'text', p: { x: box.x1, y: box.y1 + 1 }, s: title, h: 2.5, align: 'right', layer: 'TEXT', bold: true });
   // בועת סימון אחת לכל סימון גלוי, בתוך גבולות המבט
-  const used: P[] = [];
+  const used: (P & { r: number })[] = [];
   for (const [mk, pts] of shownByMark) {
     const c = pts.reduce((acc, q) => ({ x: acc.x + q.x / pts.length, y: acc.y + q.y / pts.length, z: Math.max(acc.z, q.z) }), { x: 0, y: 0, z: -1e9 });
     const pc = IP(c);
-    let b = { x: Math.min(box.x1 - 4, Math.max(box.x0 + 4, pc.x + 8)), y: Math.min(box.y1 - 6, pc.y + 9) };
-    for (let g = 0; g < 12 && used.some((u) => Math.hypot(u.x - b.x, u.y - b.y) < 7.5); g++) b = { x: Math.min(box.x1 - 4, b.x + 7), y: Math.max(box.y0 + 4, b.y - 4) };
-    used.push(b);
+    const r = Math.max(3, approxMeasure(mk, MIN_TEXT_H, true) / 2 + 0.3);
+    const at = (dx: number, dy: number) => ({ x: Math.min(box.x1 - r - 1, Math.max(box.x0 + r + 1, pc.x + dx)), y: Math.min(box.y1 - 6, Math.max(box.y0 + 4, pc.y + dy)) });
+    const free = (q: P) => !used.some((u) => Math.hypot(u.x - q.x, u.y - q.y) < u.r + r + 0.3);
+    const tries = [12, 19, 26, 33, 40].flatMap((d0) => [45, 0, 90, -45, 135, 180, -90, -135].map((g) => at(d0 * Math.cos((g * Math.PI) / 180), d0 * Math.sin((g * Math.PI) / 180))));
+    const b = tries.find(free) ?? at(8, 9);
+    used.push({ ...b, r });
     E.push({ k: 'line', a: pc, b, layer: 'MARK' });
-    E.push({ k: 'circle', c: b, r: 3, layer: 'MARK' });
-    E.push({ k: 'text', p: { x: b.x, y: b.y - 0.9 }, s: mk, h: mk.length > 3 ? 1.9 : 2.3, align: 'center', layer: 'MARK', bold: true });
+    E.push({ k: 'circle', c: b, r, layer: 'MARK' });
+    E.push({ k: 'text', p: { x: b.x, y: b.y - 0.9 }, s: mk, h: MIN_TEXT_H, align: 'center', layer: 'MARK', bold: true });
   }
 }
 

@@ -155,8 +155,8 @@ describe('CAD-05 הסבה (שלב D): תמוכה בין קורות פח+לשונ
   }, 300000);
 });
 
-describe('CAD-06 הסבה (שלב D): תמוכה בין קורות — פלטת קצה (אתר זוגי) וריתוך ישיר', () => {
-  for (const detail of ['endplate', 'weld'] as const) it(detail, async () => {
+describe('CAD-06 הסבה (שלב D): תמוכה בין קורות — פלטת קצה (אתר זוגי)', () => {
+  for (const detail of ['endplate'] as const) it(detail, async () => {
     const { defaultRafterStruts } = await import('../src/geometry/rafterStruts');
     const b = defaultBuilding();
     b.bracing.rafterStruts = { ...defaultRafterStruts(), detail, profile: 'RHS80x80x4', bolts: 4, rows: [{ id: 'r1', from: 'L', toward: 'R', dist: 4000, bays: [0, 1, 2] }] };

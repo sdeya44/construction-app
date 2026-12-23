@@ -5,6 +5,11 @@ import type { BuildingParams, ValidationIssue } from './types';
 const E = (code: string, message: string, field?: string): ValidationIssue => ({ code, severity: 'error', message, field });
 const W = (code: string, message: string, field?: string): ValidationIssue => ({ code, severity: 'warning', message, field });
 
+/** T122: אורך חומר גלם / אורך מלאי מינימלי (החלטת בעלים 14.12 — יש אלכסונים קצרים מ-1,000) */
+export const MIN_STOCK = 500;
+export const isValidStock = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= MIN_STOCK;
+export const STOCK_MESSAGE = `אורך חומר גלם חייב להיות לפחות ${MIN_STOCK} מ"מ — הערך הקודם נשמר.`;
+
 /** שיפוע ימני נגזר בגג דו־שיפועי. */
 export function derivedRoof(b: BuildingParams) {
   if (b.roofType === 'gable') {

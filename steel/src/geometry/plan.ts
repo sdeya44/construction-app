@@ -51,6 +51,9 @@ export function planMap(local: DerivedModel, project: Project): PlanMap | null {
   const right = (p: Vec3) => (p.x - split) * out > 0;
   const dEnd = pl.taperEnd ?? 0;
   const delta = (y: number) => (y1 > y0 ? (dEnd * (y - y0)) / (y1 - y0) : 0);
+  // T121: הזווית בתוכנית בין הציר המשופע לכיוון המקורי; 0.05° — סבולת לעיגול taperEnd למ"מ שלם
+  const tDeg = y1 > y0 ? (Math.atan(Math.abs(dEnd) / (y1 - y0)) * 180) / Math.PI : 0;
+  if (tDeg > 15.05) issues.push({ code: 'PLAN_TAPER_ANGLE', severity: 'warning', message: `טרפז ${tDeg.toFixed(1)}°: מעל 15° — לבדוק את תושבות הפטות ואת פרטי החיבור בציר המשופע.` });
   // מפלס בסיס ועד ראש העמוד בציר הקצה — מעבר הדרגתי בגובה (העמוד מתארך, הבסיס לא זז)
   const col = local.members.find((m) => m.kind === 'column' && m.lineId === edge.id);
   const zB = col ? Math.min(col.start.z, col.end.z) : project.building.baseElevation;

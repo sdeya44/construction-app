@@ -15,7 +15,11 @@ import { localFrame } from '../src/geometry/frame';
 import { cachedSolidPure } from '../src/drawing/solidCache';
 import { computeFabrication } from '../src/fab/marks';
 import { partToNc1 } from '../src/fab/dstv';
-import { computeBom } from '../src/fab/bom';
+import { computeBom, cutPlans } from '../src/fab/bom';
+import { visualOrder } from '../src/drawing/sheet';
+import { bomTables } from '../src/fab/export';
+import { slotSpecs, slotText } from '../src/fab/slots';
+import { sheetToDxf } from '../src/drawing/dxf';
 import { buildSheet, drawingCatalog } from '../src/drawing/views';
 import { dot, sub } from '../src/core/vec';
 import { getProfile } from '../src/profiles/library';
@@ -168,5 +172,136 @@ describe('SLOT-06 חלק עם חריץ מקבל סימון שונה', () => {
     // אחרי מספור: שני החלקים (עם/בלי חריץ) לא חולקים סימון
     const reg = { ...p, marks: { ...p.marks, parts: { [b.signature]: 'BR9' } } } as Project;
     expect(computeFabrication(reg, d).parts.find((x) => x.memberId === id)!.mark).not.toBe('BR9');
+  });
+});
+
+/** T118: מקרים עם חריצים — אלכסון עמוד-קורה (RHS ריבועי ומלבני) ותמוכה בין קורות */
+function strutCase(): Project {
+  const b = defaultBuilding();
+  b.bracing.rafterStruts = { ...defaultRafterStruts(), detail: 'fin', profile: 'RHS80x80x4', plateT: 10, bolts: 2, bolt: { d: 16, grade: '8.8', standard: 'ISO 4017', clearance: 2 }, rows: [{ id: 'r1', from: 'L', toward: 'R', dist: 4000 }] };
+  return newProject('s', b);
+}
+const T118: [string, () => Project][] = [['KB RHS60', () => mk('RHS60x60x4', 10)], ['KB RHS100x50', () => mk('RHS100x50x4', 10)], ['תמוכה RHS80', strutCase]];
+function slotted(p: Project) {
+  const d = generate(p), fab = computeFabrication(p, d);
+  return { d, fab, parts: fab.parts.filter((x) => x.slots.length) };
+}
+const texts = (p: Project, mark: string) => {
+  const { d, fab } = slotted(p), bom = computeBom(d, fab);
+  const def = drawingCatalog(p, d, fab).find((x) => x.id === `D-PART-${mark}`)!;
+  const sh = buildSheet(def, p, d, fab, bom);
+  return { sh, list: sh.ents.filter((e) => e.k === 'text').map((e) => (e as { s: string }).s) };
+};
+
+describe('SLOT-07 slotSpecs — כל הנתונים לכל קבוצת חריצים', () => {
+  for (const [name, make] of T118) it(name, () => {
+    const { parts } = slotted(make());
+    expect(parts.length).toBeGreaterThan(0);
+    for (const part of parts) {
+      const specs = slotSpecs(part);
+      expect(specs.map((s) => s.end)).toEqual(['A', 'B']);
+      expect(specs.reduce((a, s) => a + s.qty, 0)).toBe(part.slots.length * 2); // שתי פאות נגדיות לכל חיתוך
+      for (const s of specs) {
+        const sl = part.slots[s.end === 'A' ? 0 : 1]!;
+        expect(s.width).toBeCloseTo(sl.w, 1);
+        expect(s.radius).toBeCloseTo(sl.w / 2, 1);
+        expect(s.length).toBeCloseTo(Math.abs(sl.t1 - sl.t0) + sl.w / 2, 0);
+        expect(s.fromEnd).toBeCloseTo((s.end === 'A' ? sl.t1 : part.length - sl.t1) + sl.w / 2, 0);
+        expect(s.fromRef).toBeGreaterThan(0);
+        expect(s.faces).toMatch(/פאו?ת|פאות|צדדים/);
+        const t = slotText(s);
+        for (const want of [`קצה ${s.end}`, s.faces, `אורך ${s.length}`, `רוחב ${s.width}`, `R${s.radius}`, `מקצה ${s.end} ${s.fromEnd}`, `מצלע ייחוס ${s.fromRef}`, `×${s.qty}`]) expect(t).toContain(want);
+      }
+    }
+  });
+});
+
+describe('SLOT-08 גיליון החלק: טבלת חריצים, קצה A/B, צלע ייחוס וקצה מעוגל', () => {
+  for (const [name, make] of T118) it(name, () => {
+    const p = make(), part = slotted(p).parts[0]!;
+    const { list, sh } = texts(p, part.mark);
+    for (const s of slotSpecs(part)) expect(list).toContain(slotText(s));
+    expect(list).toContain('קצה A');
+    expect(list).toContain('קצה B');
+    expect(list).toContain('צלע ייחוס');
+    // קצה מעוגל: קו מתאר פתוח עם קשת (יותר מ-4 נקודות)
+    expect(sh.ents.filter((e) => e.k === 'poly' && !e.closed && e.layer === 'OUTLINE' && e.pts.length > 6).length).toBeGreaterThanOrEqual(part.slots.length);
+  });
+});
+
+describe('SLOT-09 אותן מחרוזות בגיליון, ב-DXF ובטבלאות "חלקים" ו"חיתוך"', () => {
+  for (const [name, make] of T118) it(name, () => {
+    const p = make(), { d, fab, parts } = slotted(p), part = parts[0]!;
+    const want = slotSpecs(part).map(slotText);
+    const { sh } = texts(p, part.mark);
+    const dxf = sheetToDxf(sh).replace(/\\U\+([0-9A-F]{4})/g, (_, h: string) => String.fromCharCode(parseInt(h, 16)));
+    for (const w of want) expect(dxf.split('\r\n')).toContain(visualOrder(w)); // ב-DXF — אותה מחרוזת בסדר תצוגה
+    const bom = computeBom(d, fab), tables = bomTables(bom, cutPlans(fab, p));
+    const pt = tables.find((t) => t.name === 'חלקים')!, ct = tables.find((t) => t.name === 'חיתוך')!;
+    expect(pt.headers[pt.headers.length - 1]).toBe('חריצים');
+    expect(ct.headers[ct.headers.length - 1]).toBe('חריצים');
+    const row = pt.rows.find((r) => r[0] === part.mark)!;
+    for (const w of want) expect(String(row[row.length - 1])).toContain(w);
+    const bars = ct.rows.filter((r) => String(r[4]).includes(`${part.mark}:`));
+    expect(bars.length).toBeGreaterThan(0);
+    for (const r of bars) for (const w of want) expect(String(r[r.length - 1])).toContain(w);
+    // חלק בלי חריץ — תא ריק
+    const col = fab.parts.find((x) => x.kind === 'column')!;
+    const colRow = pt.rows.find((r) => r[0] === col.mark)!;
+    expect(colRow[colRow.length - 1]).toBe('');
+  });
+});
+
+describe('SLOT-10 המידות מול הלשונית במוצק: אילו פאות, מיקום, רוחב ועומק', () => {
+  for (const [name, make] of T118) it(name, () => {
+    const { d, parts } = slotted(make());
+    let checked = 0; const bad: string[] = [];
+    for (const part of parts) {
+      const br = d.byId.get(part.memberId)!, f = localFrame(br), pr = getProfile(part.profile).props;
+      const loc = (q: { x: number; y: number; z: number }) => { const r = sub(q, br.start); return { t: dot(r, f.ex), u: dot(r, f.u), v: dot(r, f.v) }; };
+      const own = cachedSolidPure(br), ring = [...own.startRing, ...own.endRing].map(loc);
+      const lo = (k: 't' | 'u' | 'v') => Math.min(...ring.map((q) => q[k])), hi = (k: 't' | 'u' | 'v') => Math.max(...ring.map((q) => q[k]));
+      const tongues = d.connections.filter((c) => c.parts.includes(br.id) || c.members.includes(br.id)).flatMap((c) => c.parts).map((x) => d.byId.get(x)).filter((m): m is Member => !!m && m.kind === 'plate' && /\.T$/.test(m.id));
+      for (const s of slotSpecs(part)) {
+        const tg = tongues.map((m) => { const q = [...cachedSolidPure(m).startRing, ...cachedSolidPure(m).endRing].map(loc); const box = (k: 't' | 'u' | 'v') => [Math.min(...q.map((x) => x[k])), Math.max(...q.map((x) => x[k]))] as const; return { t: box('t'), u: box('u'), v: box('v') }; })
+          .filter((b) => (s.end === 'A' ? b.t[0] < lo('t') + 1 && b.t[1] > lo('t') + 5 : b.t[1] > hi('t') - 1 && b.t[0] < hi('t') - 5))[0];
+        if (!tg) { bad.push(`${part.mark} ${s.end}: אין לשונית בקצה`); continue; }
+        checked++;
+        const [thin, wide] = s.view === 'u' ? ['u', 'v'] as const : ['v', 'u'] as const;
+        const half = (s.view === 'u' ? pr.b : pr.h) / 2;
+        if (Math.abs((tg[thin][1] - tg[thin][0]) + 1 - s.width) > 0.6) bad.push(`${part.mark} ${s.end}: רוחב ${s.width} מול לשונית ${(tg[thin][1] - tg[thin][0]).toFixed(1)}`);
+        if (Math.abs((tg[thin][0] + tg[thin][1]) / 2 + half - s.fromRef) > 0.6) bad.push(`${part.mark} ${s.end}: מצלע ${s.fromRef} מול ${((tg[thin][0] + tg[thin][1]) / 2 + half).toFixed(1)}`);
+        if (tg[wide][0] > lo(wide) + 1 || tg[wide][1] < hi(wide) - 1) bad.push(`${part.mark} ${s.end}: הלשונית אינה חוצה את שתי הפאות (${wide})`);
+        const depth = s.end === 'A' ? tg.t[1] - lo('t') : hi('t') - tg.t[0];
+        if (Math.abs(depth + 2 + s.radius - s.fromEnd) > 1.5) bad.push(`${part.mark} ${s.end}: מקצה ${s.fromEnd} מול עומק ${depth.toFixed(1)}+2+R${s.radius}`);
+      }
+    }
+    expect(bad).toEqual([]);
+    expect(checked).toBeGreaterThan(1);
+  });
+});
+
+describe('SLOT-11 שני חלקים שנבדלים רק במידות החריץ — סימונים שונים', () => {
+  it('רוחב חריץ שונה ⇒ חתימה שונה', () => {
+    const p = mk('RHS60x60x4', 10), d = generate(p);
+    const d2: DerivedModel = { ...d, connections: d.connections.map((c) => (c.slots ? { ...c, slots: c.slots.map((s) => ({ ...s, w: s.w + 2 })) } : c)) };
+    const id = d.members.find((m) => m.id.startsWith('KB.'))!.id;
+    const a = computeFabrication(p, d).parts.find((x) => x.memberId === id)!, b = computeFabrication(p, d2).parts.find((x) => x.memberId === id)!;
+    expect(a.signature).not.toBe(b.signature);
+  });
+});
+
+describe('SLOT-12 צלע ייחוס עם היסט עוגן, וחתך פתוח', () => {
+  it('עוגן שאינו במרכז: המרחק מצלע הייחוס נמדד מהחתך בפועל', () => {
+    const p = mk('RHS60x60x4', 10), d = generate(p), id = d.members.find((m) => m.id.startsWith('KB.'))!.id;
+    const d2: DerivedModel = { ...d, members: d.members.map((m) => (m.id === id ? { ...m, anchor: 'top' as const } : m)) };
+    d2.byId = new Map(d2.members.map((m) => [m.id, m]));
+    const at = (x: DerivedModel) => slotSpecs(computeFabrication(p, x).parts.find((q) => q.memberId === id)!)[0]!;
+    expect(at(d).fromRef).toBeCloseTo(30, 1);
+    expect([0, 60]).toContain(Math.round(at(d2).fromRef)); // הציר זז לפאת החתך; החריץ נשאר במקומו
+  });
+  it('חתך פתוח (פרט סטודיו): חיתוך אחד דרך כל החתך, לא "שתי פאות"', () => {
+    const [s] = slotSpecs({ profile: 'IPE200', length: 1000, slots: [{ view: 'u', t0: 1000, t1: 900, c: 0, w: 12, ref: -50 }] });
+    expect(s).toMatchObject({ end: 'B', faces: 'דרך כל החתך', qty: 1, length: 106, fromEnd: 106, fromRef: 50 });
   });
 });

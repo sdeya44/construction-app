@@ -1,8 +1,9 @@
 import type { DerivedModel, Project } from '../model/types';
 import type { Fabrication } from './marks';
+import { slotSpecs, slotText } from './slots';
 
 export interface ProfileRow { profile: string; material: string; count: number; length: number; weight: number }
-export interface PartRow { mark: string; kind: string; desc: string; profile: string; material: string; length: number; qty: number; unitWeight: number; weight: number; holes: number; provisional: boolean }
+export interface PartRow { mark: string; kind: string; desc: string; profile: string; material: string; length: number; qty: number; unitWeight: number; weight: number; holes: number; provisional: boolean; /** מידות החריצים (T118) — ריק כשאין */ slots: string }
 export interface AssemblyRow { mark: string; main: string; qty: number; parts: number; unitWeight: number; weight: number }
 export interface BoltRow { desc: string; d: number; length: number; grade: string; standard: string; location: string; qty: number; nuts: number; washers: number }
 export interface WeldRow { a: number; location: string; count: number; length: number }
@@ -18,7 +19,7 @@ export function computeBom(d: DerivedModel, fab: Fabrication): Bom {
     const k = `${p.profile}|${p.material}`;
     const r = prof.get(k) ?? { profile: p.profile, material: p.material, count: 0, length: 0, weight: 0 };
     r.count++; r.length += p.length; r.weight += p.weight; prof.set(k, r);
-    const q = parts.get(p.mark) ?? { mark: p.mark, kind: p.kind, desc: p.desc, profile: p.profile, material: p.material, length: p.length, qty: 0, unitWeight: p.weight, weight: 0, holes: p.holes.length, provisional: p.provisional };
+    const q = parts.get(p.mark) ?? { mark: p.mark, kind: p.kind, desc: p.desc, profile: p.profile, material: p.material, length: p.length, qty: 0, unitWeight: p.weight, weight: 0, holes: p.holes.length, provisional: p.provisional, slots: slotSpecs(p).map(slotText).join(' ; ') };
     q.qty++; q.weight += p.weight; parts.set(p.mark, q);
   }
   const asm = new Map<string, AssemblyRow>();

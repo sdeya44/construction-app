@@ -158,10 +158,10 @@ export function ConnCard({ onOpen }: { onOpen: (id: string) => void }) {
 }
 
 // ---------------------------------------------------------------- תפריט מעגלי
-const DIRS = [[0, -1], [0.72, -0.72], [1, 0], [0.72, 0.72], [0, 1], [-0.72, 0.72], [-1, 0], [-0.72, -0.72]];
+const DIRS = [[0, -1], [0.72, -0.72], [1, 0], [0.72, 0.72], [0, 1], [-0.72, 0.72], [-1, 0], [-0.72, -0.72], [0, 1.65]]; // התשיעי (מחק) — מתחת לטבעת, מופרד מהשאר
 export function MarkingMenu({ x, y, items, title, onClose }: { x: number; y: number; items: Cmd[]; title: string; onClose: () => void }) {
   const R = 92;
-  const cx = Math.max(R + 60, Math.min(window.innerWidth - R - 60, x)), cy = Math.max(R + 30, Math.min(window.innerHeight - R - 30, y));
+  const cx = Math.max(R + 60, Math.min(window.innerWidth - R - 60, x)), cy = Math.max(R + 30, Math.min(window.innerHeight - R * 1.65 - 30, y));
   useEffect(() => {
     const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
     window.addEventListener('keydown', k);
@@ -172,7 +172,7 @@ export function MarkingMenu({ x, y, items, title, onClose }: { x: number; y: num
       <div className="mm" style={{ left: cx, top: cy }} role="menu" aria-label="תפריט מעגלי">
         <div className="mm-ring" />
         <div className="mm-center">{title}</div>
-        {items.slice(0, 8).map((it, i) => (
+        {items.slice(0, DIRS.length).map((it, i) => (
           <button key={it.id} role="menuitem" className={`mm-item${it.danger ? ' danger' : ''}`} disabled={it.disabled} data-testid={`mm-${it.id}`}
             style={{ left: DIRS[i][0] * R, top: DIRS[i][1] * R }} onClick={() => { onClose(); it.run(); }}>
             {it.label}

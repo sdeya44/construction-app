@@ -9,8 +9,9 @@ import { getUserCatalog } from '../profiles/userCatalog';
  * שדה אורך: הערך במודל ב-mm, התצוגה ביחידת הפרויקט. ההתחייבות לערך מתבצעת ב-Enter או ביציאה מהשדה.
  * ערך לא מספרי מסומן ואינו נשלח למודל.
  */
-export function LenField({ mm, unit, onCommit, min, testId, disabled }: {
+export function LenField({ mm, unit, onCommit, min, testId, disabled, onInvalid }: {
   mm: number; unit: 'm' | 'mm'; onCommit: (mm: number) => void; min?: number; testId?: string; disabled?: boolean;
+  /** ערך לא תקף: נקרא, והטקסט חוזר לערך השמור (במקום סימון אדום בלבד) */ onInvalid?: () => void;
 }) {
   const show = (v: number) => (unit === 'm' ? String(+fromMm(v, 'm').toFixed(4)) : String(+v.toFixed(2)));
   const [text, setText] = useState(show(mm));
@@ -19,7 +20,7 @@ export function LenField({ mm, unit, onCommit, min, testId, disabled }: {
   useEffect(() => { setText(show(mm)); setBad(false); }, [mm, unit, rev]);
   const commit = () => {
     const n = Number(text.replace(',', '.'));
-    if (!Number.isFinite(n) || text.trim() === '' || (min !== undefined && toMm(n, unit) < min)) { setBad(true); return; }
+    if (!Number.isFinite(n) || text.trim() === '' || (min !== undefined && toMm(n, unit) < min)) { if (onInvalid) { onInvalid(); setText(show(mm)); setBad(false); } else setBad(true); return; }
     setBad(false);
     const v = toMm(n, unit);
     if (Math.abs(v - mm) > 1e-9) { onCommit(v); setRev((r) => r + 1); }

@@ -364,6 +364,11 @@ export function buildDetail(site: Site, det: CustomDetail, opts: { connId?: stri
   const s: Site = opts.overrides?.th && site.Pt ? { ...site, P: site.Pt, n: site.nt ?? site.n } : site;
   const cid = opts.connId ?? s.mid?.conn ?? `C.CD.${s.key.replace('|', '.').replace(':', '.')}`, mat = opts.material ?? s.main.material;
   const vals: Vars = siteVars(s), errors: Record<string, string> = {}, issues: ValidationIssue[] = [];
+  /** ריתוך בשטח בפרט מותאם — אזהרה אחת לחיבור, בכל סוגי הריתוך (תפר / ישיר / לפי הפלטה) */
+  const siteWeld = (site: boolean | undefined) => {
+    if (!site || BUILTIN_RECIPES[det.id] || issues.some((i) => i.code === 'CD_SITE_WELD')) return;
+    issues.push({ code: 'CD_SITE_WELD', severity: 'warning', elementId: cid, message: `פרט ${det.name}: ריתוך בשטח — סותר את עיקרון הגלוון (ריתוך במסגריה, ברגים בשטח)` });
+  };
   const ev = (src: string | number | undefined, key: string, dflt = 0) => {
     const r = tryExpr(src ?? dflt, vals, dflt);
     if (r.err) errors[key] ??= r.err;
@@ -691,6 +696,7 @@ export function buildDetail(site: Site, det: CustomDetail, opts: { connId?: stri
           if (maxGap > 0 && a < maxGap) issues.push({ code: 'CD_SEAM_GAP', severity: 'warning', elementId: cid, message: `פרט ${det.name}: מרווח עבודה ${Math.round(maxGap * 10) / 10} מ"מ גדול מגרון הריתוך a=${a} — נדרש ריתוך גישור` });
           const m1 = seamMember(aOn), m2 = seamMember(bOn);
           welds.push({ id: `${cid}.${op.id}`, connId: cid, type: 'fillet', a, length: st.length, location: op.site ? 'site' : 'shop', between: [m1, m2], from: mt.lines[0].a, to: mt.lines[0].b, seam: mt.lines.map((l) => ({ a: l.a, b: l.b, gap: l.gap })), ...(st.stitch ? { stitch: st.stitch } : {}) });
+          siteWeld(op.site);
           continue;
         }
         // ריתוך ישיר של האלמנט הראשי למארח (בלי פלטה): part = 'main', האורך מפורש
@@ -698,7 +704,7 @@ export function buildDetail(site: Site, det: CustomDetail, opts: { connId?: stri
           if (!s.host || op.len === undefined || op.len === '') { errors[op.id] = 'ריתוך ישיר דורש מארח ואורך מפורש'; continue; }
           const L0 = Math.round(ev(op.len, `${op.id}.len`)), st = stitchOf(op, L0);
           welds.push({ id: `${cid}.${op.id}`, connId: cid, type: 'fillet', a, length: st.length, location: op.site ? 'site' : 'shop', between: [s.host.id, s.main.id], from: s.P, to: s.P, ...(st.stitch ? { stitch: st.stitch } : {}) });
-          if (op.site && !BUILTIN_RECIPES[det.id]) issues.push({ code: 'CD_SITE_WELD', severity: 'warning', elementId: cid, message: `פרט ${det.name}: ריתוך בשטח — סותר את עיקרון הגלוון (ריתוך במסגריה, ברגים בשטח)` });
+          siteWeld(op.site);
           continue;
         }
         const g = plates.get(op.part);
@@ -729,7 +735,7 @@ export function buildDetail(site: Site, det: CustomDetail, opts: { connId?: stri
         if (op.ax !== undefined && s.mid) { from = add(s.P, scale(s.u, ev(op.ax, `${op.id}.ax`))); toP = from; }
         const st = stitchOf(op, op.exact ? length : Math.round(length));
         welds.push({ id: `${cid}.${op.id}`, connId: cid, type: 'fillet', a, length: st.length, location: op.site ? 'site' : 'shop', between: s.mid ? [to, g.memberId] : [g.memberId, to], from, to: toP, ...(st.stitch ? { stitch: st.stitch } : {}) });
-        if (op.site && !BUILTIN_RECIPES[det.id]) issues.push({ code: 'CD_SITE_WELD', severity: 'warning', elementId: cid, message: `פרט ${det.name}: ריתוך בשטח — סותר את עיקרון הגלוון (ריתוך במסגריה, ברגים בשטח)` });
+        siteWeld(op.site);
       } else if (op.k === 'vent') {
         const d = ev(op.d, `${op.id}.d`, 12), atS = ev(op.at, `${op.id}.at`, 30);
         for (const sg of [1, -1]) vents.push({ memberId: s.main.id, p: add(add(s.P, scale(s.u, sEnd + atS)), scale(s.a, (sg * s.mh) / 2)), axis: scale(s.a, -sg), d });
@@ -927,6 +933,7 @@ export function applyCustomDetails(project: Project, members: Member[], connecti
     // חלק שחיבור אחר משתמש בו — לא נמחק בשקט: ההחלפה נעצרת וממתינה לתכנון משותף
     const shared = explicit ? null : sharedWithOthers(connections, kill, owners);
     if (shared) { issues.push({ code: 'CD_OWNER', severity: 'error', elementId: id, message: `${key} · החלק ${shared.part} משותף גם לחיבור ${shared.conn} — ההחלפה נעצרה. יש לתאם את שני החיבורים לפני ההחלפה` }); continue; }
+    const spliceRef = connections.find((c) => owners.includes(c.id) && c.spliceRef)?.spliceRef; // תושבת תפר — נשמר גם כשמתכון/פרט מוברג מחליף את החיבור (T116)
     // בעלים מפורש מוסר כולו; בעלים נגזר מאבד רק את חלקי הקצה הזה — והחיבור נמחק בניקוי שלמטה כשלא נשאר בו דבר (קצה שני של אותו חיבור נשאר עד שיוחלף)
     if (explicit) { const i = connections.findIndex((c) => c.id === explicit); if (i >= 0) connections.splice(i, 1); }
     const touched = new Set<Connection>();
@@ -966,7 +973,7 @@ export function applyCustomDetails(project: Project, members: Member[], connecti
     }
     members.push(...r.members);
     for (const x of r.members) index.set(x.id, x);
-    connections.push(r.conn);
+    connections.push(spliceRef && r.conn.bolts.length ? { ...r.conn, spliceRef } : r.conn);
     issues.push(...r.issues);
   }
   return issues;

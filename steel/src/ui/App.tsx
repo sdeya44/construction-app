@@ -1,6 +1,6 @@
 import { safeFileName } from '../persist/files';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
-import { assignDetail, deleteMembers, restoreDeleted, setBuilding, setPurlinSide, setSection } from '../commands/commands';
+import { assignDetail, restoreDeleted, setBuilding, setPurlinSide, setSection } from '../commands/commands';
 import { detailPresets } from '../geometry/detail';
 import { fromMm } from '../core/units';
 import { store, useStore, type ViewName } from '../store';
@@ -8,7 +8,7 @@ import { VIEW_LABEL, Viewport, largeModel } from '../view/viewport';
 import { duplicateProject, exportProject, NewProjectDialog, OpenDialog, TransformDialog } from './Dialogs';
 import { Icon } from './icons';
 import { SizingPanel } from './SizingPanel';
-import { backupDownload, fsSupported, linkedName, linkToFile, needsBackup } from '../persist/fileLink';
+import { backupDownload, fsSupported, linkedName, linkToFile, needsBackup, retryLinked } from '../persist/fileLink';
 import { PropertiesPanel, ScopeIsolator } from './PropertiesPanel';
 import { ProfileDatalist } from './StructurePanel';
 const DrawingsView = lazy(() => import('./DrawingsView').then((m) => ({ default: m.DrawingsView })));
@@ -180,10 +180,7 @@ export function App() {
       else if (mod && k === 's') { e.preventDefault(); void store.saveNow('שמירה ידנית').then((ok) => ok && store.toast('ok', 'נשמר')); }
       else if (mod && k === 'a') { e.preventDefault(); store.select(store.state.derived.members.map((m) => m.id)); }
       else if (k === 'delete') {
-        const sel0 = store.state.selection, n = sel0.length, by = store.state.derived.byId;
-        const cols = sel0.filter((x) => by.get(x)?.kind === 'column').length, rafs = sel0.filter((x) => by.get(x)?.kind === 'rafter').length;
-        const main = cols || rafs ? ` (כולל ${[cols ? `${cols} עמודים` : '', rafs ? `${rafs} קורות גג` : ''].filter(Boolean).join(' ו-')})` : '';
-        if (n && store.exec(deleteMembers(sel0))) store.toast(main ? 'error' : 'info', `נמחקו ${n} אלמנטים${main} — לשחזור: Ctrl+Z, או "שחזור" בסרגל הכלים`);
+        store.deleteElements(store.state.selection);
       }
       else if (k === 'escape') { if (lpFullRef.current) { setLpFull(false); return; } store.select([]); store.set({ tool: 'select', measure: {}, activeConn: null }); }
       else if (k === 'f') vp.current?.fitAll();
@@ -232,6 +229,14 @@ export function App() {
   };
   const goTab = (t: SideTab) => { setMode('model'); setTab(t); if (window.matchMedia('(max-width: 860px)').matches) setMtab('side'); };
   const focusProfile = () => { setMode('model'); store.set({ activeConn: null }); setTimeout(() => (document.querySelector('[data-testid="prop-profile"]') as HTMLInputElement | null)?.focus(), 30); };
+  /** T120: כתיבה חוזרת לקובץ המקושר; אם נכשלה שוב — הורדת גיבוי, והבאנר נשאר עד שהכתיבה מצליחה */
+  const backupNow = async () => {
+    const p = store.state.project, r = await retryLinked(p);
+    store.linkResult(p.id, linkedName(p.id), r);
+    if (r === 'ok') { store.toast('ok', 'נכתב לקובץ המקושר'); return; }
+    backupDownload(p); setTick((t) => t + 1);
+    store.toast('info', 'הכתיבה לקובץ המקושר עדיין נכשלת — הורד קובץ גיבוי');
+  };
   const saveNow = () => void store.saveNow('שמירה ידנית').then((ok) => ok && store.toast('ok', 'נשמר'));
 
   const cmds: Cmd[] = [
@@ -250,7 +255,7 @@ export function App() {
     { id: 'copy', group: 'עריכה', label: 'העתקה', disabled: !sel.length, run: () => setDialog('copy') },
     { id: 'rotate', group: 'עריכה', label: 'סיבוב', disabled: !sel.length, run: () => setDialog('rotate') },
     { id: 'mirror', group: 'עריכה', label: 'שיקוף', disabled: !sel.length, run: () => setDialog('mirror') },
-    { id: 'delete', group: 'עריכה', label: 'מחיקה', keys: 'Del', disabled: !sel.length, danger: true, run: () => store.exec(deleteMembers(store.state.selection)) },
+    { id: 'delete', group: 'עריכה', label: 'מחיקה', keys: 'Del', disabled: !sel.length, danger: true, run: () => store.deleteElements(store.state.selection) },
     { id: 'restore', group: 'עריכה', label: 'שחזור אלמנטים שנמחקו', disabled: !s.project.deleted.length, run: () => store.exec(restoreDeleted()) },
     { id: 'undo', group: 'עריכה', label: 'ביטול', keys: 'Ctrl Z', disabled: !s.canUndo, run: () => store.undo() },
     { id: 'redo', group: 'עריכה', label: 'חזרה', keys: 'Ctrl Y', disabled: !s.canRedo, run: () => store.redo() },
@@ -316,7 +321,7 @@ export function App() {
       { id: 'move', group: '', label: 'הזזה', run: () => setDialog('move') },
       { id: 'copy', group: '', label: 'העתקה', run: () => setDialog('copy') },
       { id: 'hide', group: '', label: 'הסתר', run: hide },
-      { id: 'delete', group: '', label: 'מחק', danger: true, run: () => store.exec(deleteMembers(store.state.selection)) },
+      { id: 'delete', group: '', label: 'מחק', danger: true, run: () => store.deleteElements(store.state.selection) },
     ];
   };
   const pickElement = (id: string) => { setMode('model'); store.select([id]); setTimeout(() => vp.current?.fitSelection(), 0); };
@@ -340,7 +345,7 @@ export function App() {
       </nav>
 
       <header className="topbar">
-        <div className="brand"><span className="brand-name">KAYAN <em>STEEL PRO</em></span><small className="desk-only">1.161.0</small></div>
+        <div className="brand"><span className="brand-name">KAYAN <em>STEEL PRO</em></span><small className="desk-only">1.162.2</small></div>
         <span className="tb-div desk-only" />
         <div className="proj-name" data-testid="proj-name" title={s.project.meta.name}>{s.project.meta.name}</div>
         {crumb && <span className="crumb desk-only" data-testid="crumb">‹ {crumb}</span>}
@@ -354,7 +359,7 @@ export function App() {
         <button className="tb-btn desk-only" onClick={saveNow} data-testid="btn-save" title="שמירה (Ctrl S)"><Icon name="save" /></button>
         <button className="tb-btn desk-only" onClick={exportProject} data-testid="btn-export" title="ייצוא קובץ פרויקט"><Icon name="download" /></button>
         <button className={`tb-btn desk-only${linked ? ' on' : ''}`} data-testid="btn-link-file" title={linked ? `נשמר אוטומטית גם לקובץ: ${linked}` : fsSupported() ? 'שמירה אוטומטית לקובץ בתיקייה שתבחר (גיבוי מחוץ לדפדפן)' : 'גיבוי לקובץ (הורדה)'} onClick={async () => {
-          try { const n = await linkToFile(s.project); if (n) { setLinked(n); store.toast('ok', `כל שמירה תיכתב גם לקובץ ${n}`); } else store.toast('ok', 'הופק קובץ גיבוי'); } catch { /* בוטל */ }
+          try { const r = await linkToFile(s.project); if (!r) { store.toast('ok', 'הופק קובץ גיבוי'); } else { store.linkResult(s.project.id, r.name, r.result); if (r.result === 'ok') { setLinked(r.name); store.toast('ok', `כל שמירה תיכתב גם לקובץ ${r.name}`); } } } catch { /* בוטל */ }
         }}><Icon name="save" />{linked ? <span className="tb-mini">קובץ</span> : null}</button>
         {!linked && needsBackup(s.project) && <button className="chip-st warn" data-testid="backup-reminder" title="הפרויקט שמור רק בדפדפן. ניקוי נתוני הדפדפן ימחק אותו." onClick={() => { backupDownload(s.project); store.toast('ok', 'הופק קובץ גיבוי'); setTick(tick + 1); }}>⚠ לא גובה לקובץ — גבה עכשיו</button>}
         <span className="tb-div desk-only" />
@@ -362,6 +367,16 @@ export function App() {
         <button className="tb-btn" onClick={() => store.redo()} disabled={!s.canRedo} title={s.redoLabel ? `חזרה: ${s.redoLabel}` : 'חזרה'} data-testid="btn-redo"><Icon name="redo" /></button>
         <span className={`save-state ${s.saveState} desk-only`}>{s.saveState === 'saved' ? '✓ ' : ''}<span data-testid="save-state">{saveText}</span> · מהדורה {s.project.revision.current}</span>
       </header>
+      {(s.linkError || !!s.notices?.length) && <div className="banners">
+      {s.linkError && <div className="banner" data-testid="link-error" role="alert">
+        <div>⚠ <b>הכתיבה לקובץ</b> {s.linkError.name} <b>נכשלה</b> — השינויים שמורים בדפדפן בלבד.</div>
+        <button className="btn small" data-testid="link-error-backup" onClick={() => void backupNow()}>גבה עכשיו</button>
+      </div>}
+      {!!s.notices?.length && <div className="banner" data-testid="load-notice" role="status">
+        <div>{s.notices.map((t) => <div key={t}>{t}</div>)}</div>
+        <button className="btn small" data-testid="load-notice-close" onClick={() => store.set({ notices: [] })}>סגירה</button>
+      </div>}
+      </div>}
 
       {mode === 'drawings' && <main className="mode-area"><Suspense fallback={null}><DrawingsView /></Suspense></main>}
       {mode === 'production' && <main className="mode-area"><Suspense fallback={null}><ProductionView /></Suspense></main>}
@@ -434,7 +449,7 @@ export function App() {
             <TB icon="copy" label="העתקה" disabled={!sel.length} onClick={() => setDialog('copy')} testId="tool-copy" desk />
             <TB icon="rotate" title="סיבוב" disabled={!sel.length} onClick={() => setDialog('rotate')} testId="tool-rotate" desk />
             <TB icon="mirror" title="שיקוף" disabled={!sel.length} onClick={() => setDialog('mirror')} testId="tool-mirror" desk />
-            <TB icon="trash" title="מחיקה (Delete)" disabled={!sel.length} onClick={() => store.exec(deleteMembers(sel))} testId="tool-delete" desk />
+            <TB icon="trash" title="מחיקה (Delete)" disabled={!sel.length} onClick={() => store.deleteElements(sel)} testId="tool-delete" desk />
             {s.project.deleted.length > 0 && <TB icon="history" label={`שחזור (${s.project.deleted.length})`} title="רשימת האלמנטים שנמחקו — החזרה אחד-אחד או הכל" on={showDeleted} onClick={() => setShowDeleted(!showDeleted)} testId="tool-restore" />}
           </div>
           {showDeleted && s.project.deleted.length > 0 && <DeletedPanel onClose={() => setShowDeleted(false)} />}

@@ -75,8 +75,6 @@ export const DETAIL_TYPES: DetailType[] = [
   { id: 'strut.fin', family: 'strut', title: 'פח + לשונית', desc: 'פח מרותך לווב, לשונית בחריץ ה-RHS, מוברגים בחפיפה', pic: 'fin',
     fit: (s) => (HOLLOW.includes(s.memberFamily ?? '') ? { status: 'ok', reason: 'פרופיל חלול' } : { status: 'no', reason: 'דורש פרופיל חלול' }),
     params: [{ key: 'plateT', label: 'עובי פח ולשונית', unit: 'מ"מ', min: 6 }, { key: 'bolts', label: 'ברגים בקצה', options: [2, 4].map((n) => ({ v: n, t: String(n) })) }, { key: 'boltD', label: 'קוטר בורג', options: [12, 16, 20].map((d) => ({ v: d, t: `M${d}` })) }] },
-  { id: 'strut.weld', family: 'strut', title: 'ריתוך ישיר', desc: 'ריתוך היקפי לווב בשטח — ללא פחים וברגים', pic: 'weld',
-    fit: () => ({ status: 'warn', reason: 'ריתוך בשטח — נדרש תיקון גלוון' }), params: [] },
   { id: 'base.embedded', family: 'base', title: 'פלטה מבוטנת', desc: 'פלטה עם מוטות עיגון מבוטנת; העמוד מרותך בשטח', pic: 'baseEmbedded',
     fit: () => ({ status: 'warn', reason: 'ריתוך בשטח — נדרש תיקון גלוון' }), params: [{ key: 't', label: 'עובי פלטה', unit: 'מ"מ', min: 8 }, { key: 'anchorLength', label: 'אורך עיגון', unit: 'מ"מ' }] },
   { id: 'base.bolted', family: 'base', title: 'ברגי עיגון', desc: 'פלטה מרותכת לעמוד במסגריה, ברגי עיגון בשטח', pic: 'baseBolted',
@@ -369,7 +367,7 @@ function applyBuiltin(p: Project, s: Situation, detail: string, params: Params, 
     n.building.kneeBraces = kb;
   } else if (s.family === 'strut') {
     const rs = n.building.bracing.rafterStruts ?? defaultRafterStruts();
-    const det = kind as 'endplate' | 'fin' | 'weld';
+    const det = kind as 'endplate' | 'fin';
     if (scope === 'one') rs.rows = rs.rows.map((r) => (r.id === s.local ? { ...r, detail: det } : r));
     else rs.detail = det;
     rs.plateT = num('plateT', rs.plateT); rs.bolts = num('bolts', rs.bolts ?? 2); rs.bolt = { ...rs.bolt, d: num('boltD', rs.bolt.d) };

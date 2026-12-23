@@ -23,6 +23,7 @@ import { OffCard } from './pics';
 import { ComponentTable } from './ComponentTable';
 import { DetailTiles, PIC } from './DetailPicker';
 import { PanelAlerts, SumCard, TabbedEditor } from './summary';
+import { MIN_STOCK, STOCK_MESSAGE } from '../model/validate';
 
 export function ProfileDatalist() {
   return (
@@ -120,7 +121,7 @@ export function StructurePanel({ section }: { section?: StructSection } = {}) {
                 const delta = v - (f.y - frames[i - 1].y);
                 store.exec(setBuilding({ frames: frames.map((g, j) => (j >= i ? { ...g, y: g.y + delta } : g)) }));
               }} /> : <span className="hint">—</span>}</td>
-              <td><button className="icon-btn" title="מחיקת מסגרת" onClick={() => store.exec(removeFrame(f.id))}><Icon name="x" /></button></td>
+              <td><button className="icon-btn" title="מחיקת מסגרת" onClick={() => store.execDelete(removeFrame(f.id), 'המסגרת נמחקה')}><Icon name="x" /></button></td>
             </tr>
           ))}
         </tbody>
@@ -145,7 +146,7 @@ export function StructurePanel({ section }: { section?: StructSection } = {}) {
           <option value="m">מטר</option><option value="mm">מילימטר</option>
         </select>
       </div>
-      <div className="field"><label>אורך חומר גלם</label><LenField mm={p.settings.stockLength} unit={u} min={1} onCommit={(v) => store.exec(setSettings({ stockLength: v }))} /></div>
+      <div className="field"><label>אורך חומר גלם</label><LenField testId="stock-length" mm={p.settings.stockLength} unit={u} min={MIN_STOCK} onInvalid={() => store.toast('error', STOCK_MESSAGE)} onCommit={(v) => store.exec(setSettings({ stockLength: v }))} /></div>
       <div className="field"><label>חלוקה אוטומטית לחומר גלם</label><label className="badge" style={{ cursor: 'pointer' }}><input type="checkbox" data-testid="auto-splice" checked={p.settings.autoSplice !== false} onChange={(e) => store.exec(setSettings({ autoSplice: e.target.checked }))} />{p.settings.autoSplice !== false ? 'כן — אלמנט ארוך מחולק עם חיבור המשך' : 'לא'}</label></div>
       <label className="field" style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }} title="חיבורי ההמשך של קורות ועמודים (פלטות קצה מוברגות, פלנץ לצינור, מרותך) נבנים ממתכון על אתר באמצע האלמנט במקום מהקוד הישן. פלטות חיזוק משולשות — תמיד הקוד הישן. השוואה אוטומטית ירוקה; כבוי = הקוד הישן.">
           <input type="checkbox" data-testid="beam-splice-recipe" checked={p.settings.spliceEngine === 'recipe'} onChange={(e) => store.exec(setSettings({ spliceEngine: e.target.checked ? 'recipe' : 'legacy' }))} />
@@ -560,20 +561,16 @@ export function RafterStrutConnFields() {
     <DetailTiles label="פרט חיבור לווב הקורה" testId="rs-detail" value={det} onChange={(k) => save({ detail: k })} options={[
       { key: 'endplate', title: 'פלטת קצה מוברגת', desc: STRUT_DETAIL_HE.endplate + ' — פלטה מרותכת לתמוכה (מסגריה), ברגים מחוץ לחתך; משני צדי קורה — אותם ברגים דרך הווב', pic: PIC.endplate },
       { key: 'fin', title: 'פח + לשונית', desc: STRUT_DETAIL_HE.fin + ' — פח מרותך לווב (מסגריה), לשונית בחריץ ה-RHS, מוברגים בחפיפה בשטח', pic: PIC.fin },
-      { key: 'weld', title: 'ריתוך ישיר', desc: STRUT_DETAIL_HE.weld + ' — ריתוך היקפי, ללא פחים וברגים', pic: PIC.weld },
     ]} />
     {['RHS', 'SHS'].includes(tryProfile(rs.profile)?.family ?? '') && <label className="field" style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }} title="פרט החיבור נבנה ממתכון (סטודיו) במקום מהקוד הישן. השוואה אוטומטית מול הקוד הישן ירוקה; כבוי = הקוד הישן (ברירת מחדל, גיבוי). חל על התמוכות בקורות I בלבד.">
       <input type="checkbox" data-testid="rs-recipe" checked={rs.engine === 'recipe'} onChange={(e) => save({ engine: e.target.checked ? 'recipe' : 'legacy' })} />
       <span>בנה ממתכון (מנוע חדש) — כבוי: הקוד הישן</span></label>}
-    {det !== 'weld' && <>
-      <div className="field"><label>{det === 'fin' ? 'עובי פח ולשונית' : 'עובי פלטת קצה'}</label><NumField testId="rs-t" value={rs.plateT} suffix='מ"מ' onCommit={(v) => save({ plateT: Math.max(6, v) })} /></div>
-      <div className="field"><label>ברגים בכל קצה</label>
-        <select className="inp" data-testid="rs-nbolts" value={rs.bolts === 4 ? 4 : 2} onChange={(e) => save({ bolts: Number(e.target.value) })}>
-          <option value={2}>2</option><option value={4}>4</option>
-        </select></div>
-      <div className="field"><label>קוטר בורג</label><BoltSelect testId="rs-bolt" d={rs.bolt.d} onChange={(x) => save({ bolt: { ...rs.bolt, d: x } })} /></div>
-    </>}
-    {det === 'weld' && <div className="hint">ה-RHS נחתך לפני הווב ומרותך בשטח בריתוך היקפי — ללא פחים וברגים.</div>}
+    <div className="field"><label>{det === 'fin' ? 'עובי פח ולשונית' : 'עובי פלטת קצה'}</label><NumField testId="rs-t" value={rs.plateT} suffix='מ"מ' onCommit={(v) => save({ plateT: Math.max(6, v) })} /></div>
+    <div className="field"><label>ברגים בכל קצה</label>
+      <select className="inp" data-testid="rs-nbolts" value={rs.bolts === 4 ? 4 : 2} onChange={(e) => save({ bolts: Number(e.target.value) })}>
+        <option value={2}>2</option><option value={4}>4</option>
+      </select></div>
+    <div className="field"><label>קוטר בורג</label><BoltSelect testId="rs-bolt" d={rs.bolt.d} onChange={(x) => save({ bolt: { ...rs.bolt, d: x } })} /></div>
     {(() => { const c = store.state.derived.connections.find((x) => /^C\.RS\d+\./.test(x.id)); return c ? <button className="btn small" data-testid="rs-wizard" onClick={() => store.set({ wizardSite: null, connWizard: c.id })}>אשף חיבורים ✎</button> : null; })()}
   </>;
 }
@@ -610,7 +607,7 @@ export function RafterStrutsEditor() {
         return (
           <div className="op-card" key={r.id} data-testid={`rs-row-${i}`}>
             <div className="row" style={{ justifyContent: 'space-between' }}><b>שורה {i + 1}</b>
-              <button className="icon-btn" title="מחיקת השורה" data-testid={`rs-del-${i}`} onClick={() => save({ rows: rs.rows.filter((x) => x.id !== r.id) })}><Icon name="x" /></button></div>
+              <button className="icon-btn" title="מחיקת השורה" data-testid={`rs-del-${i}`} onClick={() => store.execDelete(setBuilding({ bracing: { ...br, rafterStruts: { ...rs, rows: rs.rows.filter((x) => x.id !== r.id) } } }), 'שורת התמוכה נמחקה')}><Icon name="x" /></button></div>
             <div className="field"><label>מציר</label>
               <select className="inp" data-testid={`rs-from-${i}`} value={r.from} onChange={(e) => setRow(r.id, { from: e.target.value })}>{lines.map((l) => <option key={l.id} value={l.id} data-testid={`rs-from-opt-${l.label}`} data-line-label={l.label} title={`ציר ${l.label} (מזהה פנימי ${l.id})`}>ציר {l.label}</option>)}</select></div>
             <div className="field"><label>לכיוון ציר</label>

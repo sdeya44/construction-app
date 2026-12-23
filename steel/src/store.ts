@@ -1,11 +1,12 @@
 import { useSyncExternalStore } from 'react';
 import { History } from './commands/history';
-import { CommandError, type Command } from './commands/commands';
+import { CommandError, deleteMembers, type Command } from './commands/commands';
 import { generate } from './geometry/generate';
 import { newProject } from './model/defaults';
+import { loadNotices, strutConvertedCount, type LoadNotice } from './model/migrate';
 import type { DerivedModel, MemberKind, Project } from './model/types';
 import { saveProject } from './persist/idb';
-import { writeLinked } from './persist/fileLink';
+import { linkedName, writeLinked, type LinkResult } from './persist/fileLink';
 
 export type ViewName = 'iso' | 'front' | 'back' | 'left' | 'right' | 'top';
 export type Tool = 'select' | 'measure';
@@ -34,6 +35,8 @@ export interface AppState {
   tool: Tool;
   view: ViewState;
   toasts: Toast[];
+  /** T120: הכתיבה לקובץ המקושר נכשלה — באנר עד להצלחה / גיבוי / פרויקט אחר */
+  linkError?: { name: string } | null;
   saveState: 'saved' | 'dirty' | 'saving' | 'error';
   canUndo: boolean; canRedo: boolean;
   undoLabel?: string; redoLabel?: string;
@@ -82,6 +85,8 @@ export interface AppState {
   /** צביעת המודל: לפי סוג (רגיל) או לפי הערכת גדלים */
   colorMode: 'kind' | 'sizing';
   revision: number;
+  /** הודעות טעינה (שינויים שנעשו בפתיחת קובץ ישן) — נשארות עד סגירה ביד או טעינה אחרת */
+  notices?: string[];
 }
 
 type Listener = () => void;
@@ -139,20 +144,41 @@ class Store {
       return false;
     }
   }
+  /** T119: מחיקה — הודעת שחזור רק אם המודל באמת השתנה (נעילה / פקודה ריקה — בלי הודעה) */
+  execDelete(cmd: Command, what: string, kind: Toast['kind'] = 'info', extra = ''): boolean {
+    const before = this.history.current;
+    const ok = this.exec(cmd);
+    if (ok && this.history.current !== before) this.toast(kind, `${what} — לשחזור: Ctrl+Z${extra}`);
+    return ok;
+  }
+  /** מחיקת אלמנטים (מקש, לוח פקודות, תפריט הקשר, סרגל) */
+  deleteElements(ids: string[]): boolean {
+    const by = this.state.derived.byId;
+    if (!ids.length) return false;
+    const cols = ids.filter((x) => by.get(x)?.kind === 'column').length, rafs = ids.filter((x) => by.get(x)?.kind === 'rafter').length;
+    const main = cols || rafs ? ` (כולל ${[cols ? `${cols} עמודים` : '', rafs ? `${rafs} קורות גג` : ''].filter(Boolean).join(' ו-')})` : '';
+    return this.execDelete(deleteMembers(ids), ids.length === 1 ? `נמחק אלמנט אחד${main}` : `נמחקו ${ids.length} אלמנטים${main}`, main ? 'error' : 'info', ', או "שחזור" בסרגל הכלים');
+  }
   // 1.57: טרנזקציה של אשף (ראו History)
   txBegin() { this.history.txBegin(); this.set({ txSteps: 0 }); }
   txCommit(label: string) { this.history.txCommit(label); this.syncHistory(this.history.current); this.set({ txSteps: 0 }); }
   txCancel() { if (this.history.txCancel()) { this.syncHistory(this.history.current, true); this.toast('info', 'השינויים בוטלו'); } this.set({ txSteps: 0 }); }
   /** שחזור בתוך האשף — רק צעדים שבוצעו מאז שנפתח */
   txUndo() { if (this.history.txSteps > 0) this.undo(); }
-  undo() { const l = this.history.undo(); if (l) { this.syncHistory(this.history.current); this.toast('info', `בוטל: ${l}`); } }
+  undo() {
+    if (this.history.undoBlocked) { this.toast('info', 'המהדורה מאושרת; לשינוי יש לפתוח מהדורה חדשה.'); return; }
+    const l = this.history.undo(); if (l) { this.syncHistory(this.history.current); this.toast('info', `בוטל: ${l}`); }
+  }
   redo() { const l = this.history.redo(); if (l) { this.syncHistory(this.history.current); this.toast('info', `בוצע שוב: ${l}`); } }
 
   loadProject(p: Project, dirty = false) {
+    const found = loadNotices(p);
+    const save = dirty || found.length > 0; // המרה בטעינה נשמרת, כדי שלא תחזור
     this.history.reset(p);
-    this.set({ selection: [], hidden: [], isolated: null, measure: {} });
-    this.syncHistory(p, dirty);
-    if (!dirty) this.set({ saveState: 'saved' });
+    this.set({ selection: [], hidden: [], isolated: null, measure: {}, notices: [], ...(p.id !== this.state.project.id ? { linkError: null } : {}) });
+    this.syncHistory(p, save);
+    if (found.length) this.set({ notices: found.flatMap((n) => noticeText(n, this.state.derived.connections)) });
+    if (!save) this.set({ saveState: 'saved' });
   }
 
   /** גזירה מחדש של המודל (למשל אחרי ייבוא קטלוג חתכים) בלי לשנות היסטוריה. */
@@ -182,6 +208,16 @@ class Store {
     setTimeout(() => this.set({ toasts: this.state.toasts.filter((x) => x.id !== t.id) }), kind === 'error' ? 7000 : 3500);
   }
 
+  private linkSeq = 0;
+  private linkDone = 0;
+  nextLinkSeq() { return ++this.linkSeq; }
+  /** תוצאה של כתיבה ישנה שהסתיימה אחרי חדשה — לא דורסת */
+  linkResult(projectId: string, name: string | null, r: LinkResult, seq = this.nextLinkSeq()) {
+    if (seq < this.linkDone || r === 'none' || projectId !== this.state.project.id) return;
+    this.linkDone = seq;
+    this.set({ linkError: r === 'failed' && name ? { name } : null });
+  }
+
   private scheduleSave() {
     window.clearTimeout(this.saveTimer);
     this.saveTimer = window.setTimeout(() => void this.saveNow('שמירה אוטומטית'), 800);
@@ -192,7 +228,8 @@ class Store {
     const snap = this.state.project;
     try {
       await saveProject(snap, reason);
-      void writeLinked(snap);
+      const seq = this.nextLinkSeq();
+      void writeLinked(snap).then((r) => this.linkResult(snap.id, linkedName(snap.id), r, seq));
       // שינוי שנעשה בזמן השמירה — עדיין לא נשמר: נשארים "לא שמור" והשמירה המתוזמנת תשמור אותו
       if (this.state.project !== snap) { this.set({ saveState: 'dirty' }); this.scheduleSave(); return true; }
       this.set({ saveState: 'saved' });
@@ -203,6 +240,14 @@ class Store {
       return false;
     }
   }
+}
+
+function noticeText(n: LoadNotice, conns: DerivedModel['connections']): string[] {
+  if (n.code === 'STOCK_LENGTH') return ['אורך חומר הגלם בקובץ לא תקין — הוחלף בברירת המחדל (12 מ\').'];
+  if (n.code !== 'STRUT_WELD') return [];
+  const out = [`הומרו ${strutConvertedCount(n, conns)} חיבורי תמוכה מריתוך ישיר לפלטת קצה מוברגת.`];
+  if (n.newRevision) out.push(`החיבור השתנה — נפתחה מהדורה ${n.newRevision} בטיוטה ונדרש אישור מחדש. רשומת האישור הקודמת נשמרה.`);
+  return out;
 }
 
 export const store = new Store(newProject());

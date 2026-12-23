@@ -51,7 +51,7 @@ describe('תמוכות בין הקורות (1.40)', () => {
     const d2 = withStruts(40000);
     expect(d2.issues.some((i) => i.code === 'RS_OUT')).toBe(true);
   });
-  it('RS-5: פרט חיבור — פח + לשונית בחריץ, ריתוך ישיר, 4 ברגים בפלטת קצה; ללא התנגשויות', () => {
+  it('RS-5: פרט חיבור — פח + לשונית בחריץ, 4 ברגים בפלטת קצה; ללא התנגשויות', () => {
     const nb = defaultBuilding().frames.length - 1;
     const fin = withStruts(4000, undefined, undefined, { detail: 'fin' });
     const cf = fin.connections.filter((c) => c.id.startsWith('C.RS1.'));
@@ -60,10 +60,8 @@ describe('תמוכות בין הקורות (1.40)', () => {
     expect(cf.find((c) => c.members.length === 3)!.bolts.length).toBe(4); // 2 בכל צד, לא דרך הווב
     expect(fin.members.filter((m) => /^RS1\.\d+$/.test(m.id)).length).toBe(nb);
     expect(fin.issues.filter((i) => i.code === 'CLASH')).toEqual([]);
-    const w = withStruts(4000, undefined, undefined, { detail: 'weld' });
-    const cw = w.connections.filter((c) => c.id.startsWith('C.RS1.'));
-    expect(cw.every((c) => c.bolts.length === 0 && c.welds.every((x) => x.location === 'site'))).toBe(true);
-    expect(w.issues.filter((i) => i.code === 'CLASH')).toEqual([]);
+    // ביקורת T111: אין ריתוך שטח באף פרט תמוכה (פרט "ריתוך ישיר" הוסר)
+    for (const d of [fin, withStruts(4000)]) expect(d.connections.filter((c) => c.id.startsWith('C.RS1.')).flatMap((c) => c.welds).filter((x) => x.location === 'site')).toEqual([]);
     // RHS100 + M16: הפלטה נמוכה מכדי 2 ברגים בגובה — התראה ו-2 ברגים
     const e2 = withStruts(4000, undefined, undefined, { bolts: 4 });
     expect(e2.issues.some((i) => i.code === 'RS_BOLTS')).toBe(true);

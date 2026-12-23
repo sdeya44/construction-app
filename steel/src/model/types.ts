@@ -3,7 +3,7 @@ import type { Plane, Vec3 } from '../core/vec';
 import type { CustomSection } from './section';
 
 /** גרסת סכמת קובץ הפרויקט. כל שינוי שובר מחייב מיגרציה ב-model/migrate.ts */
-export const SCHEMA_VERSION = 8;
+export const SCHEMA_VERSION = 9;
 
 export type RoofType = 'gable' | 'mono';
 /** לאן מתייחסים גובהי העמודים/הרכס: פני עליון של קורת הגג (TOS) או ציר הקורה. */
@@ -152,18 +152,18 @@ export interface BracingParams {
 }
 
 /** שורת תמוכות בין הקורות: מיקום = מרחק אופקי מציר from לכיוון ציר toward; מפתחים חסר = כל המפתחים */
-export type RafterStrutDetail = 'endplate' | 'fin' | 'weld';
+export type RafterStrutDetail = 'endplate' | 'fin';
 export interface RafterStrutRow { id: string; from: string; toward: string; dist: Mm; bays?: number[]; profile?: string; detail?: RafterStrutDetail }
 export interface RafterStrutParams {
   rows: RafterStrutRow[];
   profile: string;
   /** פלטת קצה מרותכת לתמוכה (מסגריה), מוברגת לווב הקורה (שטח); בשני צדי הווב — אותם ברגים */
   plateT: Mm; bolt: BoltSpec;
-  /** endplate (ברירת מחדל): פלטת קצה מוברגת לווב · fin: פח מרותך לווב + לשונית בחריץ ה-RHS, מוברגים בחפיפה · weld: ריתוך ישיר לווב בשטח */
+  /** endplate (ברירת מחדל): פלטת קצה מוברגת לווב · fin: פח מרותך לווב + לשונית בחריץ ה-RHS, מוברגים בחפיפה */
   detail?: RafterStrutDetail;
   /** ברגים בכל קצה (2 / 4) */
   bolts?: number;
-  /** מנוע פרטי החיבור לווב (שלב D): 'recipe' = מתכונים מובנים (`strutFinRecipe`/`strutEndRecipe`/`strutWeldRecipe`) מחליפים את הקוד הישן בכל שלושת הפרטים (fin, endplate, weld); חסר/'legacy' = הקוד הישן */
+  /** מנוע פרטי החיבור לווב (שלב D): 'recipe' = מתכונים מובנים (`strutFinRecipe`/`strutEndRecipe`) מחליפים את הקוד הישן בשני הפרטים (fin, endplate); חסר/'legacy' = הקוד הישן */
   engine?: 'legacy' | 'recipe';
 }
 
@@ -866,6 +866,8 @@ export interface Connection {
   vents?: { memberId: string; p: Vec3; axis: Vec3; d: Mm }[];
   /** חריצי פח/לשונית בקצה פרופיל חלול (G12): נתון ייצור על האלמנט — לא חיתוך במוצק, לא נפלט כקונטור ל-NC1 (חריץ ידני, לא בלייזר) */
   slots?: SlotCut[];
+  /** תושבת תפר (T116): "<memberId>|<t>" של תפר הפטה שהתושבת מחברת */
+  spliceRef?: string;
   /** חורים ללא בורג (מוט עיגון עובר בפלטה ומרותך מעליה וכד') */
   holes?: { id: string; memberId: string; p: Vec3; axis: Vec3; d: Mm; slot?: Mm }[];
   /** פרט מותאם: מזהה הפרט ומפתח האתר */
@@ -966,13 +968,15 @@ export interface CustomDetail {
 /** ליט חומר: מספר היתך, תעודת מפעל (EN 10204 3.1), חתך וחומר. פלטות — החתך הוא `PL<עובי>` (למשל PL15) */
 export interface StockLot { id: string; heat: string; cert?: string; profile: string; material: string; note?: string }
 
+/** שמות סטטוס התפר — מקור אחד לכל התצוגות */
+export const SPLICE_STATUS_HE: Record<SpliceInfo['status'], string> = { 'requires-design': 'דורש תכנון', bolted: 'מוברג', welded: 'מרותך במסגריה' };
 export interface SpliceInfo {
   id: string;
   memberId: string;
   t: Mm;
   p: Vec3;
-  /** requires-design: מיקום בלבד; bolted: חיבור המשך מוברג שנבנה (פטות) */
-  status: 'requires-design' | 'bolted';
+  /** requires-design: מיקום בלבד; bolted: חיבור המשך מוברג שנבנה (גם תושבת תפר); welded: חיבור מרותך במסגריה */
+  status: 'requires-design' | 'bolted' | 'welded';
   connId?: string;
 }
 

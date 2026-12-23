@@ -5,7 +5,9 @@ import { generate } from '../src/geometry/generate';
 import { defaultKneeBraces } from '../src/geometry/knee';
 import { CONN_REPORT_NOTE, connReportTable, issuesOfConn } from '../src/fab/connReport';
 import { toCsv } from '../src/fab/export';
-import type { Project } from '../src/model/types';
+import { defaultRafterStruts } from '../src/geometry/rafterStruts';
+import { buildDetail, detailPresets, findSite } from '../src/geometry/detail';
+import type { CustomDetail, Project } from '../src/model/types';
 
 const LABELS: Record<string, string> = { eave: 'עמוד-קורה', knee: 'אלכסון עמוד-קורה', base: 'פלטת בסיס' };
 const proj = (mut?: (b: ReturnType<typeof defaultBuilding>) => void): Project => {
@@ -70,4 +72,82 @@ describe('CRPT-01 דוח התאמה לכל חיבור', () => {
     expect(Number(r[7])).toBeGreaterThanOrEqual(1);
     expect(r[10]).toBe('יש שגיאות — לתקן לפני ייצור');
   });
+});
+
+describe('CRPT-02..04 אזהרה מוסתרת מופיעה בדוח (ביקורת T113)', () => {
+  const rowOf = (t: ReturnType<typeof connReportTable>, c: { label: string; id: string }) => t.rows.find((x) => x[0] === (c.label || c.id))!;
+  it('CRPT-02: חיבור עם אזהרה אחת מוסתרת — מסומנת, נספרת, והתוצאה "לבדיקה"', () => {
+    const p = proj(); const d = generate(p);
+    const c = d.connections[0]!;
+    const hidden = { code: 'AUDIT_BOLT', severity: 'warning' as const, elementId: c.id, message: `${c.label}: בדיקה מוסתרת` };
+    const r = rowOf(connReportTable(p, { ...d, issues: [], hiddenIssues: [hidden] }, LABELS), c);
+    expect(Number(r[8])).toBe(1);
+    expect(String(r[9])).toBe(`אזהרה (מוסתרת): ${hidden.message}`);
+    expect(r[10]).toBe('יש אזהרות — לבדיקה');
+  });
+  it('CRPT-03: הסתרה לפי סוג — כל חיבור שנוגע בדבר מסומן', () => {
+    const p = proj((b) => { b.columnProfile = 'HEB240'; });
+    const d0 = generate(p);
+    const warn = d0.issues.find((i) => i.severity === 'warning' && d0.connections.some((c) => issuesOfConn(c, [i]).length))!;
+    expect(warn).toBeTruthy();
+    const q = { ...p, dismissedIssues: [`${warn.code}|*`] };
+    const d = generate(q);
+    const hit = d.connections.filter((c) => issuesOfConn(c, d.hiddenIssues ?? []).length);
+    expect(hit.length).toBeGreaterThan(0);
+    const t = connReportTable(q, d, LABELS);
+    for (const c of hit) {
+      const r = rowOf(t, c);
+      expect(String(r[9])).toContain('אזהרה (מוסתרת)');
+      expect(r[10]).not.toBe('אין ממצאים בבדיקות הגיאומטריה');
+    }
+  });
+  it('CRPT-04: חיבור בלי אזהרות — ללא שינוי; רשימת הממשק (d.issues) לא משתנה', () => {
+    const p = proj(); const d = generate(p);
+    const c = d.connections[0]!;
+    const issues = [...d.issues];
+    const r = rowOf(connReportTable(p, { ...d, issues: [], hiddenIssues: [] }, LABELS), c);
+    expect(r[9]).toBe('—');
+    expect(r[10]).toBe('אין ממצאים בבדיקות הגיאומטריה');
+    connReportTable(p, d, LABELS);
+    expect(d.issues).toEqual(issues);
+  });
+});
+
+describe('CRPT-05 אזהרות תמוכה בין קורות משויכות לחיבורים שלהן', () => {
+  const struts = (profile: string, detail: 'endplate' | 'fin') => proj((b) => {
+    b.bracing.rafterStruts = { ...defaultRafterStruts(), detail, profile, bolts: 4, rows: [{ id: 'r1', from: 'L', toward: 'R', dist: 4000 }] } as typeof b.bracing.rafterStruts;
+  });
+  for (const [code, prof, detail] of [['RS_BOLTS', 'RHS80x80x4', 'endplate'], ['RS_DEEP', 'RHS300x300x10', 'endplate'], ['RS_FIN_H', 'RHS300x300x10', 'fin']] as const) {
+    it(`${code}: הודעה אחת במודל, מופיעה בכל חיבורי השורה והם "לבדיקה"`, () => {
+      const p = struts(prof, detail), d = generate(p);
+      const is = d.issues.filter((i) => i.code === code);
+      expect(is).toHaveLength(1);
+      expect(is[0]!.elementId).toBe('RS1'); // מפתח ההסתרה לא השתנה
+      const cs = d.connections.filter((c) => c.id.startsWith('C.RS1.'));
+      expect(cs.length).toBeGreaterThan(1);
+      expect([...is[0]!.relatedIds!].sort()).toEqual(cs.map((c) => c.id).sort());
+      const rows = connReportTable(p, d, LABELS).rows;
+      for (const c of cs) {
+        expect(issuesOfConn(c, d.issues)).toContain(is[0]);
+        const r = rows.find((x) => x[0] === c.label)!;
+        expect(r[9]).toContain(is[0]!.message);
+        expect(r[10]).toBe('יש אזהרות — לבדיקה');
+      }
+      // חיבור אחר לא מקבל אותה
+      expect(d.connections.filter((c) => !c.id.startsWith('C.RS1.')).some((c) => issuesOfConn(c, is).length)).toBe(false);
+    });
+  }
+});
+
+describe('CDSW-01 ריתוך בשטח בפרט מהסטודיו — אזהרה בכל סוג ריתוך', () => {
+  const build = (mut: (w: { site?: boolean; len?: string }) => void) => {
+    const d = generate(proj()), m = d.members.find((x) => x.id.startsWith('KB.'))!, s = findSite(d.members, m, 'start')!;
+    const det = structuredClone(detailPresets().find((x) => x.id === 'preset-flange')!) as CustomDetail; det.id = 'cd-test';
+    for (const o of det.ops) if (o.k === 'weld') mut(o as { site?: boolean; len?: string });
+    const r = buildDetail(s, det); expect(r.errors).toEqual({});
+    return { n: r.issues.filter((i) => i.code === 'CD_SITE_WELD').length, site: r.conn.welds.filter((w) => w.location === 'site').length };
+  };
+  it('תפר אוטומטי (ברירת המחדל) בשטח — אזהרה אחת', () => { const r = build((w) => { w.site = true; }); expect(r.site).toBeGreaterThan(0); expect(r.n).toBe(1); });
+  it('אורך מפורש בשטח — אזהרה אחת', () => expect(build((w) => { w.site = true; w.len = '200'; }).n).toBe(1));
+  it('ריתוך במסגרייה — בלי אזהרה', () => expect(build((w) => { w.site = false; }).n).toBe(0));
 });

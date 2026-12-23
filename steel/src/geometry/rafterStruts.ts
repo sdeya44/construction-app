@@ -4,7 +4,7 @@ import type { BoltInfo, BuildingParams, Connection, Member, RafterStrutDetail, R
 import { finJoint } from './finJoint';
 import { zAt, type SectionTopology } from '../model/section';
 import { makeBolt } from './connections';
-import { STRUT_END_RECIPE_ID, STRUT_FIN_RECIPE_ID, STRUT_WELD_RECIPE_ID } from './convRecipes';
+import { STRUT_END_RECIPE_ID, STRUT_FIN_RECIPE_ID } from './convRecipes';
 
 export function defaultRafterStruts(): RafterStrutParams {
   return { rows: [], profile: 'RHS100x100x5', plateT: 10, bolt: { d: 16, grade: '8.8', standard: 'ISO 4017', clearance: 2 } };
@@ -13,13 +13,13 @@ export function defaultRafterStruts(): RafterStrutParams {
 /** מיקום שורת תמוכות: x בחתך, המישור שעליו היא יושבת, המפתחים, החתך והפרט */
 export interface StrutLine { idx: number; id: string; x: number; plane: string; bays: number[]; profile: string; detail: RafterStrutDetail; label: string }
 
-export const STRUT_DETAIL_HE: Record<RafterStrutDetail, string> = { endplate: 'פלטת קצה מוברגת לווב הקורה', fin: 'פח מרותך לווב + לשונית בחריץ ה-RHS (מוברג)', weld: 'ריתוך ישיר לווב הקורה (שטח)' };
+export const STRUT_DETAIL_HE: Record<RafterStrutDetail, string> = { endplate: 'פלטת קצה מוברגת לווב הקורה', fin: 'פח מרותך לווב + לשונית בחריץ ה-RHS (מוברג)' };
 
 const strutEdge = (rs: RafterStrutParams) => Math.max(30, Math.ceil(1.5 * (rs.bolt.d + rs.bolt.clearance)));
 /** חצי רוחב אזור החיבור על ווב הקורה לאורך השיפוע (מרווח קושרות הגג מהתמוכה) */
 export function strutPlateHalf(rs: RafterStrutParams, profile: string, detail: RafterStrutDetail = rs.detail ?? 'endplate'): number {
   const pr = tryProfile(profile) ?? getProfile('RHS100x100x5');
-  return detail === 'endplate' ? pr.props.b / 2 + 2 * strutEdge(rs) : pr.props.b / 2 + 25;
+  return detail === 'fin' ? pr.props.b / 2 + 25 : pr.props.b / 2 + 2 * strutEdge(rs);
 }
 
 /** פתרון שורות התמוכה למיקומים בחתך. שורה שלא נופלת על מישור גג — התראה */
@@ -52,15 +52,14 @@ function strutRecipe(rs: RafterStrutParams, detail: RafterStrutDetail, strutFam:
     const siteParams = Object.fromEntries(sites.map((q) => [q.key, { bld: q === lo ? 1 : 0, prt: sites.length > 1 ? 1 : 0 }]));
     return { recipe: { id: STRUT_END_RECIPE_ID, params: { d: rs.bolt.d, nb: nBolts, ft: tp }, sites: keys, siteParams, ...(hi ? { pairs: { [lo.key]: hi.key } } : {}) } };
   }
-  if (detail === 'weld' && rs.engine === 'recipe') return { recipe: { id: STRUT_WELD_RECIPE_ID, params: {}, sites: keys } };
   return {};
 }
 
 /**
  * תמוכות בין הקורות: RHS לאורך המבנה בין קורות גג סמוכות, באמצע גובה הקורה. פרט החיבור לווב הקורה:
  *  endplate — פלטת קצה מרותכת לתמוכה (מסגריה), מוברגת לווב (שטח), ברגים מחוץ לחתך; משני צדי קורה — אותם ברגים דרך הווב;
- *  fin — פח מרותך לווב (מסגריה) + לשונית בחריץ ה-RHS, מוברגים בחפיפה בשטח (כמו פרט האלכסון עמוד-קורה);
- *  weld — ה-RHS מרותך ישירות לווב בשטח (ריתוך היקפי), ללא פחים.
+ *  fin — פח מרותך לווב (מסגריה) + לשונית בחריץ ה-RHS, מוברגים בחפיפה בשטח (כמו פרט האלכסון עמוד-קורה).
+ * כל החיבורים מוברגים בשטח: אין ריתוך שטח (גלוון).
  */
 export function buildRafterStruts(b: BuildingParams, topo: SectionTopology, profOf?: (id: string) => string | undefined): { members: Member[]; connections: Connection[]; issues: ValidationIssue[] } {
   const out = { members: [] as Member[], connections: [] as Connection[], issues: [] as ValidationIssue[] };
@@ -92,29 +91,30 @@ export function buildRafterStruts(b: BuildingParams, topo: SectionTopology, prof
       if (!left && !right) continue;
       const f = frames[fi], r = rafOf(f.id);
       if (!r) continue;
+      const cid = `C.${tag}.${f.id}`;
+      /** הודעה אחת לכל שורת תמוכות (elementId = tag); `relatedIds` = החיבורים שבהם היא מתקיימת — כך היא משויכת בדוח החיבורים */
+      const flag = (q: ValidationIssue) => {
+        const old = out.issues.find((i) => i.code === q.code && i.elementId === tag);
+        if (!old) out.issues.push({ ...q, elementId: tag, relatedIds: [cid] });
+        else if (!old.relatedIds!.includes(cid)) old.relatedIds!.push(cid);
+      };
       const tw = r.pr.dims.tw ?? r.pr.dims.t ?? 6;
       const clear = r.pr.props.h - 2 * (r.pr.dims.tf ?? 8) - 2 * (r.pr.dims.r ?? 0);
-      if (sh > clear - 4 && !out.issues.some((i) => i.code === 'RS_DEEP' && i.elementId === tag)) out.issues.push({ code: 'RS_DEEP', severity: 'warning', elementId: tag, message: `תמוכה בין קורות ${sl.label}: גובה ${sl.profile} (${sh}) גדול מגובה הווב הפנוי בקורה (${Math.round(clear)}) — לבחור חתך נמוך יותר` });
+      if (sh > clear - 4) flag({ code: 'RS_DEEP', severity: 'warning', message: `תמוכה בין קורות ${sl.label}: גובה ${sl.profile} (${sh}) גדול מגובה הווב הפנוי בקורה (${Math.round(clear)}) — לבחור חתך נמוך יותר` });
       const C = center(f.id, f.y);
-      const cid = `C.${tag}.${f.id}`;
       const sgnF = fi + 1 < frames.length ? Math.sign(frames[fi + 1].y - f.y) || 1 : Math.sign(f.y - frames[fi - 1].y) || 1;
       const sides: { bay: number; s: number; k: 0 | 1 }[] = [];
       if (left) sides.push({ bay: fi - 1, s: -sgnF, k: 1 });
       if (right) sides.push({ bay: fi, s: sgnF, k: 0 });
       const parts: string[] = [], welds: WeldInfo[] = [], bolts: BoltInfo[] = [], slotCuts: SlotCut[] = [];
       const face = (s: number) => v3(C.x, f.y + s * tw / 2, C.z);
-      if (sl.detail === 'weld') {
-        for (const sd of sides) {
-          setEnd(sd.bay, sd.k, add(face(sd.s), scale(Y, sd.s * 1)));
-          welds.push({ id: `${cid}.W${welds.length + 1}`, connId: cid, type: 'fillet', a: Math.max(4, Math.min(6, Math.round((sp.dims.t ?? 5)))), length: 2 * (sb + sh), location: 'site', between: [r.id, sid(sd.bay)], from: add(face(sd.s), scale(dir, -sb / 2)), to: add(face(sd.s), scale(dir, sb / 2)) });
-        }
-      } else if (sl.detail === 'fin') {
+      if (sl.detail === 'fin') {
         for (const sd of sides) {
           const j = finJoint({ cid, tag: sd.s > 0 ? 'A' : 'B', desc: 'תמוכה בין קורות', hostId: r.id, memberId: sid(sd.bay), P: face(sd.s), n: scale(Y, sd.s), d: scale(Y, sd.s), pn: dir, side: 1, prof: sp, profile: sl.profile, finT: tp, tongueT: tp, bolt: rs.bolt, bolts: nBolts, weldSize: 5, mat });
           out.members.push(...j.members); slotCuts.push(...j.slots); bolts.push(...j.bolts); welds.push(...j.welds); parts.push(...j.parts.filter((x) => !j.bolts.some((bo) => bo.id === x)));
-          for (const q of j.issues) if (!out.issues.some((i) => i.code === q.code && i.elementId === tag)) out.issues.push({ ...q, elementId: tag });
+          for (const q of j.issues) flag(q);
           setEnd(sd.bay, sd.k, j.start);
-          if (j.finW > clear - 4 && !out.issues.some((i) => i.code === 'RS_FIN_H' && i.elementId === tag)) out.issues.push({ code: 'RS_FIN_H', severity: 'warning', elementId: tag, message: `תמוכה בין קורות ${sl.label}: רוחב הפח (${j.finW}) גדול מגובה הווב הפנוי (${Math.round(clear)}) — לבחור RHS נמוך יותר או פלטת קצה` });
+          if (j.finW > clear - 4) flag({ code: 'RS_FIN_H', severity: 'warning', message: `תמוכה בין קורות ${sl.label}: רוחב הפח (${j.finW}) גדול מגובה הווב הפנוי (${Math.round(clear)}) — לבחור RHS נמוך יותר או פלטת קצה` });
         }
       } else {
         const Hp = Math.max(60, Math.min(sh, Math.floor(clear / 5) * 5));
@@ -133,7 +133,7 @@ export function buildRafterStruts(b: BuildingParams, topo: SectionTopology, prof
         const yHead = f.y + sMin * (tw / 2 + tp);
         const grip = tw + tp * sides.length;
         const four = nBolts === 4 && Hp - 2 * e >= 2.4 * d0 - 0.01;
-        if (nBolts === 4 && !four && !out.issues.some((i) => i.code === 'RS_BOLTS' && i.elementId === tag)) out.issues.push({ code: 'RS_BOLTS', severity: 'warning', elementId: tag, message: `תמוכה בין קורות ${sl.label}: הפלטה נמוכה מכדי 2 ברגים בגובה — 2 ברגים בלבד` });
+        if (nBolts === 4 && !four) flag({ code: 'RS_BOLTS', severity: 'warning', message: `תמוכה בין קורות ${sl.label}: הפלטה נמוכה מכדי 2 ברגים בגובה — 2 ברגים בלבד` });
         const pts = (four ? [-1, 1].flatMap((kw) => [-1, 1].map((kn) => [kw, kn * (Hp / 2 - e)])) : [-1, 1].map((kw) => [kw, 0])) as [number, number][];
         pts.forEach(([kw, dn], i) => {
           const at = add(add(v3(C.x, yHead, C.z), scale(dir, kw * (sb / 2 + e))), scale(n, dn));

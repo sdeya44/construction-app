@@ -8,6 +8,7 @@ import { uid } from '../core/ids';
 import { applyDetail, applyFamilyDefault, ASSIGN_SOURCE_HE, candidates, familyOf, resolveAssignment, customParamDefs, detailInfo, readCurrent, resolveAssignmentFor, situationOf, type ConnFamily, type ConnPreset, type ParamDef, type Params } from '../model/connRegistry';
 import type { CustomDetail, DerivedModel, Project } from '../model/types';
 import { builtinStartDraft } from './studioStart';
+import { convertStrutPresets } from '../model/migrate';
 import { Dialog } from './Dialogs';
 import { PIC } from './DetailPicker';
 import { pickFile } from '../persist/files';
@@ -261,7 +262,8 @@ export function ConnLibrary() {
   const lib = p.connLibrary ?? [];
   const close = () => store.set({ connLibraryOpen: false });
   const FAM = FAM_HE;
-  const setLib = (l: ConnPreset[], label: string, extra?: (pp: Project) => Project) => store.exec({ label, run: (pp) => { const n = { ...pp, connLibrary: l }; return extra ? extra(n) : n; } });
+  const libCmd = (l: ConnPreset[], label: string, extra?: (pp: Project) => Project) => ({ label, run: (pp: Project) => { const n = { ...pp, connLibrary: l }; return extra ? extra(n) : n; } });
+  const setLib = (l: ConnPreset[], label: string) => store.exec(libCmd(l, label));
   // שלב 5: ★ + החלה על כל החיבורים של המשפחה, בכל מצב שבו ההגדרה מתאימה (תיקון: בעבר משפחות שאינן אלכסון/תמוכה/בסיס הוחלו על מצב של בסיס)
   const makeDefault = (x: ConnPreset) => applyDefault(p, d, x.id, true);
   const exportLib = () => {
@@ -272,7 +274,7 @@ export function ConnLibrary() {
     const f = await pickFile('.json'); if (!f) return;
     try {
       const j = JSON.parse(await f.text());
-      const add: ConnPreset[] = (j.presets ?? []).filter((x: ConnPreset) => x && detailInfo(p, x.detail));
+      const add: ConnPreset[] = convertStrutPresets((j.presets ?? []).filter(Boolean) as ConnPreset[], p.customDetails ?? []).filter((x) => detailInfo(p, x.detail));
       setLib([...lib, ...add.map((x) => ({ ...x, id: uid('CP') }))], `ייבוא ${add.length} הגדרות חיבור`);
     } catch { store.toast('error', 'קובץ לא תקין'); }
   };
@@ -297,7 +299,7 @@ export function ConnLibrary() {
               <div className="row" style={{ gap: 4 }}>
                 {!isDef && <button className="btn small" data-testid={`lib-def-${x.id}`} onClick={() => makeDefault(x)}>קבע כברירת מחדל</button>}
                 <button className="btn small" onClick={() => setLib([...lib, { ...x, id: uid('CP'), name: `${x.name} (עותק)` }], 'שכפול הגדרה')}>שכפל</button>
-                <button className="btn small" data-testid={`lib-del-${x.id}`} onClick={() => setLib(lib.filter((q) => q.id !== x.id), 'מחיקת הגדרה', (pp) => ({ ...pp, connDefaults: Object.fromEntries(Object.entries(pp.connDefaults ?? {}).filter(([, v]) => v !== x.id)) }))}>מחק</button>
+                <button className="btn small" data-testid={`lib-del-${x.id}`} onClick={() => store.execDelete(libCmd(lib.filter((q) => q.id !== x.id), 'מחיקת הגדרה', (pp) => ({ ...pp, connDefaults: Object.fromEntries(Object.entries(pp.connDefaults ?? {}).filter(([, v]) => v !== x.id)) })), 'ההגדרה השמורה נמחקה')}>מחק</button>
               </div>
             </div>); })}
         </div>;

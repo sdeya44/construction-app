@@ -254,7 +254,7 @@ export function TransferPanel({ onPick, picked }: { onPick?: (ids: string[]) => 
           return <div key={t.id} className={`sum-row${picked?.length === 1 && picked[0] === t.id ? ' on' : ''}`} data-testid={`tb-row-${t.id}`} onClick={() => (onPick ? onPick([t.id]) : setEdit({ ids: [t.id], title: `ציר ${lab(t.lineId)} · ${frameNo(t.from)}↔${frameNo(t.to)}` }))}>
             <span>{lab(t.lineId)} {frameNo(t.from)}↔{frameNo(t.to)} <span className="k">({t.removed.length} עמוד{t.removed.length > 1 ? 'ים' : ''} מבוטל{t.removed.length > 1 ? 'ים' : ''})</span></span>
             <span className="k">{spanOf(t).toFixed(2)} מ'{u ? ` · ${u.util.toFixed(2)}` : ''}</span>
-            <button className="link-btn" data-testid={`tb-restore-${t.id}`} onClick={(e) => { e.stopPropagation(); set(list.filter((x) => x.id !== t.id)); }}>החזר עמודים</button>
+            <button className="link-btn" data-testid={`tb-restore-${t.id}`} onClick={(e) => { e.stopPropagation(); store.execDelete(setTransfers(list.filter((x) => x.id !== t.id)), 'הקורה הנושאת נמחקה והעמודים הוחזרו'); }}>החזר עמודים</button>
           </div>;
         }} />
       </>}

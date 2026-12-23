@@ -10,7 +10,7 @@ import type { DerivedModel, FabPart, Member, MemberKind, Project } from '../mode
 export interface Hole { t: number; c: number; c2?: number; d: number; face: 'web' | 'flange' | 'section'; boltId: string; /** חור אובלי: אורך כולל לאורך ציר החלק */ slot?: number }
 
 /** חריץ בקצה חלק פרופיל חלול (G12), בקואורדינטות החלק: פתח ב-t0, תחתית ב-t1, מרכז הרוחב c על ציר `view` ('u'/'v'), רוחב w. נתון ייצור — לא קונטור ב-NC1. */
-export interface PartSlot { view: 'u' | 'v'; t0: number; t1: number; c: number; w: number }
+export interface PartSlot { view: 'u' | 'v'; t0: number; t1: number; c: number; w: number; /** צלע הייחוס (הצלע התחתונה במבט) באותה קואורדינטה כמו c */ ref: number }
 
 export interface MarkedPart extends FabPart {
   mark: string;
@@ -182,13 +182,15 @@ export function ventHoles(m: Member, d: DerivedModel): VentHole[] {
 export function memberSlots(m: Member, d: DerivedModel): PartSlot[] {
   const f = localFrame(m);
   const out: PartSlot[] = [];
+  let lo: { u: number; v: number } | null = null; // צלעות החתך, כולל היסט העוגן
+  const low = () => { if (!lo) { const s = memberSolid(m, []), o = getProfile(m.profile).outline.outer; lo = { u: Math.min(...o.map((q) => q.u)) + s.du, v: Math.min(...o.map((q) => q.v)) + s.dv }; } return lo; };
   for (const c of d.connections) for (const sl of c.slots ?? []) {
     if (sl.memberId !== m.id) continue;
     const r = sub(sl.p, m.start), dt = dot(sl.axis, f.ex);
     if (Math.abs(dt) < 0.9) continue; // החריץ אינו לאורך הציר
     const view: 'u' | 'v' = Math.abs(dot(sl.nrm, f.u)) >= Math.abs(dot(sl.nrm, f.v)) ? 'u' : 'v';
     const t0 = dot(r, f.ex);
-    out.push({ view, t0, t1: t0 + Math.sign(dt) * sl.L, c: view === 'u' ? dot(r, f.u) : dot(r, f.v), w: sl.w });
+    out.push({ view, t0, t1: t0 + Math.sign(dt) * sl.L, c: view === 'u' ? dot(r, f.u) : dot(r, f.v), w: sl.w, ref: low()[view] });
   }
   return out.sort((a, b) => a.t0 - b.t0 || a.c - b.c);
 }

@@ -9,19 +9,22 @@ export interface Table { name: string; headers: string[]; rows: (string | number
 
 /** טבלאות כתב כמויות לייצוא. */
 export function bomTables(bom: Bom, plans: CutPlan[]): Table[] {
+  // T118: מידות החריצים של כל סימון שבמוט
+  const bySlot = new Map(bom.parts.filter((r) => r.slots).map((r) => [r.mark, r.slots]));
+  const slotsFor = (marks: string[]) => [...new Set(marks)].filter((m) => bySlot.has(m)).map((m) => `${m}: ${bySlot.get(m)}`).join(' | ');
   const f1 = (n: number) => Math.round(n * 10) / 10;
   return [
     { name: 'חתכים', headers: ['חתך', 'חומר', 'חלקים', 'אורך כולל (מ\')', 'משקל (ק"ג)'], rows: bom.profiles.map((r) => [r.profile, r.material, r.count, f1(r.length / 1000), f1(r.weight)]) },
-    { name: 'חלקים', headers: ['סימון', 'תיאור', 'חתך', 'חומר', 'אורך (מ"מ)', 'כמות', 'משקל יח\' (ק"ג)', 'משקל (ק"ג)', 'חורים', 'סטטוס סימון'], rows: bom.parts.map((r) => [r.mark, r.desc, r.profile, r.material, Math.round(r.length), r.qty, f1(r.unitWeight), f1(r.weight), r.holes, r.provisional ? 'זמני' : 'ממוספר']) },
+    { name: 'חלקים', headers: ['סימון', 'תיאור', 'חתך', 'חומר', 'אורך (מ"מ)', 'כמות', 'משקל יח\' (ק"ג)', 'משקל (ק"ג)', 'חורים', 'סטטוס סימון', 'חריצים'], rows: bom.parts.map((r) => [r.mark, r.desc, r.profile, r.material, Math.round(r.length), r.qty, f1(r.unitWeight), f1(r.weight), r.holes, r.provisional ? 'זמני' : 'ממוספר', r.slots]) },
     { name: 'מכלולים', headers: ['סימון', 'חלק ראשי', 'כמות', 'חלקים במכלול', 'משקל יח\' (ק"ג)', 'משקל (ק"ג)'], rows: bom.assemblies.map((r) => [r.mark, r.main, r.qty, r.parts, f1(r.unitWeight), f1(r.weight)]) },
     { name: 'ברגים', headers: ['תיאור', 'קוטר', 'אורך', 'דרגה', 'תקן', 'מקום', 'כמות', 'אומים', 'דיסקיות'], rows: bom.bolts.map((r) => [r.desc, r.d, r.length, r.grade, r.standard, r.location === 'site' ? 'שטח' : 'מסגריה', r.qty, r.nuts, r.washers]) },
     { name: 'ריתוכים', headers: ['a (מ"מ)', 'מקום', 'מספר', 'אורך כולל (מ\')'], rows: bom.welds.map((r) => [r.a, r.location === 'site' ? 'שטח' : 'מסגריה', r.count, f1(r.length / 1000)]) },
     {
-      name: 'חיתוך', headers: ['חתך', 'חומר', 'מוט', 'אורך מוט', 'חלקים', 'שארית (מ"מ)'],
+      name: 'חיתוך', headers: ['חתך', 'חומר', 'מוט', 'אורך מוט', 'חלקים', 'שארית (מ"מ)', 'חריצים'],
       rows: plans.flatMap((p) => [
-        ...p.bars.map((b, i) => [p.profile, p.material, i + 1, b.stock, b.cuts.map((c) => `${c.mark}:${Math.round(c.length)}`).join(' + '), Math.round(b.waste)]),
-        ...p.tooLong.map((t) => [p.profile, p.material, '—', 'ארוך מהמלאי', `${t.mark}:${Math.round(t.length)}`, '']),
-        [p.profile, p.material, 'סיכום', `${p.bars.length} מוטות`, `ניצולת ${(p.utilization * 100).toFixed(1)}%`, Math.round(p.waste)],
+        ...p.bars.map((b, i) => [p.profile, p.material, i + 1, b.stock, b.cuts.map((c) => `${c.mark}:${Math.round(c.length)}`).join(' + '), Math.round(b.waste), slotsFor(b.cuts.map((c) => c.mark))]),
+        ...p.tooLong.map((t) => [p.profile, p.material, '—', 'ארוך מהמלאי', `${t.mark}:${Math.round(t.length)}`, '', slotsFor([t.mark])]),
+        [p.profile, p.material, 'סיכום', `${p.bars.length} מוטות`, `ניצולת ${(p.utilization * 100).toFixed(1)}%`, Math.round(p.waste), ''],
       ]),
     },
     orderTable(bom, plans),

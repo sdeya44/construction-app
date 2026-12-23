@@ -605,7 +605,7 @@ export class Viewport {
       g.setAttribute('position', new THREE.Float32BufferAttribute(wp, 3));
       this.helpers.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0xe8730c })));
     }
-    // חיבורי המשך: סמן בכל מיקום, מסומן "דורש תכנון"
+    // חיבורי המשך: סמן בכל מיקום (הסטטוס — בפאנל ובתוכנית הגג)
     if (s.view.dims) for (const sp of d.splices) {
       this.labels.push({ p: new THREE.Vector3(sp.p.x, sp.p.y, sp.p.z), text: '◇', cls: 'splice' });
     }

@@ -255,10 +255,10 @@ export function RoofPanel({ section }: { section?: RoofSection } = {}) {
       </div>
       <div className="row">
         <button className="btn" data-testid="propose-purlin-splices" onClick={() => exec(proposeSplicesFor(purlins.map((m) => m.id)))}>הצעת חיבורי המשך לכל הפטות</button>
-        <button className="btn" disabled={!nSpl} onClick={() => exec({
+        <button className="btn" disabled={!nSpl} onClick={() => store.execDelete({
           label: 'ניקוי חיבורי המשך בפטות',
           run: (pp) => ({ ...structuredClone(pp), splices: Object.fromEntries(Object.entries(pp.splices).filter(([k]) => !k.startsWith('PL.'))) }),
-        })}>ניקוי</button>
+        }, 'חיבורי ההמשך בפטות נמחקו')}>ניקוי</button>
       </div>
       <div className="hint">חיבורי המשך בפטות: <b data-testid="purlin-splice-count">{nSpl}</b></div>
       </>}
