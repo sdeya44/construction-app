@@ -895,7 +895,7 @@ function buildSheetOn(def: DrawingDef, p: Project, d: DerivedModel, fab: Fabrica
         for (let i = 1; i < chY.length; i++) dv.dim({ x: pb.x1, y: chY[i - 1] }, { x: pb.x1, y: chY[i] }, { x: 0, y: 1 }, -7);
         dv.dim({ x: pb.x1, y: pb.y0 }, { x: pb.x1, y: pb.y1 }, { x: 0, y: 1 }, -13);
         sh.ents.push({ k: 'text', p: { x: (det.x0 + det.x1) / 2, y: det.y1 - 4 }, s: `פרט פלטת בסיס טיפוסי  1:${sc}`, h: 2.8, align: 'center', layer: 'TEXT', bold: true });
-        sh.ents.push({ k: 'text', p: { x: (det.x0 + det.x1) / 2, y: det.y0 + 3 }, s: `${an.length} × ${c0.bolts.length ? 'M' : 'Φ'}${dia} — ${pm.partDesc ?? pm.profile}`, h: 2.5, align: 'center', layer: 'TEXT' });
+        sh.ents.push({ k: 'text', p: { x: (det.x0 + det.x1) / 2, y: det.y0 + 3 }, s: `${an.length} × ${c0.bolts.length ? 'M' : 'Ø'}${dia} — ${pm.partDesc ?? pm.profile}`, h: 2.5, align: 'center', layer: 'TEXT' });
       }
       // טבלת פלטות ועוגנים
       const groups = new Map<string, { mk: string; n: number; plate: string; anchors: number; dia: string; len: string }>();
@@ -903,7 +903,7 @@ function buildSheetOn(def: DrawingDef, p: Project, d: DerivedModel, fab: Fabrica
         const pl = plateOf(c); if (!pl) continue;
         const anc = c.parts.map((id) => d.byId.get(id)).filter((m): m is Member => !!m && m.kind === 'anchor');
         const an = anchorsOf(c);
-        const dia = c.bolts[0] ? `M${c.bolts[0].d}` : anc[0] ? `Φ${anc[0].profile.replace(/\D/g, '')}` : '—';
+        const dia = c.bolts[0] ? `M${c.bolts[0].d}` : anc[0] ? `Ø${anc[0].profile.replace(/\D/g, '')}` : '—';
         const len = c.bolts[0] ? String(Math.round(c.bolts[0].length)) : anc[0] ? String(Math.round(Math.abs(anc[0].start.z - anc[0].end.z))) : '—';
         const key = `${pl.partDesc ?? pl.profile}|${an.length}|${dia}|${len}`;
         const g = groups.get(key) ?? { mk: asmOf(pl.id) || '—', n: 0, plate: (pl.partDesc ?? pl.profile).replace(/^פלט(ה|ת) (בסיס |מבוטנת )?/, ''), anchors: an.length, dia, len };
@@ -1234,6 +1234,8 @@ function buildSheetOn(def: DrawingDef, p: Project, d: DerivedModel, fab: Fabrica
   // שרטוטי מכלול וחלק, תוכנית גג וחזיתות: טקסטי מידות חופפים מוזזים למקום פנוי
   if (['assembly', 'part', 'roof-plan', 'side'].includes(def.type)) declutterDims(sh);
   frameAndTitle(sh);
+  // תיאורי חלקים מהמודל (מוט עיגון Φ16): ל-Φ אין גליף בגופן ה-PDF — סימן הקוטר Ø (TXT-04)
+  for (const e of sh.ents) if (e.k === 'text' && e.s.includes('Φ')) e.s = e.s.replaceAll('Φ', 'Ø');
   return sh;
 }
 

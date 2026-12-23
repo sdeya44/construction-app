@@ -2,6 +2,7 @@
  * TXT-01..03: כל טקסט בכל גיליון בגובה 2.5 מ"מ לפחות על הנייר (ביקורת T114), בלי חפיפות חדשות ובלי חריגה מהמסגרת.
  * BASE — מספר ממצאי הקריאות (חפיפות טקסט + מידה על קו; טקסט מחוץ למסגרת) שנמדד אחרי התיקון. רק להוריד.
  *   ב-1.161.0 לפני התיקון: דו-שיפועי 1 · A3 2 · חד 2 · כפול 32 · L 33 · מסבכים 125 · אגד B 4 · קורה נושאת 3 · תמוכות 1 · נעילה 1 · קיטום 5 (והטקסט 1.5–2.4 מ"מ).
+ * TXT-04: לכל תו שמודפס בגיליון יש גליף בגופן ה-PDF (רגיל/מודגש) — תו חסר מודפס כריבוע ריק.
  */
 import { readFileSync } from 'node:fs';
 import fontkit from '@pdf-lib/fontkit';
@@ -26,7 +27,7 @@ import type { Sheet } from '../src/drawing/sheet';
 import type { BuildingParams, Project } from '../src/model/types';
 
 const MIN = 2.5;
-type Font = { layout: (s: string) => { advanceWidth: number }; unitsPerEm: number };
+type Font = { layout: (s: string) => { advanceWidth: number }; unitsPerEm: number; hasGlyphForCodePoint: (c: number) => boolean };
 const fk = fontkit as unknown as { create: (b: Buffer) => Font };
 const reg = fk.create(readFileSync('src/drawing/font/KSPSans.ttf')), bold = fk.create(readFileSync('src/drawing/font/KSPSans-Bold.ttf'));
 const measure = (s: string, h: number, b?: boolean) => { const f = b ? bold : reg; return (f.layout(s).advanceWidth / f.unitsPerEm) * h; };
@@ -105,6 +106,11 @@ describe('TXT גובה טקסט בגיליונות', () => {
       const [cap, capOut] = BASE[name]!;
       expect(r.outside.length, r.outside.slice(0, 20).join('\n')).toBeLessThanOrEqual(capOut);
       expect(r.issues.length, r.issues.slice(0, 30).join('\n')).toBeLessThanOrEqual(cap);
+    }, 180_000);
+    it(`TXT-04 ${name}: לכל תו יש גליף בגופן ה-PDF`, () => {
+      const missing = new Set<string>();
+      for (const { id, sh } of sheets(name)) for (const e of textsOf(sh)) for (const c of e.s) if (!/[\u0000-\u001f\u200e\u200f\u2066-\u2069]/.test(c) && !(e.bold ? bold : reg).hasGlyphForCodePoint(c.codePointAt(0)!)) missing.add(`${id.replace(/-[^-]*$/, '')} ${c} U+${c.codePointAt(0)!.toString(16)}`);
+      expect([...missing]).toEqual([]);
     }, 180_000);
   }
 });

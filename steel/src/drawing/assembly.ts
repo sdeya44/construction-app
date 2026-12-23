@@ -484,7 +484,7 @@ export function assemblySheet(sh: Sheet, fab: Fabrication, d: DerivedModel, mark
     aSizes.length ? `ריתוך פינתי במסגריה a=${aSizes.join('/')} מ"מ, היקפי, לפני גלוון` : 'ללא ריתוך במכלול',
     'גלוון חם לאחר ייצור; הרכבה בשטח בברגים בלבד',
     ...(vents.length ? [`חורי אוורור/ניקוז לגלוון ${vents.length}×Ø${[...new Set(vents.map((v) => v.d))].join('/')} בפינות נגדיות — לאישור המגלוון`] : []),
-    'מידות במ"מ; סמלי ריתוך לפי ISO 2553 (שיטה A) — ○ = ריתוך היקפי',
+    'מידות במ"מ; סמלי ריתוך לפי ISO 2553 (שיטה A) — עיגול = ריתוך היקפי',
   ];
   notes.forEach((n2, i) => text({ x: tx1, y: tableTop + 10 + (notes.length - 1 - i) * 3.6 }, `${i + 1}. ${n2}`, 2.5, 'right'));
   flushLate();

@@ -289,7 +289,7 @@ export function partSheet(sh: Sheet, fab: Fabrication, d: DerivedModel, mark: st
   { const bh = part.holes.filter((h) => !h.boltId.startsWith('VENT')), vh = part.holes.filter((h) => h.boltId.startsWith('VENT'));
     rows.push(`חורים: ${holeNote(bh) || 'אין'}`);
     if (vh.length) rows.push(`חורי אוורור/ניקוז לגלוון: ${holeNote(vh)} — בפינות נגדיות`); }
-  if (part.provisional) rows.push('⚠ סימון זמני — יש להריץ "מספור" לפני הפצה');
+  if (part.provisional) rows.push('שים לב: סימון זמני — יש להריץ "מספור" לפני הפצה');
   let y = m.kind === 'plate' ? area.y1 - 10 : area.y1 - 110;
   for (const r of rows) { text({ x: area.x1 - 4, y }, r, 2.5, 'right'); y -= 4.4; }
   return scaleLabel;
@@ -454,7 +454,7 @@ export function plateCell(sh: Sheet, part: MarkedPart, qty: number, d: DerivedMo
   E.push({ k: 'text', p: { x: bx - 6, y: by + 0.4 }, s: `PL${Math.round(g.T)}×${Math.round(W)}×${Math.round(Lp)}   כמות ${qty}`, h: 2.8, align: 'right', layer: 'TEXT', bold: true });
   const gd = new Map<number, number>(); for (const h of g.holes) gd.set(h.d, (gd.get(h.d) ?? 0) + 1);
   E.push({ k: 'text', p: { x: bx - 6, y: by - 4.4 }, s: `${part.material} · ${part.weight.toFixed(2)} ק"ג/יח'${gd.size ? ` · חורים ${[...gd].map(([dd, q]) => `${q}×Ø${dd}`).join(', ')}` : ''}`, h: 2.5, align: 'right', layer: 'TEXT' });
-  if (g.studs.length) E.push({ k: 'text', p: { x: (box.x0 + box.x1) / 2, y: box.y0 + 6.5 }, s: `${g.studs.length} מוטות עיגון Φ${g.studs[0].d} מרותכים מתחת לפלטה (⊠)`, h: 2.5, align: 'center', layer: 'TEXT' });
+  if (g.studs.length) E.push({ k: 'text', p: { x: (box.x0 + box.x1) / 2, y: box.y0 + 6.5 }, s: `${g.studs.length} מוטות עיגון Ø${g.studs[0].d} מרותכים מתחת לפלטה`, h: 2.5, align: 'center', layer: 'TEXT' });
   E.push({ k: 'text', p: { x: (box.x0 + box.x1) / 2, y: box.y0 + 2 }, s: `${part.desc}  ·  1:${sc}`, h: 2.5, align: 'center', layer: 'TEXT' });
 }
 
