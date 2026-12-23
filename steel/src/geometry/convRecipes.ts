@@ -11,7 +11,6 @@ const R = (on: string, face: string, along = '0', across = '0'): DetailRef => ({
 export const KNEE_FIN_RECIPE_ID = 'conv-knee-fin';
 export const STRUT_FIN_RECIPE_ID = 'conv-strut-fin';
 export const STRUT_END_RECIPE_ID = 'conv-strut-end';
-export const STRUT_WELD_RECIPE_ID = 'conv-strut-weld';
 export const CLEAT_RUN_RECIPE_ID = 'conv-cleat-run';
 export const CLEAT_PLATE_RECIPE_ID = 'conv-cleat-plate';
 export const CLEAT_SEAM_RECIPE_ID = 'conv-cleat-seam';
@@ -28,10 +27,10 @@ export const BASE_BOLTED_RECIPE_ID = 'conv-base-bolted';
 export const BASE_BOLTED_B500_RECIPE_ID = 'conv-base-bolted-b500';
 
 /** סוג החיבור המובנה שהמתכון מחליף — לחתימות שמבוססות על סוגי חיבורים (קיבוץ מסגרות זהות בשרטוטים) */
-export const RECIPE_CONN_TYPE: Record<string, 'eave' | 'knee' | 'brace' | 'purlin-cleat' | 'base' | 'rafter-side' | 'purlin-splice' | 'brace-cross' | 'beam-splice'> = { [BEAM_SPLICE_BOLTED_RECIPE_ID]: 'beam-splice', [BEAM_SPLICE_FLANGE_RECIPE_ID]: 'beam-splice', [BEAM_SPLICE_WELDED_I_RECIPE_ID]: 'beam-splice', [BEAM_SPLICE_WELDED_BOX_RECIPE_ID]: 'beam-splice', [PURLIN_SPLICE_RECIPE_ID]: 'purlin-splice', [BRACE_CROSS_GUSSET_RECIPE_ID]: 'brace-cross', [BRACE_CROSS_ROD_RECIPE_ID]: 'brace-cross', [KNEE_FIN_RECIPE_ID]: 'knee', [STRUT_FIN_RECIPE_ID]: 'brace', [STRUT_END_RECIPE_ID]: 'brace', [STRUT_WELD_RECIPE_ID]: 'brace', [CLEAT_RUN_RECIPE_ID]: 'purlin-cleat', [CLEAT_PLATE_RECIPE_ID]: 'purlin-cleat', [CLEAT_SEAM_RECIPE_ID]: 'purlin-cleat', [CLEAT_STAND_RECIPE_ID]: 'purlin-cleat', [KNEE_FIN_BEAM_RECIPE_ID]: 'knee', [KNEE_FIN_BBDIAG_RECIPE_ID]: 'knee', [KNEE_FIN_LTCHORD_RECIPE_ID]: 'knee', [KNEE_FIN_LTTRUSS_RECIPE_ID]: 'knee', [LOCK_PLATE_RECIPE_ID]: 'knee', [SIDE_RECIPE_ID]: 'rafter-side', [EAVE_RECIPE_ID]: 'eave', [BASE_EMBEDDED_RECIPE_ID]: 'base', [BASE_BOLTED_RECIPE_ID]: 'base', [BASE_BOLTED_B500_RECIPE_ID]: 'base' };
+export const RECIPE_CONN_TYPE: Record<string, 'eave' | 'knee' | 'brace' | 'purlin-cleat' | 'base' | 'rafter-side' | 'purlin-splice' | 'brace-cross' | 'beam-splice'> = { [BEAM_SPLICE_BOLTED_RECIPE_ID]: 'beam-splice', [BEAM_SPLICE_FLANGE_RECIPE_ID]: 'beam-splice', [BEAM_SPLICE_WELDED_I_RECIPE_ID]: 'beam-splice', [BEAM_SPLICE_WELDED_BOX_RECIPE_ID]: 'beam-splice', [PURLIN_SPLICE_RECIPE_ID]: 'purlin-splice', [BRACE_CROSS_GUSSET_RECIPE_ID]: 'brace-cross', [BRACE_CROSS_ROD_RECIPE_ID]: 'brace-cross', [KNEE_FIN_RECIPE_ID]: 'knee', [STRUT_FIN_RECIPE_ID]: 'brace', [STRUT_END_RECIPE_ID]: 'brace', [CLEAT_RUN_RECIPE_ID]: 'purlin-cleat', [CLEAT_PLATE_RECIPE_ID]: 'purlin-cleat', [CLEAT_SEAM_RECIPE_ID]: 'purlin-cleat', [CLEAT_STAND_RECIPE_ID]: 'purlin-cleat', [KNEE_FIN_BEAM_RECIPE_ID]: 'knee', [KNEE_FIN_BBDIAG_RECIPE_ID]: 'knee', [KNEE_FIN_LTCHORD_RECIPE_ID]: 'knee', [KNEE_FIN_LTTRUSS_RECIPE_ID]: 'knee', [LOCK_PLATE_RECIPE_ID]: 'knee', [SIDE_RECIPE_ID]: 'rafter-side', [EAVE_RECIPE_ID]: 'eave', [BASE_EMBEDDED_RECIPE_ID]: 'base', [BASE_BOLTED_RECIPE_ID]: 'base', [BASE_BOLTED_B500_RECIPE_ID]: 'base' };
 
 /** מתכונים מובנים לפי מזהה (מחוץ ל-`project.customDetails`): מחולים אוטומטית לפי `Connection.recipe` */
-export const BUILTIN_RECIPES: Record<string, () => CustomDetail> = { [BEAM_SPLICE_BOLTED_RECIPE_ID]: () => beamSpliceBoltedRecipe(), [BEAM_SPLICE_FLANGE_RECIPE_ID]: () => beamSpliceFlangeRecipe(), [BEAM_SPLICE_WELDED_I_RECIPE_ID]: () => beamSpliceWeldedIRecipe(), [BEAM_SPLICE_WELDED_BOX_RECIPE_ID]: () => beamSpliceWeldedBoxRecipe(), [PURLIN_SPLICE_RECIPE_ID]: () => purlinSpliceRecipe(), [BRACE_CROSS_GUSSET_RECIPE_ID]: () => braceCrossGussetRecipe(), [BRACE_CROSS_ROD_RECIPE_ID]: () => braceCrossRodRecipe(), [KNEE_FIN_RECIPE_ID]: () => kneeFinRecipe(), [STRUT_FIN_RECIPE_ID]: () => strutFinRecipe(), [STRUT_END_RECIPE_ID]: () => strutEndRecipe(), [STRUT_WELD_RECIPE_ID]: () => strutWeldRecipe(), [CLEAT_RUN_RECIPE_ID]: () => cleatRunRecipe(), [CLEAT_PLATE_RECIPE_ID]: () => cleatPlateRecipe(), [CLEAT_SEAM_RECIPE_ID]: () => cleatSeamRecipe(), [CLEAT_STAND_RECIPE_ID]: () => cleatStandRecipe(), [KNEE_FIN_BEAM_RECIPE_ID]: () => kneeFinRecipe('קורת אגד', KNEE_FIN_BEAM_RECIPE_ID), [KNEE_FIN_BBDIAG_RECIPE_ID]: () => kneeFinRecipe('אלכסון אגד', KNEE_FIN_BBDIAG_RECIPE_ID), [KNEE_FIN_LTCHORD_RECIPE_ID]: () => kneeFinRecipe('סיב נעילה', KNEE_FIN_LTCHORD_RECIPE_ID), [KNEE_FIN_LTTRUSS_RECIPE_ID]: () => kneeFinRecipe('חגורת מסבך', KNEE_FIN_LTTRUSS_RECIPE_ID), [LOCK_PLATE_RECIPE_ID]: () => lockPlateRecipe(), [SIDE_RECIPE_ID]: () => sideRecipe(), [EAVE_RECIPE_ID]: () => eaveRecipe(), [BASE_EMBEDDED_RECIPE_ID]: () => baseEmbeddedRecipe(), [BASE_BOLTED_RECIPE_ID]: () => baseBoltedRecipe('8.8', 'ISO 4017'), [BASE_BOLTED_B500_RECIPE_ID]: () => baseBoltedRecipe('B500', 'מוט מצולע') };
+export const BUILTIN_RECIPES: Record<string, () => CustomDetail> = { [BEAM_SPLICE_BOLTED_RECIPE_ID]: () => beamSpliceBoltedRecipe(), [BEAM_SPLICE_FLANGE_RECIPE_ID]: () => beamSpliceFlangeRecipe(), [BEAM_SPLICE_WELDED_I_RECIPE_ID]: () => beamSpliceWeldedIRecipe(), [BEAM_SPLICE_WELDED_BOX_RECIPE_ID]: () => beamSpliceWeldedBoxRecipe(), [PURLIN_SPLICE_RECIPE_ID]: () => purlinSpliceRecipe(), [BRACE_CROSS_GUSSET_RECIPE_ID]: () => braceCrossGussetRecipe(), [BRACE_CROSS_ROD_RECIPE_ID]: () => braceCrossRodRecipe(), [KNEE_FIN_RECIPE_ID]: () => kneeFinRecipe(), [STRUT_FIN_RECIPE_ID]: () => strutFinRecipe(), [STRUT_END_RECIPE_ID]: () => strutEndRecipe(), [CLEAT_RUN_RECIPE_ID]: () => cleatRunRecipe(), [CLEAT_PLATE_RECIPE_ID]: () => cleatPlateRecipe(), [CLEAT_SEAM_RECIPE_ID]: () => cleatSeamRecipe(), [CLEAT_STAND_RECIPE_ID]: () => cleatStandRecipe(), [KNEE_FIN_BEAM_RECIPE_ID]: () => kneeFinRecipe('קורת אגד', KNEE_FIN_BEAM_RECIPE_ID), [KNEE_FIN_BBDIAG_RECIPE_ID]: () => kneeFinRecipe('אלכסון אגד', KNEE_FIN_BBDIAG_RECIPE_ID), [KNEE_FIN_LTCHORD_RECIPE_ID]: () => kneeFinRecipe('סיב נעילה', KNEE_FIN_LTCHORD_RECIPE_ID), [KNEE_FIN_LTTRUSS_RECIPE_ID]: () => kneeFinRecipe('חגורת מסבך', KNEE_FIN_LTTRUSS_RECIPE_ID), [LOCK_PLATE_RECIPE_ID]: () => lockPlateRecipe(), [SIDE_RECIPE_ID]: () => sideRecipe(), [EAVE_RECIPE_ID]: () => eaveRecipe(), [BASE_EMBEDDED_RECIPE_ID]: () => baseEmbeddedRecipe(), [BASE_BOLTED_RECIPE_ID]: () => baseBoltedRecipe('8.8', 'ISO 4017'), [BASE_BOLTED_B500_RECIPE_ID]: () => baseBoltedRecipe('B500', 'מוט מצולע') };
 
 /**
  * אלכסון עמוד-קורה, פח + לשונית בחריץ — שקול ל-`finJoint` ב-`geometry/finJoint.ts` (פרט הלקוח 15.11.2026).
@@ -141,27 +140,6 @@ export function strutEndRecipe(): CustomDetail {
       { k: 'holes', id: 'H1', ref: R('F1', 'z-'), rows: 'if(four, 2, 1)', cols: '2', px: 'pb + 2*e', py: 'Hp - 2*e', d0: 'd0' },
       { k: 'bolts', id: 'B1', holes: 'H1', d: 'd', grade: '8.8', site: true, grip: 'htw + ft*(1 + prt)', when: 'bld' },
       { k: 'weld', id: 'W1', part: 'F1', a: '4', site: false, to: 'main', len: '2*(pb + ph)' },
-    ],
-  };
-}
-
-/**
- * תמוכה בין קורות, ריתוך ישיר לווב (שטח) — שקול ל-`weld` ב-`rafterStruts.ts`: אין פלטות ואין ברגים; התמוכה נעצרת במרווח 1 מ"מ מפני הווב,
- * וריתוך היקפי (a לפי עובי דופן ה-RHS, 4–6) לווב. הריתוך בשטח — בכוונה, כמו בקוד הישן (אזהרת "ריתוך בשטח" לא נוספת במתכון מובנה).
- */
-export function strutWeldRecipe(): CustomDetail {
-  return {
-    id: STRUT_WELD_RECIPE_ID, name: 'תמוכה בין קורות: ריתוך ישיר לווב (הסבה)', family: 'any', category: 'brace',
-    note: 'שקול ל-weld בתמוכות בין קורות: ה-RHS מרותך ישירות לווב הקורה בשטח (ריתוך היקפי), ללא פחים.',
-    match: { member: ['RHS', 'SHS'], host: ['IPE', 'HEA', 'HEB', 'HEM', 'INP'] },
-    vars: [
-      { name: 'wd', expr: '(hb - htw)/2', note: 'עומק פני הווב מקצה האגפים (המארח נפגע מהצד)' },
-      { name: 'gap', expr: '1', note: 'מרווח בין קצה התמוכה לפני הווב' },
-      { name: 'wa', expr: 'max(4, min(6, round(mt)))', note: 'גודל ריתוך a (לפי עובי דופן ה-RHS)' },
-    ],
-    ops: [
-      { k: 'cut', id: 'C1', kind: 'perp', at: 'gap - wd' },
-      { k: 'weld', id: 'W1', part: 'main', a: 'wa', site: true, len: '2*(pb + ph)' },
     ],
   };
 }

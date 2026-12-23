@@ -84,7 +84,7 @@ describe('TNODE צמתי מסבך', () => {
     env.schemaVersion = 7; env.project.schemaVersion = 7;
     delete env.project.building.purlins.left.layout; delete env.project.building.purlins.right.layout;
     const mig = fromFileJson(JSON.stringify(env));
-    expect(mig.schemaVersion).toBe(8);
+    expect(mig.schemaVersion).toBe(9);
     expect(mig.building.purlins.left.layout).toBe('even'); expect(mig.building.purlins.right.layout).toBe('even');
     expect(specOf(mig).nodeCheeks).toEqual({ enabled: true, t: 10, h: 120 });
     expect(cheekMembers(mig).length).toBe(cheekMembers(p).length);

@@ -68,7 +68,7 @@ test('TNODE-E2: פתיחת קובץ פרויקט מהממשק (ייבוא JSON) 
   await expect(page.getByTestId('toasts')).toContainText('הפרויקט יובא');
   await expect(page.getByTestId('proj-name')).toHaveText('ImportedTrussV7');
   const s = await st(page);
-  expect(s.project.schemaVersion).toBe(8);
+  expect(s.project.schemaVersion).toBe(9);
   expect(s.project.building.purlins.left.layout).toBe('even');
   expect((await cheeks(page)).prof).toEqual(['PL120x10']);
   await openTrussConn(page);

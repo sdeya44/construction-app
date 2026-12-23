@@ -8,6 +8,7 @@ import { uid } from '../core/ids';
 import { applyDetail, applyFamilyDefault, ASSIGN_SOURCE_HE, candidates, familyOf, resolveAssignment, customParamDefs, detailInfo, readCurrent, resolveAssignmentFor, situationOf, type ConnFamily, type ConnPreset, type ParamDef, type Params } from '../model/connRegistry';
 import type { CustomDetail, DerivedModel, Project } from '../model/types';
 import { builtinStartDraft } from './studioStart';
+import { convertStrutPresets } from '../model/migrate';
 import { Dialog } from './Dialogs';
 import { PIC } from './DetailPicker';
 import { pickFile } from '../persist/files';
@@ -272,7 +273,7 @@ export function ConnLibrary() {
     const f = await pickFile('.json'); if (!f) return;
     try {
       const j = JSON.parse(await f.text());
-      const add: ConnPreset[] = (j.presets ?? []).filter((x: ConnPreset) => x && detailInfo(p, x.detail));
+      const add: ConnPreset[] = convertStrutPresets((j.presets ?? []).filter(Boolean) as ConnPreset[], p.customDetails ?? []).filter((x) => detailInfo(p, x.detail));
       setLib([...lib, ...add.map((x) => ({ ...x, id: uid('CP') }))], `ייבוא ${add.length} הגדרות חיבור`);
     } catch { store.toast('error', 'קובץ לא תקין'); }
   };

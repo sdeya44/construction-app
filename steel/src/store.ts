@@ -3,6 +3,7 @@ import { History } from './commands/history';
 import { CommandError, type Command } from './commands/commands';
 import { generate } from './geometry/generate';
 import { newProject } from './model/defaults';
+import { loadNotices, strutConvertedCount, type LoadNotice } from './model/migrate';
 import type { DerivedModel, MemberKind, Project } from './model/types';
 import { saveProject } from './persist/idb';
 import { writeLinked } from './persist/fileLink';
@@ -82,6 +83,8 @@ export interface AppState {
   /** צביעת המודל: לפי סוג (רגיל) או לפי הערכת גדלים */
   colorMode: 'kind' | 'sizing';
   revision: number;
+  /** הודעות טעינה (שינויים שנעשו בפתיחת קובץ ישן) — נשארות עד סגירה ביד או טעינה אחרת */
+  notices?: string[];
 }
 
 type Listener = () => void;
@@ -149,10 +152,13 @@ class Store {
   redo() { const l = this.history.redo(); if (l) { this.syncHistory(this.history.current); this.toast('info', `בוצע שוב: ${l}`); } }
 
   loadProject(p: Project, dirty = false) {
+    const found = loadNotices(p);
+    const save = dirty || found.length > 0; // המרה בטעינה נשמרת, כדי שלא תחזור
     this.history.reset(p);
-    this.set({ selection: [], hidden: [], isolated: null, measure: {} });
-    this.syncHistory(p, dirty);
-    if (!dirty) this.set({ saveState: 'saved' });
+    this.set({ selection: [], hidden: [], isolated: null, measure: {}, notices: [] });
+    this.syncHistory(p, save);
+    if (found.length) this.set({ notices: found.flatMap((n) => noticeText(n, this.state.derived.connections)) });
+    if (!save) this.set({ saveState: 'saved' });
   }
 
   /** גזירה מחדש של המודל (למשל אחרי ייבוא קטלוג חתכים) בלי לשנות היסטוריה. */
@@ -203,6 +209,13 @@ class Store {
       return false;
     }
   }
+}
+
+function noticeText(n: LoadNotice, conns: DerivedModel['connections']): string[] {
+  if (n.code !== 'STRUT_WELD') return [];
+  const out = [`הומרו ${strutConvertedCount(n, conns)} חיבורי תמוכה מריתוך ישיר לפלטת קצה מוברגת.`];
+  if (n.newRevision) out.push(`החיבור השתנה — נפתחה מהדורה ${n.newRevision} בטיוטה ונדרש אישור מחדש. רשומת האישור הקודמת נשמרה.`);
+  return out;
 }
 
 export const store = new Store(newProject());

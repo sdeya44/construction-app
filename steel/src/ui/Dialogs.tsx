@@ -290,7 +290,7 @@ export function OpenDialog({ onClose }: { onClose: () => void }) {
   return (
     <Dialog title="פתיחת פרויקט" onClose={onClose} wide testId="open-dialog"
       footer={<>
-        <button className="btn" onClick={async () => {
+        <button className="btn" data-testid="open-import" onClick={async () => {
           const f = await pickFile('.json,.ksp.json,application/json');
           if (!f) return;
           try { const p = fromFileJson(await f.text()); store.loadProject(p, true); await store.saveNow('ייבוא'); store.toast('ok', 'הפרויקט יובא'); onClose(); setTimeout(() => (window as any).__ksp?.viewport?.fitAll(), 50); }
