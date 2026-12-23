@@ -30,7 +30,8 @@ function parts(result: BuildDTO, doc: ConnectorDoc) {
         info:[p.w,p.h,p.t].map(number).join(' × ')+' מ״מ' }
     }),
     ...result.bolts.map((b,i) => ({ id:b.id, title:'בורג '+(i+1), info:'M'+b.d+' × '+b.length })),
-    ...result.welds.map((w,i) => ({ id:w.id, title:'ריתוך '+(i+1), info:number(w.length)+' מ״מ' })),
+    ...result.welds.map((w,i) => ({ id:w.id, title:'ריתוך '+(i+1), info:number(w.length)+' מ״מ'+
+      (w.lines.length?'':' · חסרים קווי תצוגה') })),
     ...result.members.filter(m => !result.plates.some(p => m.id===p.memberId) &&
       !result.bolts.some(b => b.hardware.some(h=>h.memberId===m.id))).map(m => ({ id:m.id,title:m.label,info:m.profile }))
   ]
@@ -39,6 +40,8 @@ function parts(result: BuildDTO, doc: ConnectorDoc) {
 export function Editor({ doc, review, context, change, children }: Props) {
   const [advanced,setAdvanced] = useState(false)
   const [selection,pick] = useState('')
+  const [clash,setClash] = useState(-1)
+  useEffect(() => { setClash(-1) },[doc])
   const tree = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (selection) tree.current?.querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest',inline:'nearest'})
@@ -69,6 +72,10 @@ export function Editor({ doc, review, context, change, children }: Props) {
   },[doc])
   const { result, errors, invalid } = review
   const list = result ? parts(result,doc) : []
+  for (const b of context ?? []) {
+    if (b.role==='main' || b.role==='host')
+      list.push({ id:b.memberId, title:b.role==='main'?'אלמנט ראשי':'אלמנט מארח', info:b.profile })
+  }
   const active = list.find(p => p.id === selection) ?? list[0]
   const params = doc.params ?? []
   function variable(name: string, expr: string, group = true) {
@@ -87,14 +94,14 @@ export function Editor({ doc, review, context, change, children }: Props) {
       <button disabled={!future.current.length} onClick={() => travel(false)}>ביצוע חוזר</button>
       {children && <fieldset disabled={invalid}>{children}</fieldset>}
     </div>
-    <Diagnostics review={review}/>
+    <Diagnostics review={review} clash={clash} inspect={result && !invalid && context?.length ? setClash : undefined}/>
     <div className="bench">
       <div className="tree" ref={tree}>
         <h3>חלקי המחבר</h3>
         {list.map(p => <button key={p.id} aria-pressed={active?.id === p.id}
-          onClick={() => pick(p.id)}>{p.title}<small><bdi>{p.info}</bdi></small></button>)}
+          onClick={() => { setClash(-1); pick(p.id) }}>{p.title}<small><bdi>{p.info}</bdi></small></button>)}
       </div>
-      {result && !invalid ? <Viewport build={result} context={context} selected={active?.id ?? ''} pick={pick}/> :
+      {result && !invalid ? <Viewport build={result} context={context} selected={active?.id ?? ''} pick={pick} clash={clash} inspect={setClash}/> :
         <div className="empty">התצוגה תתעדכן לאחר תיקון הערכים</div>}
       <div className="properties">
         {active && <h3>{active.title} <small><bdi>{active.info}</bdi></small></h3>}

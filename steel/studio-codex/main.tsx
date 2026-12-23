@@ -32,7 +32,7 @@ function Studio({ api }: { api: CatalogApi & Pick<StudioApi, 'build' | 'review' 
     ({ ...state, message: '', ...patch }), initial)
   const d = s.draft
   const review = useMemo(() => d && s.joint ? assess(api.build,s.joint,d) : null,[api,d,s.joint])
-  const context = useMemo(() => { try { return d && s.joint ? api.bodies(s.joint,d).filter(b => b.role==='main' || b.role==='host') : [] } catch { return [] } },[api,d,s.joint])
+  const context = useMemo(() => { try { return d && s.joint ? api.bodies(s.joint,d) : [] } catch { return [] } },[api,d,s.joint])
   const joints = api.listJoints()
   const j = joints.find(row => row.id === s.joint)
   const items = j ? api.listConnectors(j.id) : []

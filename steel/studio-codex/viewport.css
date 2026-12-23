@@ -1,0 +1,15 @@
+.assembly { display:flex; flex-direction:column; min-width:0; min-height:0; border-inline:1px solid #d9e3e6; background:#f6f9fb }
+.assembly .viewport { flex:1; min-height:0; overflow:hidden }
+.viewTools,.adjust,.viewFoot { display:flex; gap:6px; flex-wrap:wrap; align-items:center; padding:8px 10px; border-bottom:1px solid #d6e2e9 }
+.viewTools button,.adjust button,.adjust select,.findings button { font:600 14px Arial; padding:7px 10px; border-radius:7px; cursor:pointer }
+.viewTools strong,.viewTools .clashButton,.danger,.viewFoot b { color:#a42f19 }
+.adjust { font-size:14px; padding-block:6px; background:#e4f3f2 }
+.adjust label { display:flex; flex:1; gap:8px; align-items:center }
+.adjust input { padding:0; width:100%; min-width:70px; max-width:260px; accent-color:#00766e; direction:ltr }
+.adjust select { color:#173142; border:1px solid #aac4c9; background:white }
+.adjust output { font-variant-numeric:tabular-nums; min-width:50px }
+.viewKey { position:absolute; inset:12px 12px auto auto; padding:4px 10px; max-width:94%; background:#ffffffef; border:1px solid #d4e0e7; border-radius:6px; font-size:14px; font-weight:bold; pointer-events:none }
+.viewFoot { justify-content:center; font-size:13px; color:#455e72; border-top:1px solid #d6e2e9; border-bottom:none }
+.findings button { padding:4px 8px; margin-left:8px }
+@media(max-width:920px) { .assembly { min-height:480px } }
+@media(max-width:650px) { .assembly { min-height:420px } .assembly .viewport { min-height:270px } }
