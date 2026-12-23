@@ -7,7 +7,7 @@
 import type { Fabrication, MarkedPart } from '../fab/marks';
 import type { Connection, DerivedModel, Member, Project } from '../model/types';
 import { tryProfile } from '../profiles/library';
-import { fitScale, View, type P, type Sheet } from './sheet';
+import { MIN_TEXT_H, fitScale, View, type P, type Sheet } from './sheet';
 import { cachedSolidPure, silhouetteEdges } from './solidCache';
 import { plateFaceInBox } from './part';
 import { approxMeasure } from './layoutAudit';
@@ -158,8 +158,8 @@ export function trussUnitSheet(sh: Sheet, def: { ref?: string }, d: DerivedModel
     if (mk) labels.push({ p: { x: mid.x + nx * off, y: mid.y + ny * off - 0.8 }, s: mk, h: 2.6, layer: 'MARK', bold: true });
   }
   placeLabels(sh, labels, elev, approxMeasure, false);
-  for (const m of topCh) { const a = pr(m.start), b = pr(m.end), mk = markOf(m.id); if (mk) { const q = vE.p((a.x + b.x) / 2, (a.y + b.y) / 2); placeLabels(sh, [{ p: { x: q.x, y: q.y + 5 }, s: `${mk} ${m.profile}`, h: 2.4, layer: 'MARK', bold: true }], elev, approxMeasure, false); } }
-  for (const m of botCh) { const a = pr(m.start), b = pr(m.end), mk = markOf(m.id); if (mk) { const q = vE.p((a.x + b.x) / 2, (a.y + b.y) / 2); placeLabels(sh, [{ p: { x: q.x, y: q.y - 5 }, s: `${mk} ${m.profile}`, h: 2.4, layer: 'MARK', bold: true }], elev, approxMeasure, false); } }
+  for (const m of topCh) { const a = pr(m.start), b = pr(m.end), mk = markOf(m.id); if (mk) { const q = vE.p((a.x + b.x) / 2, (a.y + b.y) / 2); placeLabels(sh, [{ p: { x: q.x, y: q.y + 5 }, s: `${mk} ${m.profile}`, h: MIN_TEXT_H, layer: 'MARK', bold: true }], elev, approxMeasure, false); } }
+  for (const m of botCh) { const a = pr(m.start), b = pr(m.end), mk = markOf(m.id); if (mk) { const q = vE.p((a.x + b.x) / 2, (a.y + b.y) / 2); placeLabels(sh, [{ p: { x: q.x, y: q.y - 5 }, s: `${mk} ${m.profile}`, h: MIN_TEXT_H, layer: 'MARK', bold: true }], elev, approxMeasure, false); } }
 
   // ---------- פיתוח חיתוך לכל סוג מוט (אלכסונים/אנכיים; ולחגורות עם חיתוך משופע)
   type Sp = { shape: CutShape; m: Member; marks: Set<string>; qty: number };
@@ -192,13 +192,13 @@ export function trussUnitSheet(sh: Sheet, def: { ref?: string }, d: DerivedModel
       E.push({ k: 'poly', pts: pl, closed: true, layer: 'OUTLINE' }, { k: 'poly', pts: pRr, closed: true, layer: 'OUTLINE' });
       const brk = (x: number) => E.push({ k: 'line', a: { x: x - 0.8, y: yc - sp.w / 2 / scc - 0.6 }, b: { x: x + 0.8, y: yc + sp.w / 2 / scc + 0.6 }, layer: 'THIN' });
       brk(pl[1]!.x + 1.5); brk(pRr[0]!.x - 1.5);
-      const dimLine = (xa: number, xb: number, y: number, val: number) => { E.push({ k: 'line', a: { x: xa, y }, b: { x: xb, y }, layer: 'DIM' }, { k: 'line', a: { x: xa, y: y - 1 }, b: { x: xa, y: y + 1 }, layer: 'DIM' }, { k: 'line', a: { x: xb, y: y - 1 }, b: { x: xb, y: y + 1 }, layer: 'DIM' }, { k: 'text', p: { x: (xa + xb) / 2, y: y + 0.8 }, s: String(Math.round(val)), h: 2.3, align: 'center', layer: 'DIM', bold: true }); };
+      const dimLine = (xa: number, xb: number, y: number, val: number) => { E.push({ k: 'line', a: { x: xa, y }, b: { x: xb, y }, layer: 'DIM' }, { k: 'line', a: { x: xa, y: y - 1 }, b: { x: xa, y: y + 1 }, layer: 'DIM' }, { k: 'line', a: { x: xb, y: y - 1 }, b: { x: xb, y: y + 1 }, layer: 'DIM' }, { k: 'text', p: { x: (xa + xb) / 2, y: y + 0.8 }, s: String(Math.round(val)), h: MIN_TEXT_H, align: 'center', layer: 'DIM', bold: true }); };
       dimLine(pl[0]!.x, pRr[1]!.x, yc + sp.w / 2 / scc + 4.5, sp.pts[1]!.x - sp.pts[0]!.x);
       dimLine(pl[3]!.x, pRr[2]!.x, yc - sp.w / 2 / scc - 5.5, sp.pts[2]!.x - sp.pts[3]!.x);
       const labelX = (cx0 + cx1) / 2;
-      E.push({ k: 'text', p: { x: labelX, y: strip.y0 + 8.2 }, s: `רוחב ${Math.round(sp.w)}`, h: 1.5, align: 'center', layer: 'DIM' });
-      E.push({ k: 'text', p: { x: labelX, y: strip.y0 + 5.9 }, s: `זוויות ${Math.round(sp.angS)}°/${Math.round(sp.angE)}°`, h: 1.5, align: 'center', layer: 'DIM' });
-      E.push({ k: 'text', p: { x: labelX, y: strip.y0 + 3.6 }, s: `${[...k.marks].join(',') || '—'} · ${k.m.profile} · ${k.qty} יח'`, h: 1.5, align: 'center', layer: 'TEXT', bold: true });
+      E.push({ k: 'text', p: { x: labelX, y: strip.y0 + 8.2 }, s: `רוחב ${Math.round(sp.w)}`, h: MIN_TEXT_H, align: 'center', layer: 'DIM' });
+      E.push({ k: 'text', p: { x: labelX, y: strip.y0 + 5.9 }, s: `זוויות ${Math.round(sp.angS)}°/${Math.round(sp.angE)}°`, h: MIN_TEXT_H, align: 'center', layer: 'DIM' });
+      E.push({ k: 'text', p: { x: labelX, y: strip.y0 + 3.6 }, s: `${[...k.marks].join(',') || '—'} · ${k.m.profile} · ${k.qty} יח'`, h: MIN_TEXT_H, align: 'center', layer: 'TEXT', bold: true });
     });
   }
 
@@ -227,7 +227,7 @@ export function trussUnitSheet(sh: Sheet, def: { ref?: string }, d: DerivedModel
         for (const m of parts) drawM(v, bb, m, 'OUTLINE', proj);
         for (const b of c.bolts) for (const suf of ['.H', '.S', '.N', '.W']) { const m = d.byId.get(`${b.id}${suf}`); if (m) drawM(v, bb, m, 'THIN', proj); }
         cap(va, `${name}${k === 0 && g.length > 1 && !lockU ? ` (${g.length} קצוות זהים)` : ''}`, v.scale);
-        if (k === 0 && bm.length) E.push({ k: 'text', p: { x: va.x1, y: va.y1 - 8 }, s: `פלטות: ${bm.join(', ')} · חיבור לעמוד`, h: 2.3, align: 'right', layer: 'TEXT' });
+        if (k === 0 && bm.length) E.push({ k: 'text', p: { x: va.x1, y: va.y1 - 8 }, s: `פלטות: ${bm.join(', ')} · חיבור לעמוד`, h: MIN_TEXT_H, align: 'right', layer: 'TEXT' });
       });
       // פלטת החיבור בפנים (מידות וחורים) — בעמודה השלישית
       const plates = [...new Map(parts.map((m) => fab.parts.find((x) => x.memberId === m.id)).filter((x): x is MarkedPart => !!x && d.byId.get(x.memberId)?.kind === 'plate').map((x) => [x.mark, x])).values()];
@@ -238,9 +238,9 @@ export function trussUnitSheet(sh: Sheet, def: { ref?: string }, d: DerivedModel
   // ---------- טבלאות: חלקים, פרופילים, ברגים וריתוכים, הערות
   const x1 = area.x0 + tblW, cw = [14, 9, 30, 20, 25, 28];
   let y = area.y1 - 4;
-  const T = (s: string, xR: number, h = 2.3, bold = false) => E.push({ k: 'text', p: { x: xR, y }, s, h, align: 'right', layer: 'TEXT', bold });
+  const T = (s: string, xR: number, h = MIN_TEXT_H, bold = false) => E.push({ k: 'text', p: { x: xR, y }, s, h, align: 'right', layer: 'TEXT', bold });
   T(`רשימת חלקים — מסבך אחד`, x1, 2.8, true); y -= 6;
-  const row = (vals: string[], bold = false) => { let xr = x1; vals.forEach((t, i) => { const mx = Math.floor((cw[i]! - 1.2) / (2.3 * 0.58)); T(t.length > mx ? `${t.slice(0, mx - 1)}…` : t, xr - 1, 2.3, bold); xr -= cw[i]!; }); y -= 4; };
+  const row = (vals: string[], bold = false) => { let xr = x1; vals.forEach((t, i) => { const mx = Math.floor((cw[i]! - 1.2) / (MIN_TEXT_H * 0.58)); T(t.length > mx ? `${t.slice(0, mx - 1)}…` : t, xr - 1, MIN_TEXT_H, bold); xr -= cw[i]!; }); y -= 4; };
   row(['סימון', 'כמות', 'חתך', 'אורך ארוך', 'אורך קצר', 'זווית קצוות'], true);
   const byMark = new Map<string, { m: Member; q: number }>();
   for (const m of [...u.chords, ...u.webs, ...u.cheeks]) { const mk = markOf(m.id) || `~${m.id}`; const e = byMark.get(mk) ?? { m, q: 0 }; e.q++; byMark.set(mk, e); }
@@ -299,7 +299,7 @@ export function trussUnitSheet(sh: Sheet, def: { ref?: string }, d: DerivedModel
     'גיאומטריה בלבד — אין בדיקת חוזק לאלכסונים, חגורות, ברגים וריתוכים.',
     `זהה ל: ${u.refs.slice(0, 5).join(' · ')}${u.refs.length > 5 ? ` ועוד ${u.refs.length - 5}` : ''}`,
   ]) {
-    for (const line of wrapNote(s, tblW - 4, 2.3)) { T(line, x1, 2.3); y -= 3.8; }
+    for (const line of wrapNote(s, tblW - 4, MIN_TEXT_H)) { T(line, x1, MIN_TEXT_H); y -= 3.8; }
     y -= 1.2;
   }
   sh.scale = vE.scale;

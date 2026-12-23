@@ -6,7 +6,7 @@ import type { Fabrication, Hole, MarkedPart } from '../fab/marks';
 import type { DerivedModel } from '../model/types';
 import { getProfile } from '../profiles/library';
 import { cachedSolidPure } from './solidCache';
-import { drawArea, fitScale, type P, type Sheet } from './sheet';
+import { MIN_TEXT_H, drawArea, fitScale, type P, type Sheet } from './sheet';
 
 /**
  * שרטוט חלק (בקשת משתמש 15.11.2026):
@@ -38,13 +38,13 @@ export function partSheet(sh: Sheet, fab: Fabrication, d: DerivedModel, mark: st
     for (const x of [xa, xb]) line({ x: x - 0.8, y: y - 1.1 }, { x: x + 0.8, y: y + 1.1 }, 'DIM');
     // מידה קצרה מדי לטקסט — הטקסט מעל, מוסט
     const narrow = Math.abs(xb - xa) < 2 * label.length;
-    text({ x: (xa + xb) / 2, y: y + (narrow ? 3.4 : 1) }, label, 2, 'center', 'DIM');
+    text({ x: (xa + xb) / 2, y: y + (narrow ? 3.4 : 1) }, label, MIN_TEXT_H, 'center', 'DIM');
   };
   const dimV = (x: number, ya: number, yb: number, label: string) => {
     if (Math.abs(yb - ya) < 0.3) return;
     line({ x, y: ya }, { x, y: yb }, 'DIM');
     for (const y of [ya, yb]) line({ x: x - 1.1, y: y - 0.8 }, { x: x + 1.1, y: y + 0.8 }, 'DIM');
-    text({ x: x - 1.2, y: (ya + yb) / 2 }, label, 2, 'center', 'DIM', false, 90);
+    text({ x: x - 1.2, y: (ya + yb) / 2 }, label, MIN_TEXT_H, 'center', 'DIM', false, 90);
   };
   const holeCircle = (c: P, dmm: number, sc: number, slot?: number) => {
     if (slot && slot > dmm) {
@@ -200,7 +200,7 @@ export function partSheet(sh: Sheet, fab: Fabrication, d: DerivedModel, mark: st
       dimH(Math.min(P(tOut, 0).x, P(tIn, 0).x), Math.max(P(tOut, 0).x, P(tIn, 0).x), yd, String(Math.round(Math.abs(tIn - tOut))));
       const lp = P((tOut + tIn) / 2, wc);
       line(lp, { x: lp.x + (atStart ? 6 : -6), y: yd + 6 }, 'DIM');
-      text({ x: lp.x + (atStart ? 6.5 : -6.5), y: yd + 6.4 }, `חריץ ${Math.round(w * 10) / 10}×${Math.round(Math.abs(tIn - tOut))}`, 2.2, atStart ? 'left' : 'right', 'DIM');
+      text({ x: lp.x + (atStart ? 6.5 : -6.5), y: yd + 6.4 }, `חריץ ${Math.round(w * 10) / 10}×${Math.round(Math.abs(tIn - tOut))}`, MIN_TEXT_H, atStart ? 'left' : 'right', 'DIM');
     }
     // S3: מידות הקיטום במבט החזית — אורך (לאורך הקורה) ועומק (מפני האגף), בכל קצה מקוצץ
     for (const [e, atS] of [[copeS, true], [copeE, false]] as const) {
@@ -235,7 +235,7 @@ export function partSheet(sh: Sheet, fab: Fabrication, d: DerivedModel, mark: st
         const ang = (Math.atan2(dd, hv) * 180) / Math.PI;
         const xr = Math.max(PF(tA, 0).x, PF(tB, 0).x) + 4;
         dimH(PF(Math.min(tA, tB), 0).x, PF(Math.max(tA, tB), 0).x, PF(0, vmin).y - 14, `${Math.round(dd)}`);
-        text({ x: nm === 'סוף' ? xr : Math.min(PF(tA, 0).x, PF(tB, 0).x) - 4, y: (PF(0, vmin).y + PF(0, vmax).y) / 2 }, `חיתוך ${ang.toFixed(1)}° · היסט ${Math.round(dd)}`, 2.2, nm === 'סוף' ? 'left' : 'right', 'DIM');
+        text({ x: nm === 'סוף' ? xr : Math.min(PF(tA, 0).x, PF(tB, 0).x) - 4, y: (PF(0, vmin).y + PF(0, vmax).y) / 2 }, `חיתוך ${ang.toFixed(1)}° · היסט ${Math.round(dd)}`, MIN_TEXT_H, nm === 'סוף' ? 'left' : 'right', 'DIM');
       }
       rows.push(`חיתוך בשיפוע: גובה החתך ${Math.round(hv)} — הפרש ${Math.round(Math.abs(eTop - eBot) + Math.abs(sTop - sBot))} מ"מ בין הצדדים; באמצע — אורך בציר`);
       if (m.kind === 'column') rows.push('גובה עמוד בציר = גובה פני עליון קורת הגג (TOS) בציר − עומק הקורה האנכי − שתי פלטות ראש העמוד');
@@ -247,10 +247,10 @@ export function partSheet(sh: Sheet, fab: Fabrication, d: DerivedModel, mark: st
       let stg = 0;
       for (let i = 1; i < ts.length; i++) {
         const xa = P(ts[i - 1]), xb = P(ts[i]), lab = String(Math.round(ts[i] - ts[i - 1]));
-        if (xb - xa >= 2 * lab.length + 1) { text({ x: (xa + xb) / 2, y: y + 1 }, lab, 2, 'center', 'DIM'); stg = 0; continue; }
+        if (xb - xa >= 2 * lab.length + 1) { text({ x: (xa + xb) / 2, y: y + 1 }, lab, MIN_TEXT_H, 'center', 'DIM'); stg = 0; continue; }
         const yl = y - 3.6 - (stg++ % 2) * 2.8, xm = (xa + xb) / 2;
         line({ x: xm, y: y - 0.3 }, { x: xm, y: yl + 2 }, 'DIM');
-        text({ x: xm, y: yl }, lab, 2, 'center', 'DIM');
+        text({ x: xm, y: yl }, lab, MIN_TEXT_H, 'center', 'DIM');
       }
     };
     const holeLabel = (hs: Hole[], P: (h: Hole) => P, yRef: number) => {
@@ -258,7 +258,7 @@ export function partSheet(sh: Sheet, fab: Fabrication, d: DerivedModel, mark: st
       const h0 = hs[0], c = P(h0);
       const lp = { x: c.x + 5, y: yRef };
       line(c, lp, 'DIM'); line(lp, { x: lp.x + 22, y: lp.y }, 'DIM');
-      text({ x: lp.x + 0.5, y: lp.y + 0.8 }, `${holeNote(hs)} חור עובר`, 2.2, 'left', 'DIM');
+      text({ x: lp.x + 0.5, y: lp.y + 0.8 }, `${holeNote(hs)} חור עובר`, MIN_TEXT_H, 'left', 'DIM');
     };
     const webH = part.holes.filter((h) => h.face === 'web'), flH = part.holes.filter((h) => h.face === 'flange');
     if (webH.length) {
@@ -312,10 +312,16 @@ function chamferLabels(E: Sheet['ents'], face: [{ x: number; y: number }, { x: n
     if (seen.has(k)) continue; seen.add(k);
     const m = P((a.x + b.x) / 2, (a.y + b.y) / 2);
     const lab = Math.round(dx) === Math.round(dy) ? `${Math.round(dx)}×45°` : `${Math.round(dx)}×${Math.round(dy)}`;
-    const ox = m.x - cen.x, oy = m.y - cen.y, ol = Math.hypot(ox, oy) || 1, w = approxMeasure(lab, h);
-    // מרחק: חצי התיבה בכיוון היציאה + 1 מ"מ
-    const off = Math.abs(ox / ol) * (w / 2) + Math.abs(oy / ol) * (h * 0.6) + 1;
-    E.push({ k: 'text', p: { x: m.x + (ox / ol) * off, y: m.y + (oy / ol) * off - h * 0.3 }, s: lab, h, align: 'center', layer: 'DIM' });
+    const pa = P(a.x, a.y), pb = P(b.x, b.y), el = Math.hypot(pb.x - pa.x, pb.y - pa.y) || 1, w = approxMeasure(lab, h);
+    // 1.118: בניצב לצלע (לא בכיוון המרכז), כלפי חוץ — כך גם בגופן 2.5 מ"מ התיבה לא חוצה את המתאר
+    let nx = -(pb.y - pa.y) / el, ny = (pb.x - pa.x) / el;
+    if ((m.x - cen.x) * nx + (m.y - cen.y) * ny < 0) { nx = -nx; ny = -ny; }
+    // מרחק: חצי התיבה בכיוון היציאה + 0.6 מ"מ; אם עדיין תפוס — מתרחקים בצעדים
+    const base = Math.abs(nx) * (w / 2) + Math.abs(ny) * (h * 0.5) + 0.6;
+    const at = (off: number) => ({ x: m.x + nx * off, y: m.y + ny * off });
+    const free = (c: { x: number; y: number }) => boxIsFree(E, { x: c.x - w / 2, r: c.x + w / 2, y: c.y - h * 0.48, t: c.y + h * 0.48 }, 0.2);
+    const c = [0, 1.5, 3, 4.5].map((k) => at(base + k)).find(free) ?? at(base);
+    E.push({ k: 'text', p: { x: c.x, y: c.y - h * 0.3 }, s: lab, h, align: 'center', layer: 'DIM' });
   }
 }
 
@@ -355,21 +361,21 @@ export function plateFaceInBox(sh: Sheet, part: MarkedPart, d: DerivedModel, box
   const top = box.y1 - 14, cx = (box.x0 + box.x1) / 2 - 4;
   const P = (x: number, y: number): P => ({ x: cx + (x - (g.x0 + g.x1) / 2) / sc, y: top - (g.y1 - y) / sc });
   for (const [a, b] of g.face) E.push({ k: 'line', a: P(a.x, a.y), b: P(b.x, b.y), layer: 'OUTLINE' });
-  chamferLabels(E, g.face, P, 1.7);
+  chamferLabels(E, g.face, P, MIN_TEXT_H);
   for (const h of g.holes) E.push({ k: 'circle', c: P(h.x, h.y), r: Math.max(h.d / 2 / sc, 0.5), layer: 'HOLE' });
   const dimH = (xa: number, xb: number, y: number, lab: string) => {
     const a = P(xa, 0).x, b = P(xb, 0).x;
     if (Math.abs(b - a) < 0.01) return;
     E.push({ k: 'line', a: { x: a, y }, b: { x: b, y }, layer: 'DIM' });
     for (const x of [a, b]) E.push({ k: 'line', a: { x: x - 0.6, y: y - 0.8 }, b: { x: x + 0.6, y: y + 0.8 }, layer: 'DIM' });
-    E.push({ k: 'text', p: { x: (a + b) / 2, y: y + 0.8 }, s: lab, h: 1.7, align: 'center', layer: 'DIM' });
+    E.push({ k: 'text', p: { x: (a + b) / 2, y: y + 0.8 }, s: lab, h: MIN_TEXT_H, align: 'center', layer: 'DIM' });
   };
   const dimV = (ya: number, yb: number, x: number, lab: string) => {
     const a = P(0, ya).y, b = P(0, yb).y;
     if (Math.abs(b - a) < 0.01) return;
     E.push({ k: 'line', a: { x, y: a }, b: { x, y: b }, layer: 'DIM' });
     for (const y of [a, b]) E.push({ k: 'line', a: { x: x - 0.8, y: y - 0.6 }, b: { x: x + 0.8, y: y + 0.6 }, layer: 'DIM' });
-    E.push({ k: 'text', p: { x: x - 0.9, y: (a + b) / 2 }, s: lab, h: 1.7, align: 'center', layer: 'DIM', rot: 90 });
+    E.push({ k: 'text', p: { x: x - 0.9, y: (a + b) / 2 }, s: lab, h: MIN_TEXT_H, align: 'center', layer: 'DIM', rot: 90 });
   };
   const ch = (v: number[]) => [...new Set(v.map((x) => Math.round(x * 10) / 10))].sort((a, b) => a - b);
   const xs = ch([g.x0, ...g.holes.map((h) => h.x), g.x1]);
@@ -381,9 +387,9 @@ export function plateFaceInBox(sh: Sheet, part: MarkedPart, d: DerivedModel, box
   const ys = ch([g.y0, ...g.holes.map((h) => h.y), g.y1]);
   for (let i = 1; i < ys.length; i++) dimV(ys[i - 1], ys[i], P(g.x1, 0).x + 3.5, String(Math.round(ys[i] - ys[i - 1])));
   if (ys.length > 2) dimV(g.y0, g.y1, P(g.x1, 0).x + 7.5, String(Math.round(W)));
-  holeCallouts(E, g.holes.map((h) => ({ c: P(h.x, h.y), r: Math.max(h.d / 2 / sc, 0.5), d: h.d })), 1.8, { x0: box.x0, x1: box.x1, y0: box.y0, y1: box.y1 - 5 });
+  holeCallouts(E, g.holes.map((h) => ({ c: P(h.x, h.y), r: Math.max(h.d / 2 / sc, 0.5), d: h.d })), MIN_TEXT_H, { x0: box.x0, x1: box.x1, y0: box.y0, y1: box.y1 - 5 });
   const gd = new Map<number, number>(); for (const h of g.holes) gd.set(h.d, (gd.get(h.d) ?? 0) + 1);
-  E.push({ k: 'text', p: { x: (box.x0 + box.x1) / 2, y: box.y1 - 2 }, s: `${part.mark} · PL${Math.round(g.T)}×${Math.round(W)}×${Math.round(Lp)}${gd.size ? ` · ${[...gd].map(([dd, q]) => `${q}×Ø${dd}`).join(', ')}` : ''} · 1:${sc}`, h: 1.9, align: 'center', layer: 'TEXT', bold: true });
+  E.push({ k: 'text', p: { x: (box.x0 + box.x1) / 2, y: box.y1 - 2 }, s: `${part.mark} · PL${Math.round(g.T)}×${Math.round(W)}×${Math.round(Lp)}${gd.size ? ` · ${[...gd].map(([dd, q]) => `${q}×Ø${dd}`).join(', ')}` : ''} · 1:${sc}`, h: MIN_TEXT_H, align: 'center', layer: 'TEXT', bold: true });
 }
 
 /**
@@ -400,7 +406,7 @@ export function plateCell(sh: Sheet, part: MarkedPart, qty: number, d: DerivedMo
   const cx = (box.x0 + box.x1) / 2 - 5, cy = box.y0 + foot + 9 + (box.y1 - head - (box.y0 + foot + 9)) / 2 - 4;
   const P = (x: number, y: number): P => ({ x: cx + (x - (g.x0 + g.x1) / 2) / sc, y: cy + (y - (g.y0 + g.y1) / 2) / sc });
   for (const [a, b] of g.face) E.push({ k: 'line', a: P(a.x, a.y), b: P(b.x, b.y), layer: 'OUTLINE' });
-  chamferLabels(E, g.face, P, 2.2);
+  chamferLabels(E, g.face, P, MIN_TEXT_H);
   for (const h of g.holes) {
     const c = P(h.x, h.y), r = Math.max(h.d / 2 / sc, 0.6);
     E.push({ k: 'circle', c, r, layer: 'HOLE' });

@@ -4,7 +4,7 @@
  * מידות נגזרות מקואורדינטות המודל (לא מפיקסלים): הטקסט של מידה הוא המרחק במודל.
  */
 import { placeLabels } from './labels';
-import { approxMeasure } from './layoutAudit';
+import { approxMeasure, boxIsFree } from './layoutAudit';
 
 export interface P { x: number; y: number }
 export type Layer = 'FRAME' | 'TITLE' | 'OUTLINE' | 'THIN' | 'HIDDEN' | 'AXIS' | 'DIM' | 'TEXT' | 'HOLE' | 'MARK' | 'CUT';
@@ -42,6 +42,9 @@ export function penOf(layer: Layer, mono: boolean): [[number, number, number], n
 }
 /** מילוי לחתך ומבט מוצלל */
 export function fillOf(mono: boolean): [number, number, number] { return mono ? [0.86, 0.86, 0.86] : [0.81, 0.84, 0.87]; }
+
+/** גובה טקסט מינימלי על הנייר (מ"מ) — בכל הגיליונות ובכל הפלטים (TXT-01) */
+export const MIN_TEXT_H = 2.5;
 
 export const STD_SCALES = [1, 2, 5, 10, 15, 20, 25, 50, 75, 100, 150, 200, 250, 500, 1000];
 
@@ -168,12 +171,12 @@ export function frameAndTitle(s: Sheet) {
     cells.forEach(([lab, v], i) => {
       const w = (bw * wts[i]) / sum;
       if (i) L({ x, y: by + bh - k * R }, { x, y: by + bh - (k - 1) * R }, 'TITLE');
-      T(x - 1.2, by + bh - (k - 1) * R - 2.6, lab, 1.8);
+      T(x - 1.2, by + bh - (k - 1) * R - 2.9, lab, MIN_TEXT_H);
       T(x - w / 2, by + bh - k * R + 1.6, v || '—', big, 'center', true);
       x -= w;
     });
   };
-  cellRow(5, [['חומר', t.material ?? 'S235JR'], ['גימור', t.finish ?? 'גלוון חם ISO 1461'], ['דרגת ביצוע', t.exec ?? 'EXC2'], ['משקל', t.weight ?? ''], ['יחידות', 'מ"מ']], [16, 26, 13, 15, 10], 2.4);
+  cellRow(5, [['חומר', t.material ?? 'S235JR'], ['גימור', t.finish ?? 'גלוון חם ISO 1461'], ['דרגת ביצוע', t.exec ?? 'EXC2'], ['משקל', t.weight ?? ''], ['יחידות', 'מ"מ']], [16, 26, 13, 15, 10], MIN_TEXT_H);
   cellRow(6, [['מס\' שרטוט', t.number], ['מהדורה', t.rev], ['קנ"מ', t.scale], ['גיליון', t.sheetNo ?? ''], ['סטטוס', t.status]], [20, 10, 16, 12, 18], 2.8);
   // חתימות
   const sig = [['שרטט', t.drawnBy], ['בדק', t.checkedBy], ['אישר', t.approvedBy]];
@@ -181,7 +184,7 @@ export function frameAndTitle(s: Sheet) {
   sig.forEach(([k, v], i) => {
     const x = cx - i * sw;
     if (i) L({ x, y: by }, { x, y: by + bh - 6 * R }, 'TITLE');
-    T(x - 1.2, by + bh - 6 * R - 2.6, k, 1.8);
+    T(x - 1.2, by + bh - 6 * R - 2.9, k, MIN_TEXT_H);
     T(x - sw / 2, by + 3, v || '—', 2.6, 'center');
   });
   // טבלת מהדורות: מימין לבלוק הכותרת, צמודה לתחתית המסגרת
@@ -194,7 +197,7 @@ export function frameAndTitle(s: Sheet) {
     s.ents.push({ k: 'poly', pts: [{ x: rx0, y: y0 }, { x: rx1, y: y0 }, { x: rx1, y: top }, { x: rx0, y: top }], closed: true, layer: 'TITLE' });
     const row = (vals: string[], bold = false) => {
       let x = rx1;
-      vals.forEach((v, i) => { s.ents.push({ k: 'text', p: { x: i === 2 ? x - 1.5 : x - cw[i] / 2, y: y - rh + 1.4 }, s: v, h: 2.3, align: i === 2 ? 'right' : 'center', layer: 'TITLE', bold }); x -= cw[i]; });
+      vals.forEach((v, i) => { s.ents.push({ k: 'text', p: { x: i === 2 ? x - 1.5 : x - cw[i] / 2, y: y - rh + 1.4 }, s: v, h: MIN_TEXT_H, align: i === 2 ? 'right' : 'center', layer: 'TITLE', bold }); x -= cw[i]; });
       y -= rh; if (y > y0 + 0.1) L({ x: rx0, y }, { x: rx1, y }, 'TITLE');
     };
     row(['מהדורה', 'תאריך', 'תיאור השינוי'], true);
@@ -202,7 +205,7 @@ export function frameAndTitle(s: Sheet) {
     let x = rx1; for (const w of cw.slice(0, -1)) { x -= w; L({ x, y: y0 }, { x, y: top }, 'TITLE'); }
   }
   // 1.68: הערת הסטטוס ליד אבן הכותרת — במקום הקרוב שלא עולה על מידות/סימונים של השרטוט
-  if (t.note) placeLabels(s, [{ p: { x: bx + bw + 3 + approxMeasure(t.note, 2.2) / 2, y: by + bh - 4 }, s: t.note, h: 2.2, layer: 'TITLE' }], { x0: x0 + 1, x1: x1 - 1, y0: y0 + 1, y1: y1 - 1 }, approxMeasure, false);
+  if (t.note) placeLabels(s, [{ p: { x: bx + bw + 3 + approxMeasure(t.note, MIN_TEXT_H) / 2, y: by + bh - 4 }, s: t.note, h: MIN_TEXT_H, layer: 'TITLE' }], { x0: x0 + 1, x1: x1 - 1, y0: y0 + 1, y1: y1 - 1 }, approxMeasure, false);
 }
 
 // -------------- סדר תצוגה דו־כיווני (לפלט שאינו תומך RTL: PDF/DXF) --------------
@@ -260,8 +263,8 @@ function compactTitle(s: Sheet, x0: number, y0: number, x1: number) {
     cells.forEach(([lab, v, w, big], i) => {
       const cw = (W * w) / sum;
       if (i) L({ x, y: yb }, { x, y: yb + R });
-      if (lab) T(x - 0.8, yb + R - 1.9, lab, 1.5, 'right');
-      if (lab || v) T(x - cw / 2, yb + 1.3, v || '—', big ?? 2.4, 'center', true);
+      if (lab) T(x - 0.8, yb + R - 2.6, lab, MIN_TEXT_H, 'right');
+      if (lab || v) T(x - cw / 2, yb + 1.3, v || '—', big ?? MIN_TEXT_H, 'center', true);
       x -= cw;
     });
   };
@@ -272,13 +275,13 @@ function compactTitle(s: Sheet, x0: number, y0: number, x1: number) {
   const px = x0 + 7, py = y0 + R / 2;
   s.ents.push({ k: 'poly', pts: [{ x: px - 4.5, y: py - 1 }, { x: px - 0.8, y: py - 2 }, { x: px - 0.8, y: py + 2 }, { x: px - 4.5, y: py + 1 }], closed: true, layer: 'TITLE' });
   s.ents.push({ k: 'circle', c: { x: px + 3, y: py }, r: 2, layer: 'TITLE' }, { k: 'circle', c: { x: px + 3, y: py }, r: 1, layer: 'TITLE' });
-  T(x0 + 1, y0 + H + 1.2, 'KAYAN STEEL PRO', 1.6, 'left');
-  if (t.note) T(x1, y0 + H + 1.2, t.note, 1.8, 'right');
+  T(x0 + 1, y0 + H + 1.2, 'KAYAN STEEL PRO', MIN_TEXT_H, 'left');
+  if (t.note) T(x1, y0 + H + 1.2, t.note, MIN_TEXT_H, 'right');
 }
 
 /** תיבת טקסט משוערת על הנייר (מ"מ): רוחב לפי מספר התווים, גובה לפי h; תומך בסיבוב 0/±90 */
 export function textBox(e: Extract<Ent, { k: 'text' }>): { x0: number; y0: number; x1: number; y1: number } {
-  const w = [...e.s].reduce((t, ch) => t + (/[0-9.,\-+×]/.test(ch) ? 0.56 : ch === ' ' ? 0.32 : 0.74), 0) * e.h, a = e.align === 'center' ? -w / 2 : e.align === 'right' ? -w : 0;
+  const w = [...e.s].reduce((t, ch) => t + (/[0-9.,\-+×]/.test(ch) ? 0.62 : ch === ' ' ? 0.32 : 0.74), 0) * e.h, a = e.align === 'center' ? -w / 2 : e.align === 'right' ? -w : 0;
   const r = Math.round(((e.rot ?? 0) % 360 + 360) % 360);
   if (r === 90) return { x0: e.p.x - e.h * 0.85, x1: e.p.x + e.h * 0.1, y0: e.p.y + a, y1: e.p.y + a + w };
   if (r === 270) return { x0: e.p.x - e.h * 0.1, x1: e.p.x + e.h * 0.85, y0: e.p.y - a - w, y1: e.p.y - a };
@@ -287,12 +290,13 @@ export function textBox(e: Extract<Ent, { k: 'text' }>): { x0: number; y0: numbe
 
 /**
  * ניקוי מידות חופפות: טקסט מידה (שכבת DIM) שחופף טקסט אחר מוזז בניצב לקו הבסיס שלו למקום הפנוי הקרוב
- * (לסירוגין מעל/מתחת, עד שלוש קומות). טקסטים אחרים (כותרות, סימונים) אינם זזים. מחזיר את מספר ההזזות.
+ * (לסירוגין מעל/מתחת, עד חמש קומות). טקסטים אחרים (כותרות, סימונים) אינם זזים. מחזיר את מספר ההזזות.
  */
 export function declutterDims(sh: Sheet): number {
   const texts = sh.ents.filter((e): e is Extract<Ent, { k: 'text' }> => e.k === 'text' && !!e.s.trim());
   const placed = texts.filter((e) => e.layer !== 'DIM').map(textBox);
   const hit = (b: ReturnType<typeof textBox>) => placed.some((q) => b.x0 < q.x1 + 0.3 && b.x1 > q.x0 - 0.3 && b.y0 < q.y1 + 0.3 && b.y1 > q.y0 - 0.3);
+  const lines = sh.ents.filter((e) => e.k !== 'text');
   let moved = 0;
   for (const e of texts.filter((t) => t.layer === 'DIM')) {
     let b = textBox(e);
@@ -300,11 +304,13 @@ export function declutterDims(sh: Sheet): number {
       const r = Math.round(((e.rot ?? 0) % 360 + 360) % 360), vert = r === 90 || r === 270;
       const step = e.h * 1.05;
       // אופקי: מעלה צעד אחד, או מטה אל מתחת לקו המידה (הטקסט יושב ~1 מ"מ מעל הקו)
-      for (const k of [1, -1.7, 2, -2.7, 3, -3.7]) {
+      const tries = [1, -1.7, 2, -2.7, 3, -3.7, 4, 5].map((k) => {
         const p = vert ? { x: e.p.x - Math.sign(k) * Math.ceil(Math.abs(k)) * step, y: e.p.y } : { x: e.p.x, y: e.p.y + k * step };
-        const nb = textBox({ ...e, p });
-        if (!hit(nb)) { e.p = p; b = nb; moved++; break; }
-      }
+        return { p, nb: textBox({ ...e, p }) };
+      }).filter((c) => !hit(c.nb));
+      // מועדף מקום שגם אינו חוצה קו מתאר/חור; אם אין — המקום הקרוב שאין בו טקסט
+      const c = tries.find(({ nb }) => boxIsFree(lines, { x: nb.x0, r: nb.x1, y: nb.y0, t: nb.y1 }, 0)) ?? tries[0];
+      if (c) { e.p = c.p; b = c.nb; moved++; }
     }
     placed.push(b);
   }
