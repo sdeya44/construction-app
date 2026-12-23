@@ -1,5 +1,6 @@
 import { dot, sub, type Vec3 } from '../core/vec';
 import { approxMeasure, boxIsFree, type Box } from './layoutAudit';
+import { slotSpecs, slotText } from '../fab/slots';
 import { localFrame } from '../geometry/frame';
 import { axialExtent } from '../geometry/parts';
 import type { Fabrication, Hole, MarkedPart } from '../fab/marks';
@@ -194,7 +195,9 @@ export function partSheet(sh: Sheet, fab: Fabrication, d: DerivedModel, mark: st
     for (const sl of slots) {
       const w = sl.w, wc = sl.wc, tOut = sl.mouth, tIn = sl.tIn, atStart = tIn > tOut;
       const P = (t: number, ww: number) => (sl.view === 'u' ? PT(t, ww) : PF(t, ww));
-      const pts = [P(tOut, wc - w / 2), P(tIn, wc - w / 2), P(tIn, wc + w / 2), P(tOut, wc + w / 2)];
+      // T118: קצה מעוגל ברדיוס רוחב/2 מעבר לעומק (overcut)
+      const dir = atStart ? 1 : -1, arc = Array.from({ length: 9 }, (_, i) => { const a = (i / 8) * Math.PI; return P(tIn + dir * (w / 2) * Math.sin(a), wc - (w / 2) * Math.cos(a)); });
+      const pts = [P(tOut, wc - w / 2), ...arc, P(tOut, wc + w / 2)];
       E.push({ k: 'poly', pts, closed: false, layer: 'OUTLINE' });
       const yd = (sl.view === 'u' ? PT(0, umax) : PF(0, vmax)).y + 5;
       dimH(Math.min(P(tOut, 0).x, P(tIn, 0).x), Math.max(P(tOut, 0).x, P(tIn, 0).x), yd, String(Math.round(Math.abs(tIn - tOut))));
@@ -223,6 +226,19 @@ export function partSheet(sh: Sheet, fab: Fabrication, d: DerivedModel, mark: st
       if (ce) rows.push(`קיטום קצה (cope) בסוף: ${ce} מ"מ (אורך × עומק)`);
     }
     if (slots.length) rows.push(`חריצים: ${[...new Set(slots.map((x) => `${Math.round(x.w * 10) / 10}×${Math.round(Math.abs(x.tIn - x.mouth))}`))].join(', ')} מ"מ (רוחב × עומק) — ${slots.length} יח'`);
+    // T118: טבלת חריצים (אותן מחרוזות כמו ברשימות), קצה A/B וצלע ייחוס
+    if (slots.length) {
+      rows.push(...slotSpecs(part).map(slotText));
+      const yMid = (PF(0, vmin).y + PF(0, vmax).y) / 2;
+      text({ x: X(0) - 2, y: yMid - 1 }, 'קצה A', MIN_TEXT_H, 'right', 'MARK', true);
+      text({ x: X(L) + 2, y: yMid - 1 }, 'קצה B', MIN_TEXT_H, 'left', 'MARK', true);
+      // צלע הייחוס: תחתית מבט עליון (u) לחריצים בפאות העליונה/התחתונה; תחתית מבט החזית (v) לחריצים בצדדים
+      for (const view of new Set(slots.map((x) => x.view))) {
+        const Q = (t: number) => (view === 'u' ? PT(t, umin) : PF(t, vmin));
+        E.push({ k: 'line', a: { x: Q(0).x, y: Q(0).y - 1 }, b: { x: Q(L).x, y: Q(L).y - 1 }, layer: 'FRAME' });
+        text({ x: (Q(0).x + Q(L).x) / 2, y: Q(0).y - 4 }, 'צלע ייחוס', MIN_TEXT_H, 'center', 'MARK');
+      }
+    }
     // קצה בשיפוע: אורך בשני הצדדים, בציר, והיסט החיתוך + זווית בכל קצה
     if (sloped) {
       dimH(PF(Math.max(0, sTop), 0).x, PF(Math.min(L, eTop), 0).x, PF(0, vmax).y + 7, `${Math.round(Math.min(L, eTop) - Math.max(0, sTop))} (צד עליון)`);
