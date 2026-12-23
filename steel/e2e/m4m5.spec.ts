@@ -78,8 +78,7 @@ test.describe('M4/M5 – שרטוטים, ייצור, מהדורות', () => {
     const openpyxl = resolvePython('openpyxl');
     if (openpyxl.ok) {
       const s = runPy(openpyxl.cmd, "import openpyxl,sys,json; wb=openpyxl.load_workbook(sys.argv[1]); print(json.dumps('|'.join(wb.sheetnames)))", x);
-      // soft: הבדיקה עדיין נכשלת בפער, אבל שאר הצעדים (נעילת מהדורה) רצים
-      expect.soft(JSON.parse(s)).toBe('חתכים|חלקים|מכלולים|ברגים|ריתוכים|חיתוך|הצעת מחיר');
+      expect(JSON.parse(s)).toBe('חתכים|חלקים|מכלולים|ברגים|ריתוכים|חיתוך|הזמנת חומר|ברגים לפי צומת|סדר הקמה|דוח התאמה לחיבורים|עקיבות חומר|הצעת מחיר');
     }
     // שינוי חתך מעדכן משקל
     await page.getByTestId('mode-model').click();
