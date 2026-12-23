@@ -21,8 +21,9 @@ export function axialExtent(m: Member): { tMin: number; tMax: number } {
  * חלוקת מכלול לחלקי ייצור לפי מיקומי חיבורי המשך. קו/מכלול רציף אינו משתנה —
  * רק רשימת החלקים. חיבור המשך מסומן "דורש תכנון" (אין אישור הנדסי אוטומטי).
  */
-export function buildParts(members: Member[], project: Project, conns?: Map<string, unknown>): { parts: FabPart[]; splices: SpliceInfo[]; issues: ValidationIssue[] } {
+export function buildParts(members: Member[], project: Project, conns?: Map<string, { spliceRef?: string }>): { parts: FabPart[]; splices: SpliceInfo[]; issues: ValidationIssue[] } {
   const parts: FabPart[] = [], splices: SpliceInfo[] = [], issues: ValidationIssue[] = [];
+  const seats = new Map([...(conns ?? [])].flatMap(([id, c]) => (c.spliceRef ? [[c.spliceRef, id] as const] : [])));
   const stock = project.settings.stockLength;
   for (const m of members) {
     const { tMin, tMax } = axialExtent(m);
@@ -49,9 +50,11 @@ export function buildParts(members: Member[], project: Project, conns?: Map<stri
     }
     valid.forEach((t, i) => {
       const k = ts.indexOf(t) + 1;
-      const cid = `C.PS.${m.id}.${k}`;
-      const bolted = !!conns?.has(cid);
-      splices.push({ id: `${m.id}.S${i + 1}`, memberId: m.id, t, p: add(m.start, scale(f.ex, t)), status: bolted ? 'bolted' : 'requires-design', ...(bolted ? { connId: cid } : {}) });
+      // T116: הסטטוס לפי החיבור שנבנה — פטה (PS), קורה/עמוד מוברג (RS), מרותך (WS), תושבת תפר (spliceRef)
+      const bolted = [`C.PS.${m.id}.${k}`, `C.RS.${m.id}.${k}`].find((c) => conns?.has(c)) ?? seats.get(`${m.id}|${t}`);
+      const welded = conns?.has(`C.WS.${m.id}.${k}`) ? `C.WS.${m.id}.${k}` : undefined;
+      const connId = bolted ?? welded;
+      splices.push({ id: `${m.id}.S${i + 1}`, memberId: m.id, t, p: add(m.start, scale(f.ex, t)), status: bolted ? 'bolted' : welded ? 'welded' : 'requires-design', ...(connId ? { connId } : {}) });
     });
   }
   const rd = splices.filter((x) => x.status === 'requires-design').length;

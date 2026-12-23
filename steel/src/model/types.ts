@@ -866,6 +866,8 @@ export interface Connection {
   vents?: { memberId: string; p: Vec3; axis: Vec3; d: Mm }[];
   /** חריצי פח/לשונית בקצה פרופיל חלול (G12): נתון ייצור על האלמנט — לא חיתוך במוצק, לא נפלט כקונטור ל-NC1 (חריץ ידני, לא בלייזר) */
   slots?: SlotCut[];
+  /** תושבת תפר (T116): "<memberId>|<t>" של תפר הפטה שהתושבת מחברת */
+  spliceRef?: string;
   /** חורים ללא בורג (מוט עיגון עובר בפלטה ומרותך מעליה וכד') */
   holes?: { id: string; memberId: string; p: Vec3; axis: Vec3; d: Mm; slot?: Mm }[];
   /** פרט מותאם: מזהה הפרט ומפתח האתר */
@@ -966,13 +968,15 @@ export interface CustomDetail {
 /** ליט חומר: מספר היתך, תעודת מפעל (EN 10204 3.1), חתך וחומר. פלטות — החתך הוא `PL<עובי>` (למשל PL15) */
 export interface StockLot { id: string; heat: string; cert?: string; profile: string; material: string; note?: string }
 
+/** שמות סטטוס התפר — מקור אחד לכל התצוגות */
+export const SPLICE_STATUS_HE: Record<SpliceInfo['status'], string> = { 'requires-design': 'דורש תכנון', bolted: 'מוברג', welded: 'מרותך במסגריה' };
 export interface SpliceInfo {
   id: string;
   memberId: string;
   t: Mm;
   p: Vec3;
-  /** requires-design: מיקום בלבד; bolted: חיבור המשך מוברג שנבנה (פטות) */
-  status: 'requires-design' | 'bolted';
+  /** requires-design: מיקום בלבד; bolted: חיבור המשך מוברג שנבנה (גם תושבת תפר); welded: חיבור מרותך במסגריה */
+  status: 'requires-design' | 'bolted' | 'welded';
   connId?: string;
 }
 

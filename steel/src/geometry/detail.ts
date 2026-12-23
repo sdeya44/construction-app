@@ -927,6 +927,7 @@ export function applyCustomDetails(project: Project, members: Member[], connecti
     // חלק שחיבור אחר משתמש בו — לא נמחק בשקט: ההחלפה נעצרת וממתינה לתכנון משותף
     const shared = explicit ? null : sharedWithOthers(connections, kill, owners);
     if (shared) { issues.push({ code: 'CD_OWNER', severity: 'error', elementId: id, message: `${key} · החלק ${shared.part} משותף גם לחיבור ${shared.conn} — ההחלפה נעצרה. יש לתאם את שני החיבורים לפני ההחלפה` }); continue; }
+    const spliceRef = connections.find((c) => owners.includes(c.id) && c.spliceRef)?.spliceRef; // תושבת תפר — נשמר גם כשמתכון/פרט מוברג מחליף את החיבור (T116)
     // בעלים מפורש מוסר כולו; בעלים נגזר מאבד רק את חלקי הקצה הזה — והחיבור נמחק בניקוי שלמטה כשלא נשאר בו דבר (קצה שני של אותו חיבור נשאר עד שיוחלף)
     if (explicit) { const i = connections.findIndex((c) => c.id === explicit); if (i >= 0) connections.splice(i, 1); }
     const touched = new Set<Connection>();
@@ -966,7 +967,7 @@ export function applyCustomDetails(project: Project, members: Member[], connecti
     }
     members.push(...r.members);
     for (const x of r.members) index.set(x.id, x);
-    connections.push(r.conn);
+    connections.push(spliceRef && r.conn.bolts.length ? { ...r.conn, spliceRef } : r.conn);
     issues.push(...r.issues);
   }
   return issues;

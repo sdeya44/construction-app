@@ -26,7 +26,7 @@ import { GutterWizard } from './CladdingPanel';
 import { trussFrames, TRUSS_GROUP_HE } from '../geometry/truss';
 import { RoofTrussPanel, TransferShape } from './TransferPanel';
 import { CleatHubCtx, CleatTypePicker, EndTypePicker } from './ConnTypePicker';
-import type { Connection, DerivedModel, Member, Project, TransferDef, TrussSpec } from '../model/types';
+import { SPLICE_STATUS_HE, type Connection, type DerivedModel, type Member, type Project, type TransferDef, type TrussSpec } from '../model/types';
 import { buildSheet } from '../drawing/views';
 import { ConnPreview } from './ConnPreview';
 import { sheetToSvg } from '../drawing/svg';
@@ -587,7 +587,7 @@ function ModelSummary() {
           <tr><td><b>סה"כ</b></td><td /><td /><td><b>{f1(tot, 0)}</b></td></tr>
         </tbody>
       </table>
-      <dl className="kv"><dt>נקודות תמיכה לפטות</dt><dd>{d.supports.length}</dd><dt>חיבורי המשך</dt><dd>{d.splices.length} ({d.splices.filter((x) => x.status === 'bolted').length} מוברגים)</dd></dl>
+      <dl className="kv"><dt>נקודות תמיכה לפטות</dt><dd>{d.supports.length}</dd><dt>חיבורי המשך</dt><dd data-testid="splice-count">{d.splices.length}{d.splices.length ? ` (${(['bolted', 'welded', 'requires-design'] as const).map((k) => [k, d.splices.filter((x) => x.status === k).length] as const).filter(([, n]) => n).map(([k, n]) => `${n} ${SPLICE_STATUS_HE[k]}`).join(' · ')})` : ''}</dd></dl>
       <div className="hint">משקל גיאומטרי מחתכים לא מאומתים. רשימת חיתוך ו-BOM מלאים — במצב "ייצור".</div>
     </>
   );

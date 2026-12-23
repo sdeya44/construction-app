@@ -19,7 +19,7 @@ import { findDetail } from '../geometry/detail';
 import { BUILTIN_RECIPES, LOCK_PLATE_RECIPE_ID, RECIPE_CONN_TYPE } from '../geometry/convRecipes';
 /** סוג החיבור האפקטיבי: חיבור שנבנה ממתכון מובנה נחשב לסוג החיבור שהוחלף (בסיס וכו') */
 const effType = (c: Connection) => (c.custom ? RECIPE_CONN_TYPE[c.custom.detailId] ?? c.type : c.type);
-import type { Connection, DerivedModel, DrawingRecord, DrawingType, Member, Project } from '../model/types';
+import { SPLICE_STATUS_HE, type Connection, type DerivedModel, type DrawingRecord, type DrawingType, type Member, type Project } from '../model/types';
 import { declutterDims, drawArea, fitScale, frameAndTitle, newSheet, today, View, type P, type Sheet, type SheetSize, type TitleInfo } from './sheet';
 
 export interface DrawingDef { id: string; type: DrawingType; number: string; title: string; ref?: string; /** גיליון משולב: מסגרות זהות / סימוני פלטות */ refs?: string[] }
@@ -429,10 +429,18 @@ function buildSheetOn(def: DrawingDef, p: Project, d: DerivedModel, fab: Fabrica
         const nxt = xsS.find((x) => x > near + 1) ?? xsS.slice().reverse().find((x) => x < near - 1) ?? near + 600;
         v.text({ x: (near + nxt) / 2, y: ym }, `פטות ${ls[0].profile} (${marks.join(', ')})`, 2.5, 'center', 'MARK');
       }
-      for (const sp of d.splices.filter((x) => x.memberId.startsWith('PL.'))) {
+      // T116: תפרי האגד העליון (פטות וקורות גג) — סמל לפי סטטוס: × דורש תכנון, ○ מוברג, □ מרותך
+      const roofSplices = d.splices.filter((x) => ['purlin', 'rafter'].includes(d.byId.get(x.memberId)?.kind ?? ''));
+      for (const sp of roofSplices) {
         const q = v.p(sp.p.x, sp.p.y);
-        sh.ents.push({ k: 'line', a: { x: q.x - 1.2, y: q.y - 1.2 }, b: { x: q.x + 1.2, y: q.y + 1.2 }, layer: 'MARK' }, { k: 'line', a: { x: q.x - 1.2, y: q.y + 1.2 }, b: { x: q.x + 1.2, y: q.y - 1.2 }, layer: 'MARK' });
+        if (sp.status === 'bolted') sh.ents.push({ k: 'circle', c: q, r: 1.2, layer: 'MARK' });
+        else if (sp.status === 'welded') sh.ents.push({ k: 'poly', pts: [{ x: q.x - 1.2, y: q.y - 1.2 }, { x: q.x + 1.2, y: q.y - 1.2 }, { x: q.x + 1.2, y: q.y + 1.2 }, { x: q.x - 1.2, y: q.y + 1.2 }], closed: true, layer: 'MARK' });
+        else sh.ents.push({ k: 'line', a: { x: q.x - 1.2, y: q.y - 1.2 }, b: { x: q.x + 1.2, y: q.y + 1.2 }, layer: 'MARK' }, { k: 'line', a: { x: q.x - 1.2, y: q.y + 1.2 }, b: { x: q.x + 1.2, y: q.y - 1.2 }, layer: 'MARK' });
       }
+      // שם הצורה במילים — ל-○/□ אין גליף בגופן ה-PDF
+      const spliceSymbol = { 'requires-design': '×', bolted: 'עיגול', welded: 'ריבוע' } as const;
+      const spliceLegend = (['requires-design', 'bolted', 'welded'] as const).filter((k) => roofSplices.some((x) => x.status === k)).map((k) => `${spliceSymbol[k]} – ${SPLICE_STATUS_HE[k]}`).join(', ');
+      const roofNote = `מידות פטות לאורך השיפוע (מ"מ); * מרווח שאריתי${spliceLegend ? `; חיבור המשך: ${spliceLegend}` : ''}`;
       for (const m of d.members.filter((x) => x.kind === 'brace' && (x.id.startsWith('BR.R') || x.id.startsWith('BR.T') || x.id.startsWith('HB.')))) {
         v.line({ x: m.start.x, y: m.start.y }, { x: m.end.x, y: m.end.y }, m.id.startsWith('BR.T') ? 'HIDDEN' : 'THIN');
       }
@@ -478,9 +486,8 @@ function buildSheetOn(def: DrawingDef, p: Project, d: DerivedModel, fab: Fabrica
       { // הערה מתחת לתצוגה, בקואורדינטות דף (לא מסתובבת עם התצוגה)
         const cs = [v.p(bx.x0, bx.y0), v.p(bx.x1, bx.y1), v.p(bx.x0, bx.y1), v.p(bx.x1, bx.y0)];
         const px = (Math.min(...cs.map((c) => c.x)) + Math.max(...cs.map((c) => c.x))) / 2, py = Math.min(...cs.map((c) => c.y)) - 14;
-        sh.ents.push({ k: 'text', p: { x: px, y: py }, s: 'מידות פטות לאורך השיפוע (מ"מ); * מרווח שאריתי; × חיבור המשך – דורש תכנון', h: 2.5, align: 'center', layer: 'TEXT' });
+        sh.ents.push({ k: 'text', p: { x: px, y: py }, s: roofNote, h: 2.5, align: 'center', layer: 'TEXT' });
       }
-      if (0) v.text({ x: (bx.x0 + bx.x1) / 2, y: ytop + 1500 }, 'מידות פטות לאורך השיפוע (מ"מ); * מרווח שאריתי; × חיבור המשך – דורש תכנון', 2.5, 'center', 'TEXT');
       break;
     }
     case 'frame': {
