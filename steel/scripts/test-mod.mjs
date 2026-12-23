@@ -104,12 +104,15 @@ for (const r of runs) console.log('  npx ' + r.map((a) => (/\s|\|/.test(a) ? JSO
 if (e2e.length) console.log(`  e2e: ${e2e.join(' ')}`);
 if (flag('--dry')) process.exit(0);
 
+// הפעלה ישירה של סקריפט ה-CLI ב-node: ב-Windows‏ spawnSync('npx') נכשל (ENOENT), ו-shell היה שובר תבניות -t עם | ועברית
+const BIN = { vitest: 'node_modules/vitest/vitest.mjs', vite: 'node_modules/vite/bin/vite.js', playwright: 'node_modules/@playwright/test/cli.js' };
+const bin = (name, rest) => spawnSync(process.execPath, [path.join(ROOT, BIN[name]), ...rest], { cwd: ROOT, stdio: 'inherit' });
 let fail = 0;
 const t0 = Date.now();
-for (const r of runs) fail |= spawnSync('npx', r, { cwd: ROOT, stdio: 'inherit' }).status !== 0;
+for (const [cmd, ...rest] of runs) fail |= bin(cmd, rest).status !== 0;
 if (e2e.length) {
-  fail |= spawnSync('npx', ['vite', 'build'], { cwd: ROOT, stdio: 'inherit' }).status !== 0;
-  fail |= spawnSync('npx', ['playwright', 'test', '--trace', 'off', ...e2e], { cwd: ROOT, stdio: 'inherit' }).status !== 0;
+  fail |= bin('vite', ['build']).status !== 0;
+  fail |= bin('playwright', ['test', '--trace', 'off', ...e2e]).status !== 0;
 }
 console.log(`\n${fail ? '✗ נכשל' : '✓ עבר'} · ${((Date.now() - t0) / 1000).toFixed(0)} שניות`);
 process.exit(fail ? 1 : 0);

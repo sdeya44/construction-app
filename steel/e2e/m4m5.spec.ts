@@ -1,9 +1,8 @@
 import { expect, test } from '@playwright/test';
-import { execSync } from 'node:child_process';
-import fs from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { boot, shot, openGroup } from './helpers';
+import { hasTool, resolvePython, runPy } from '../tests/tools';
 
-const PY = '/tmp/claude-0/-home-user-construction-app/1a50a160-0b21-5222-a7ee-30b6297ca40e/scratchpad/venv/bin/python';
 const save = async (page: any, testId: string, name: string) => {
   const dl = page.waitForEvent('download');
   await page.getByTestId(testId).click();
@@ -25,20 +24,25 @@ test.describe('M4/M5 – שרטוטים, ייצור, מהדורות', () => {
     expect(await page.locator('[data-testid=dwg-svg] svg text').count()).toBeGreaterThan(30);
     await shot(page, 'DRAW_roof_preview');
     const pdf = await save(page, 'dwg-pdf', 'R-01.pdf');
-    const info = execSync(`pdfinfo "${pdf}"`).toString();
-    expect(info).toMatch(/Pages:\s+1/);
-    expect(info).toMatch(/841\.89 x 595\.276/); // A4 לרוחב — ברירת מחדל (מדפסת ביתית)
-    expect(execSync(`pdftotext "${pdf}" -`).toString()).toContain('30000');
+    // בדיקות תלויות-כלי: כל כלי חסר נאסף, והבדיקה מדולגת בסופה (החלק שלא צריך כלי רץ קודם)
+    const missing: string[] = [];
+    const info = hasTool('pdfinfo'), totext = hasTool('pdftotext');
+    if (info.ok) {
+      const s = execFileSync('pdfinfo', [pdf], { encoding: 'utf8' });
+      expect(s).toMatch(/Pages:\s+1/);
+      expect(s).toMatch(/841\.89 x 595\.276/); // A4 לרוחב — ברירת מחדל (מדפסת ביתית)
+    } else missing.push(info.reason);
+    if (totext.ok) expect(execFileSync('pdftotext', [pdf, '-'], { encoding: 'utf8' })).toContain('30000');
+    else missing.push(totext.reason);
     // שרטוט חלק של פטה
     await page.getByTestId('dwg-search').fill('P-p');
     await page.locator('[data-testid^="dwg-D-PART-p"]').first().click();
     await expect(page.getByTestId('dwg-title')).toContainText('P-p');
     await shot(page, 'DRAW_part_preview');
     const dxf = await save(page, 'dwg-dxf', 'part.dxf');
-    if (fs.existsSync(PY)) {
-      const n = execSync(`${PY} -c "import ezdxf,sys; d=ezdxf.readfile(sys.argv[1]); print(len(d.modelspace()))" "${dxf}"`).toString().trim();
-      expect(Number(n)).toBeGreaterThan(50);
-    }
+    const ezdxf = resolvePython('ezdxf');
+    if (ezdxf.ok) expect(Number(runPy(ezdxf.cmd, 'import ezdxf,sys; d=ezdxf.readfile(sys.argv[1]); print(len(d.modelspace()))', dxf))).toBeGreaterThan(50);
+    else missing.push(ezdxf.reason);
     // אישור, ואז שינוי במודל ⇒ "השתנה מאז האישור"
     await page.getByTestId('dwg-search').fill('');
     await page.getByTestId('dwg-D-ROOF').click();
@@ -55,8 +59,9 @@ test.describe('M4/M5 – שרטוטים, ייצור, מהדורות', () => {
     // סט PDF למסומנים
     for (const id of ['D-GA', 'D-FRAME-F1', 'D-CONN-eave']) await page.getByTestId(`dwg-${id}`).locator('input').check();
     const set = await save(page, 'dwg-pdf-batch', 'set.pdf');
-    expect(execSync(`pdfinfo "${set}"`).toString()).toMatch(/Pages:\s+3/);
+    if (info.ok) expect(execFileSync('pdfinfo', [set], { encoding: 'utf8' })).toMatch(/Pages:\s+3/);
     expect(errors).toEqual([]);
+    test.skip(missing.length > 0, `חלק מהבדיקות לא בוצעו: ${missing.join(' · ')}`);
   });
 
   test('BOM-01 + מהדורות: מספור, Excel תקין, נעילה ופתיחת מהדורה', async ({ page }) => {
@@ -70,9 +75,11 @@ test.describe('M4/M5 – שרטוטים, ייצור, מהדורות', () => {
     expect(await page.locator('[data-testid=prod-table] tbody tr').count()).toBeGreaterThan(5);
     await shot(page, 'BOM_parts');
     const x = await save(page, 'export-xlsx', 'bom.xlsx');
-    if (fs.existsSync(PY)) {
-      const s = execSync(`${PY} -c "import openpyxl,sys; wb=openpyxl.load_workbook(sys.argv[1]); print('|'.join(wb.sheetnames))" "${x}"`).toString().trim();
-      expect(s).toBe('חתכים|חלקים|מכלולים|ברגים|ריתוכים|חיתוך|הצעת מחיר');
+    const openpyxl = resolvePython('openpyxl');
+    if (openpyxl.ok) {
+      const s = runPy(openpyxl.cmd, "import openpyxl,sys,json; wb=openpyxl.load_workbook(sys.argv[1]); print(json.dumps('|'.join(wb.sheetnames)))", x);
+      // soft: הבדיקה עדיין נכשלת בפער, אבל שאר הצעדים (נעילת מהדורה) רצים
+      expect.soft(JSON.parse(s)).toBe('חתכים|חלקים|מכלולים|ברגים|ריתוכים|חיתוך|הצעת מחיר');
     }
     // שינוי חתך מעדכן משקל
     await page.getByTestId('mode-model').click();
@@ -92,5 +99,6 @@ test.describe('M4/M5 – שרטוטים, ייצור, מהדורות', () => {
     await page.getByTestId('rev-new').click();
     await expect(page.getByTestId('rev-current')).toHaveText('B');
     await shot(page, 'REV_new');
+    test.skip(!openpyxl.ok, openpyxl.ok ? '' : openpyxl.reason);
   });
 });

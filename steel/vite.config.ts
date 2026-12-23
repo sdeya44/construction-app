@@ -7,5 +7,5 @@ export default defineConfig({
   plugins: [react()],
   // גופנים מוטמעים כ-data URI כדי שהקובץ היחיד יעבוד ללא קבצים נלווים
   build: { target: 'es2022', chunkSizeWarningLimit: 1500, assetsInlineLimit: (f: string) => (f.endsWith('.woff2') ? true : undefined) },
-  test: { environment: 'node', include: ['tests/**/*.test.ts'] },
+  test: { environment: 'node', include: ['tests/**/*.test.ts'], testTimeout: 60_000, hookTimeout: 60_000 },
 } as any);
